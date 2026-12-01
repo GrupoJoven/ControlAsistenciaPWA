@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
+import { signMediaUrl } from "../lib/media";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import { SchoolName, GroupCatechistLink } from "../types/app";
 import { Group, User, ParishEvent, Student, AttendanceRecord, AttendanceStatus } from "../../types";
@@ -18,17 +19,6 @@ import {
 import type { Monitor, MonitorAttendanceRecord, MonitorRole } from "../utils/monitors";
 import type { AcademicYear } from "../utils/academicYear";
 
-export const signMediaUrl = async (path?: string | null): Promise<string> => {
-  if (!path) return "";
-
-  const { data, error } = await supabase.storage
-    .from("media")
-    .createSignedUrl(path, 60 * 60);
-
-  if (error || !data?.signedUrl) return "";
-
-  return data.signedUrl;
-};
 
 export const loadSchoolNames = async (): Promise<SchoolName[]> => {
   try {
@@ -278,61 +268,8 @@ export const loadClassDays = async (): Promise<Record<CatechesisStage, string[]>
 };
 
 // Cargar estudiantes
-export const loadStudents = async (): Promise<Student[]> => {
-  let studentsMapped: Student[] = [];
-
-  try {
-    const { data: studentsData, error: studentsErr } = await supabase
-      .from("students")
-      .select(`
-        id,
-        name,
-        gender,
-        dni,
-        email,
-        parent_email,
-        school,
-        birth_date,
-        group_id,
-        photo_path,
-        student_public_access(public_id)
-      `);
-
-    if (studentsErr) throw studentsErr;
-
-    studentsMapped = await Promise.all(
-      (studentsData ?? []).map(async (student: any) => {
-        const publicAccess = Array.isArray(student.student_public_access)
-          ? student.student_public_access[0]
-          : student.student_public_access;
-
-        return {
-          id: student.id,
-          name: student.name,
-          gender: student.gender,
-          dni: student.dni ?? "",
-          email: student.email ?? "",
-          parentEmail: student.parent_email ?? "",
-          school: student.school ?? null,
-          birthDate: student.birth_date ? String(student.birth_date).slice(0, 10) : "",
-          groupId: student.group_id ?? "",
-          publicId: publicAccess?.public_id ?? "",
-          photo: await signMediaUrl(student.photo_path),
-          attendanceHistory: [],
-        };
-      })
-    );
-
-    await saveOfflineData("students", studentsMapped);
-  } catch (error) {
-    console.warn("No se pudieron cargar students desde Supabase, intentando offline", error);
-
-    const cached = await getOfflineData<Student[]>("students");
-    studentsMapped = cached?.data ?? [];
-  }
-
-  return studentsMapped;
-};
+// loadStudents vivía aquí. Ahora es `leerCenso` en src/app/censo.ts, junto a
+// las escrituras de la misma tabla y al mapeo que las dos comparten.
 
 // ---------------------------------------------------------------------------
 // Paginación de tablas grandes

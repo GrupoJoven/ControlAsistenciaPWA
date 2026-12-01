@@ -1,6 +1,8 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { supabase } from "../src/lib/supabaseClient";
+import { signMediaUrl } from "../src/lib/media";
+import { guardarFotoDeAlumno } from "../src/app/censo";
 import { 
   Plus, 
   ChevronRight,
@@ -205,14 +207,6 @@ const StudentList: React.FC<StudentListProps> = ({
     window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}`;
   };
 
-  const signStudentPhoto = async (path: string) => {
-    const { data, error } = await supabase.storage
-      .from("media")
-      .createSignedUrl(path, 60 * 60);
-    if (error || !data?.signedUrl) return "";
-    return data.signedUrl;
-  };
-
   const deleteStorageFolder = async (prefix: string) => {
     // En Supabase Storage no existen "carpetas" reales.
     // Para borrar una subcarpeta, listamos los objetos bajo el prefijo y los eliminamos.
@@ -268,15 +262,13 @@ const StudentList: React.FC<StudentListProps> = ({
       // 1) borrar subcarpeta completa (todos los objetos bajo students/<id>/)
       await deleteStorageFolder(prefix);
 
-      // 2) limpiar photo_path en BD
-      const { error: dbErr } = await supabase
-        .from("students")
-        .update({ photo_path: null })
-        .eq("id", selectedStudent.id);
+      // 2) limpiar photo_path en BD. El fichero del Storage es de este
+      //    componente, pero la tabla `students` solo la escribe el módulo del
+      //    censo. Si falla se avisa y se sigue, como antes: el fichero ya no
+      //    está, así que dejar la ruta puesta tampoco ayudaría.
+      const quitada = await guardarFotoDeAlumno(selectedStudent.id, null);
 
-      if (dbErr) {
-        alert("Foto borrada del Storage, pero no se pudo actualizar el alumno: " + dbErr.message);
-      }
+      if (!quitada.ok) alert(quitada.error);
 
       // 3) reflejo en UI
       setTempPhoto(undefined);
@@ -327,19 +319,16 @@ const StudentList: React.FC<StudentListProps> = ({
         return;
       }
 
-      // 2) guardar ruta en BD
-      const { error: dbErr } = await supabase
-        .from("students")
-        .update({ photo_path: path })
-        .eq("id", selectedStudent.id);
+      // 2) guardar ruta en BD, por el módulo del censo
+      const guardada = await guardarFotoDeAlumno(selectedStudent.id, path);
 
-      if (dbErr) {
-        alert("Imagen subida, pero no se pudo guardar en alumno: " + dbErr.message);
+      if (!guardada.ok) {
+        alert(guardada.error);
         return;
       }
 
       // 3) preview inmediata
-      const signedUrl = await signStudentPhoto(path);
+      const signedUrl = await signMediaUrl(path);
       setTempPhoto(signedUrl || URL.createObjectURL(file));
 
       if (selectedStudent) {

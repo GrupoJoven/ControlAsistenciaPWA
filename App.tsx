@@ -21,10 +21,8 @@ import {
   loadGroupsAndLinks,
   loadProfiles,
   loadSchoolNames,
-  signMediaUrl,
   loadEvents,
   loadClassDays,
-  loadStudents,
   loadAttendance,
   loadAttendanceDateRange,
   loadMonitors,
@@ -33,6 +31,17 @@ import {
   cargarTodasLasFilas,
 
 } from "./src/app/loaders";
+
+import { signMediaUrl } from "./src/lib/media";
+import {
+  actualizarAlumno,
+  borrarAlumno,
+  contarAlumnosDeGrupo,
+  crearAlumno,
+  leerCenso,
+} from "./src/app/censo";
+import type { Resultado } from "./src/app/resultado";
+import { quitar, reemplazar } from "./src/app/listas";
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { 
@@ -219,6 +228,37 @@ const App: React.FC = () => {
 
     alert(`No hay conexión. No se puede ${actionLabel} hasta que vuelva internet.`);
     return true;
+  };
+
+  /**
+   * Por aquí pasan las escrituras. Hace las dos cosas que los 32 manejadores
+   * repetían cada uno a su manera, y solo esas dos:
+   *
+   * 1. la puerta de la conexión, que antes era un `blockIfOffline` suelto;
+   * 2. el aviso de error, que antes era un `alert` dentro de cada manejador
+   *    con su propio texto.
+   *
+   * Los módulos de datos no hacen ninguna de las dos: devuelven `Resultado` y
+   * así se pueden probar sin navegador (ver src/app/resultado.ts).
+   *
+   * Devuelve `null` cuando NO se ha escrito, por falta de conexión o por
+   * error. Una escritura cuyo valor bueno pueda ser `null` no pasa por aquí,
+   * porque entonces no se distinguiría.
+   */
+  const escribir = async <T,>(
+    queSeIntenta: string,
+    operacion: () => Promise<Resultado<T>>
+  ): Promise<T | null> => {
+    if (blockIfOffline(queSeIntenta)) return null;
+
+    const resultado = await operacion();
+
+    if (!resultado.ok) {
+      alert(resultado.error);
+      return null;
+    }
+
+    return resultado.valor;
   };
 
   const refreshBaseData = async () => {
@@ -510,7 +550,7 @@ const App: React.FC = () => {
 
     const pGruposYEnlaces = loadGroupsAndLinks();
     const pPerfiles = loadProfiles();
-    const pAlumnos = loadStudents();
+    const pAlumnos = leerCenso();
     const pAsistenciaAlumnos = loadAttendance(cursoInicial);
     const pRangoAsistencia = loadAttendanceDateRange();
     const pPromocion = sinRechazoSuelto(
@@ -1247,131 +1287,80 @@ const App: React.FC = () => {
 
 
   const updateStudent = async (updatedStudent: Student) => {
-    if (blockIfOffline("actualizar el catecúmeno")) return;
-    // 1) actualizar datos del alumno (students)
-    const schoolNormalized =
-      (updatedStudent.school ?? "").trim() || null;
-    const payload = {
-      name: updatedStudent.name,
-      gender: updatedStudent.gender || null,
-      email: updatedStudent.email || null,
-      parent_email: updatedStudent.parentEmail || null,
-      school: schoolNormalized,
-      birth_date: updatedStudent.birthDate || null,
-      group_id: updatedStudent.groupId || null,
-    };
+    // 1) El alumno. El módulo del censo es el único que conoce la tabla.
+    const guardado = await escribir("actualizar el catecúmeno", () =>
+      actualizarAlumno(updatedStudent)
+    );
 
-    const { data: sData, error: sErr } = await supabase
-      .from("students")
-      .update(payload)
-      .eq("id", updatedStudent.id)
-      .select("id, name, gender, dni, email, parent_email, school, birth_date, group_id")
-      .single();
+    if (!guardado) return;
 
-    if (sErr) {
-      alert("Error al actualizar catecúmeno: " + sErr.message);
-      return;
-    }
+    // 2) La asistencia, que es otra tabla y por tanto otra llamada. Se queda
+    //    aquí hasta que el módulo de asistencia tenga su turno.
+    //
+    //    Si falla, el alumno YA está guardado: no hay transacción, y deshacer
+    //    con un segundo update puede fallar también y dejarlo peor. Así que se
+    //    avisa -- y lo que no se ha guardado NO entra en el estado local.
+    //    Antes sí entraba, así que la pantalla enseñaba como guardada una
+    //    asistencia que al recargar no estaba.
+    const historial = updatedStudent.attendanceHistory ?? [];
+    let historialGuardado = true;
 
-    // 2) persistir asistencia (student_attendance)
-    //    pk compuesta (student_id, date) -> upsert ideal
-    const rows = (updatedStudent.attendanceHistory ?? []).map(r => ({
-      student_id: updatedStudent.id,
-      date: r.date,
-      catechism: r.catechism,
-      mass: r.mass,
-    }));
+    if (historial.length > 0) {
+      const { error } = await supabase.from("student_attendance").upsert(
+        historial.map((r) => ({
+          student_id: updatedStudent.id,
+          date: r.date,
+          catechism: r.catechism,
+          mass: r.mass,
+        })),
+        { onConflict: "student_id,date" }
+      );
 
-    if (rows.length > 0) {
-      const { error: aErr } = await supabase
-        .from("student_attendance")
-        .upsert(rows, { onConflict: "student_id,date" });
-
-      if (aErr) {
-        alert("Alumno actualizado, pero error guardando asistencia: " + aErr.message);
-        // seguimos, porque el alumno ya está actualizado
+      if (error) {
+        historialGuardado = false;
+        alert(
+          "Alumno actualizado, pero error guardando asistencia: " + error.message
+        );
       }
     }
 
     olvidarAsistenciaCacheada();
 
-    // 3) reflejar en estado local (incluyendo tempHistory)
-    setStudents(prev =>
-      prev.map(s =>
-        s.id === updatedStudent.id
-          ? {
-              ...s,
-              name: sData.name,
-              gender: sData.gender ?? "",
-              dni: sData.dni ?? s.dni ?? "",
-              email: sData.email ?? "",
-              parentEmail: sData.parent_email ?? "",
-              school: sData.school ?? "",
-              birthDate: sData.birth_date ? String(sData.birth_date) : "",
-              groupId: sData.group_id ?? "",
-              attendanceHistory: updatedStudent.attendanceHistory ?? [],
-              photo: updatedStudent.photo, // solo si lo usas local; si lo migras, lo cambiamos
-            }
-          : s
-      )
-    );
+    // 3) El estado local, que es lo único que le queda a App de esto.
+    setStudents((prev) => {
+      const anterior = prev.find((st) => st.id === guardado.id);
+
+      return reemplazar(prev, {
+        ...guardado,
+        // El DNI no se actualiza, a propósito (ver src/app/censo.ts).
+        dni: guardado.dni || anterior?.dni || "",
+        // La foto tiene su propia escritura y esta respuesta no la trae firmada.
+        photo: updatedStudent.photo,
+        attendanceHistory: historialGuardado
+          ? historial
+          : anterior?.attendanceHistory ?? [],
+      });
+    });
   };
 
-
   const addStudent = async (newStudent: Student) => {
-    if (blockIfOffline("crear el catecúmeno")) return;
-    const schoolNormalized =
-      (newStudent.school ?? "").trim() || null;
-    const payload = {
-      name: newStudent.name,
-      dni: newStudent.dni || null,
-      gender: newStudent.gender || null,
-      email: newStudent.email || null,
-      parent_email: newStudent.parentEmail || null,
-      school: schoolNormalized,
-      birth_date: newStudent.birthDate || null,
-      group_id: newStudent.groupId || null,
-    };
+    const creado = await escribir("crear el catecúmeno", () =>
+      crearAlumno(newStudent)
+    );
 
-    const { data, error } = await supabase
-      .from("students")
-      .insert(payload)
-      .select("id, name, gender, dni, email, parent_email, school, birth_date, group_id")
-      .single();
+    if (!creado) return;
 
-    if (error) {
-      alert("Error al crear catecúmeno: " + error.message);
-      return;
-    }
-
-    const created: Student = {
-      id: data.id,
-      publicId: "",
-      name: data.name,
-      gender: data.gender ?? "",
-      dni: data.dni ?? "",
-      email: data.email ?? "",
-      parentEmail: data.parent_email ?? "",
-      school: data.school ?? "",
-      photo: undefined,
-      birthDate: data.birth_date ? String(data.birth_date) : "",
-      groupId: data.group_id ?? "",
-      attendanceHistory: [],
-    };
-
-    setStudents(prev => [...prev, created]);
+    setStudents((prev) => [...prev, creado]);
   };
 
   const removeStudent = async (id: string) => {
-    if (blockIfOffline("eliminar el catecúmeno")) return;
-    const { error } = await supabase.from("students").delete().eq("id", id);
+    const borrado = await escribir("eliminar el catecúmeno", () =>
+      borrarAlumno(id)
+    );
 
-    if (error) {
-      alert("Error al eliminar catecúmeno: " + error.message);
-      return;
-    }
+    if (!borrado) return;
 
-    setStudents(prev => prev.filter(s => s.id !== id));
+    setStudents((prev) => quitar(prev, id));
   };
 
   const updateUser = async (updatedUser: User) => {
@@ -1605,17 +1594,14 @@ const App: React.FC = () => {
 
   const removeGroup = async (groupId: string) => {
     if (blockIfOffline("eliminar el grupo")) return;
-    const { count, error: countErr } = await supabase
-      .from("students")
-      .select("*", { count: "exact", head: true })
-      .eq("group_id", groupId);
+    const cuantos = await contarAlumnosDeGrupo(groupId);
 
-    if (countErr) {
-      alert("Error comprobando alumnos del grupo: " + countErr.message);
+    if (!cuantos.ok) {
+      alert(cuantos.error);
       return;
     }
 
-    if ((count ?? 0) > 0) {
+    if ((cuantos.valor ?? 0) > 0) {
       alert("No puedes eliminar este grupo porque tiene alumnos asignados. Muévelos antes a otro grupo.");
       return;
     }
