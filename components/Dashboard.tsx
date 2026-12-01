@@ -11,7 +11,9 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Student, calculateAttendanceWeight, ParishEvent, calculateStudentRate, getTodayStr, AttendanceRecord } from '../types';
+import { Student, ParishEvent, getTodayStr, AttendanceRecord } from '../types';
+import { CASILLAS_CATEQUESIS, pesoDelDia } from '../src/domain/asistencia';
+import { tasaDeAlumno } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, getEventTimestamp } from '../src/utils/academicYear';
 import { getEventAudienceLabel, isTargetedEvent } from '../src/utils/stages';
 
@@ -43,7 +45,7 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
     total: students.length,
     attendedCatechism: todayRecords.filter(r => r.catechism === 'present' || r.catechism === 'late').length,
     attendedMass: todayRecords.filter(r => r.mass === 'present' || r.mass === 'late').length,
-    atRisk: students.filter(s => calculateStudentRate(s, classDaysOf(s), academicYear) < 60).length,
+    atRisk: students.filter(s => tasaDeAlumno(s, classDaysOf(s), academicYear).media < 60).length,
   };
 
   // Solo los eventos que aún no han pasado, ordenados de más próximo a más
@@ -97,7 +99,7 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
 
       studentDays.forEach(day => {
         const record = student.attendanceHistory.find(h => h.date === day);
-        const weight = record ? calculateAttendanceWeight(record) : 0;
+        const weight = record ? pesoDelDia(CASILLAS_CATEQUESIS, record) : 0;
 
         const monthKey = monthNames[Number(day.slice(5, 7)) - 1];
 

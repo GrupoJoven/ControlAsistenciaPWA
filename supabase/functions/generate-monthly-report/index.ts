@@ -2,6 +2,9 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { CASILLAS_CATEQUESIS, calcularTasa } from "../_shared/asistencia.ts";
+import type { RegistroDeDia, RegistroDeOcasion } from "../_shared/asistencia.ts";
+import { getAcademicYearForDate } from "../_shared/curso.ts";
 
 // --------------------
 // Types
@@ -198,75 +201,19 @@ function getMonthMadridISO(now = new Date()): string {
   return `${year}-${month}`;
 }
 
-function getAcademicYearRange(todayISO: string): { start: string; end: string } {
-  // Asume todayISO = "YYYY-MM-DD"
-  const y = Number(todayISO.slice(0, 4));
-  const m = Number(todayISO.slice(5, 7));
-  // Curso típico: 1 Sep -> 31 Ago
-  const startYear = m >= 9 ? y : y - 1;
-  const endYear = startYear + 1;
-  return { start: `${startYear}-09-01`, end: `${endYear}-08-31` };
-}
-
 function clampText(s: string, max = 12000) {
   if (!s) return "";
   return s.length <= max ? s : s.slice(0, max) + "\n[...recortado...]";
 }
 
-type AttendanceRecord = { catechism?: string | null; mass?: string | null };
-
-/** Presente entero, retraso la mitad, ausente nada. */
-function statusPoints(status: string | null | undefined): number {
-  if (status === "present") return 1;
-  if (status === "late") return 0.5;
-  return 0;
-}
-
-/**
- * El mismo peso que calculateAttendanceWeight en types.ts: la catequesis vale
- * 0,6 y la misa 0,4, y un retraso cuenta la mitad (0,3 y 0,2). Tiene que
- * coincidir, porque es el porcentaje que el catequista ve en "Mis catecúmenos":
- * si el informe lo calcula de otra manera, se contradicen.
+/*
+ * Aquí estaban statusPoints, attendanceWeight y rateStudent, que eran una
+ * segunda implementación de los pesos y del denominador, sincronizada a mano
+ * con la de la app mediante un comentario. En noviembre de 2026 se
+ * desincronizaron y este informe dio un 86 % donde la app daba un 43 %.
+ *
+ * Ahora las dos llaman a _shared/asistencia.ts. Está contado en docs/adr/0001.
  */
-function attendanceWeight(record: AttendanceRecord): number {
-  return 0.6 * statusPoints(record.catechism) + 0.4 * statusPoints(record.mass);
-}
-
-/**
- * Los porcentajes de un alumno sobre los días lectivos de su etapa, con la
- * misma regla que calculateStudentRate: se recorren los días lectivos, y el
- * que no tiene registro cuenta como ausencia. Dividir por los días con
- * registro daba un 100% a quien solo había venido 3 días.
- */
-function rateStudent(classDays: Set<string>, byDay: Map<string, AttendanceRecord>) {
-  let catPoints = 0;
-  let massPoints = 0;
-  let weight = 0;
-  let recordedDays = 0;
-
-  for (const day of classDays) {
-    const record = byDay.get(day);
-    if (!record) continue;
-
-    recordedDays += 1;
-    catPoints += statusPoints(record.catechism);
-    massPoints += statusPoints(record.mass);
-    weight += attendanceWeight(record);
-  }
-
-  const nDays = classDays.size;
-  // Sin días lectivos pasados no hay nada que medir: la app devuelve 100.
-  const pct = (value: number) =>
-    nDays === 0 ? 100 : Math.min(100, Math.max(0, Math.round((value / nDays) * 100)));
-
-  return {
-    class_days: nDays,
-    recorded_days: recordedDays,
-    cat_rate: pct(catPoints),
-    mass_rate: pct(massPoints),
-    avg_rate: pct(weight),
-  };
-}
 
 // --------------------
 // Gemini (REST) helper
@@ -804,7 +751,7 @@ serve(async (req) => {
     return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
   })();
 
-  const { start, end } = getAcademicYearRange(todayISO);
+  const { start, end } = getAcademicYearForDate(todayISO);
 
   // Los días lectivos del curso ya pasados, por etapa (class_days_by_stage.sql).
   // Son el denominador de TODOS los porcentajes, igual que en la app: un día
@@ -888,30 +835,37 @@ serve(async (req) => {
         (studGroupRows ?? []).map((g: any) => [String(g.id), (g.stage ?? null) as Stage | null])
       );
 
-      // El registro de cada alumno, por día. student_attendance tiene clave
+      // Los registros de cada alumno. student_attendance tiene clave
       // (student_id, date), así que hay uno como máximo por día.
-      const attByStudent = new Map<string, Map<string, AttendanceRecord>>();
+      const registrosPorAlumno = new Map<string, RegistroDeDia[]>();
 
       for (const r of att ?? []) {
         const sid = String((r as any).student_id);
-        const byDay = attByStudent.get(sid) ?? new Map<string, AttendanceRecord>();
-        byDay.set(String((r as any).date).slice(0, 10), {
-          catechism: (r as any).catechism ?? null,
-          mass: (r as any).mass ?? null,
+        const registros = registrosPorAlumno.get(sid) ?? [];
+        registros.push({
+          date: String((r as any).date).slice(0, 10),
+          catechism: (r as any).catechism ?? undefined,
+          mass: (r as any).mass ?? undefined,
         });
-        attByStudent.set(sid, byDay);
+        registrosPorAlumno.set(sid, registros);
       }
 
       const rows = (studs ?? []).map((s: any) => {
         const stage = stageByGroupId.get(String(s.group_id)) ?? null;
         const days = classDaysForStages(stage ? [stage] : []);
-        const byDay = attByStudent.get(String(s.id)) ?? new Map<string, AttendanceRecord>();
 
+        // Los días ya vienen acotados al curso y a hoy por la consulta de
+        // class_days, así que no hace falta volver a pasarlos por
+        // diasLectivosDelCurso.
         return {
           id: s.id,
           name: s.name,
           school: s.school ?? "",
-          ...rateStudent(days, byDay),
+          ...calcularTasa({
+            casillas: CASILLAS_CATEQUESIS,
+            diasLectivos: [...days],
+            registrosDeDia: registrosPorAlumno.get(String(s.id)) ?? [],
+          }),
         };
       });
 
@@ -922,7 +876,7 @@ serve(async (req) => {
       // se quedaba fuera del ranking o salía con un 100%. Ahora el denominador
       // son los días lectivos del curso, el mismo para todos los de la etapa,
       // así que entran todos.
-      const sorted = [...rows].sort((a, b) => a.avg_rate - b.avg_rate);
+      const sorted = [...rows].sort((a, b) => a.media - b.media);
       const worst = sorted.slice(0, 12);
       const best = sorted.slice(-8).reverse();
 
@@ -960,13 +914,13 @@ serve(async (req) => {
           `NIÑOS CON MENOR COMPROMISO (ordenados por media, de peor a mejor):`,
           ...worst.map(
             (r) =>
-              `- ${r.name} (${r.school}): media=${r.avg_rate}%, catequesis=${r.cat_rate}%, misa=${r.mass_rate}%, asistió ${r.recorded_days} de ${r.class_days} días lectivos`
+              `- ${r.name} (${r.school}): media=${r.media}%, catequesis=${r.porCasilla.catechism}%, misa=${r.porCasilla.mass}%, asistió ${r.diasConRegistro} de ${r.diasLectivos} días lectivos`
           ),
           ``,
           `NIÑOS CON MAYOR COMPROMISO:`,
           ...best.map(
             (r) =>
-              `- ${r.name} (${r.school}): media=${r.avg_rate}%, catequesis=${r.cat_rate}%, misa=${r.mass_rate}%, asistió ${r.recorded_days} de ${r.class_days} días lectivos`
+              `- ${r.name} (${r.school}): media=${r.media}%, catequesis=${r.porCasilla.catechism}%, misa=${r.porCasilla.mass}%, asistió ${r.diasConRegistro} de ${r.diasLectivos} días lectivos`
           ),
           ``,
           `INSTRUCCIONES:`,
@@ -1123,77 +1077,66 @@ serve(async (req) => {
 
     if (caeErr) return serverError("Error cargando catechist_attendance_events.", { detail: caeErr.message });
 
-    // Misma cuenta que calculateCatechistRate: cada día lectivo vale 1 punto
-    // (catequesis 0,6 + misa 0,4, y un retraso la mitad) y cada evento vale 1
-    // punto, que solo se gana estando presente. Antes catequesis y misa
-    // contaban media y media y un retraso valía como una presencia entera, así
-    // que el porcentaje no era el que el coordinador ve en la app.
-    const byP = new Map<string, { classPoints: number; classPossible: number; classDays: Set<string>; eventPoints: number; eventPossible: number; eventIds: Set<string> }>();
-    for (const pid of catechistIds) {
-      const applicable = eventsCountingFor(
-        String(pid),
-        stageGradesById.get(String(pid)) ?? []
-      );
-      const ownClassDays = classDaysForStages(stagesById.get(String(pid)) ?? []);
+    // Los registros de cada catequista, separados por tipo: los días lectivos
+    // están en catechist_attendance y los eventos en
+    // catechist_attendance_events. El reparto del día (catequesis 0,6, misa
+    // 0,4, retraso la mitad) y el denominador los pone calcularTasa, que es el
+    // mismo que usa la app.
+    const registrosDeClase = new Map<string, RegistroDeDia[]>();
 
-      byP.set(pid, {
-        classPoints: 0,
-        // Los días de SUS etapas, uno por día.
-        classPossible: ownClassDays.size,
-        classDays: ownClassDays,
-        eventPoints: 0,
-        eventPossible: applicable.length,
-        eventIds: new Set(applicable.map((e: any) => String(e.id))),
-      });
-    }
-
-    // contamos registros reales (si faltan registros, se consideran ausencias implícitas por el posible total)
     for (const r of ca ?? []) {
       const pid = String((r as any).profile_id);
-      const obj = byP.get(pid);
-      if (!obj) continue;
-
-      // Un registro de un día que no es lectivo en sus etapas no suma: si no,
-      // el porcentaje podría pasar del 100% (puede quedar alguno de cuando el
-      // calendario era común a las dos).
-      if (!obj.classDays.has(String((r as any).date).slice(0, 10))) continue;
-
-      // catechism + mass pueden estar presentes/late/absent
-      obj.classPoints += attendanceWeight({
-        catechism: (r as any).catechism,
-        mass: (r as any).mass,
+      const registros = registrosDeClase.get(pid) ?? [];
+      registros.push({
+        date: String((r as any).date).slice(0, 10),
+        catechism: (r as any).catechism ?? undefined,
+        mass: (r as any).mass ?? undefined,
       });
+      registrosDeClase.set(pid, registros);
     }
+
+    const registrosDeEvento = new Map<string, RegistroDeOcasion[]>();
 
     for (const r of cae ?? []) {
       const pid = String((r as any).profile_id);
-      const obj = byP.get(pid);
-      if (!obj) continue;
-      // Un evento de otra etapa, de otro curso, al que no estaba invitado o que
-      // no cuenta para la asistencia no suma ni a favor ni en contra.
-      if (!obj.eventIds.has(String((r as any).event_id))) continue;
-
-      // Un evento es todo o nada: un retraso no puntúa, igual que en la app.
-      if ((r as any).status === "present") obj.eventPoints += 1;
+      const registros = registrosDeEvento.get(pid) ?? [];
+      registros.push({
+        refId: String((r as any).event_id),
+        status: (r as any).status ?? undefined,
+      });
+      registrosDeEvento.set(pid, registros);
     }
 
     const rows = (cats ?? []).map((c: any) => {
-      const a = byP.get(String(c.id))!;
-      const possible = a.classPossible + a.eventPossible;
-      const points = a.classPoints + a.eventPoints;
-      // Sin días ni eventos pasados no hay nada que medir: la app devuelve 100.
-      const rate = possible > 0 ? Math.round((points / possible) * 100) : 100;
+      const pid = String(c.id);
+
+      // A cada catequista solo se le exigen los días lectivos de SUS etapas y
+      // los eventos dirigidos a él. La audiencia la decide eventAppliesTo,
+      // fuera del módulo de asistencia: los eventos entran ya filtrados.
+      //
+      // Y ya vienen acotados a los que han empezado, porque la consulta de
+      // parish_events los corta por la hora local de Madrid. Volver a
+      // filtrarlos aquí con la hora del servidor daría otro resultado.
+      const aplicables = eventsCountingFor(pid, stageGradesById.get(pid) ?? []);
+      const susDias = classDaysForStages(stagesById.get(pid) ?? []);
+
+      const tasa = calcularTasa({
+        casillas: CASILLAS_CATEQUESIS,
+        diasLectivos: [...susDias],
+        registrosDeDia: registrosDeClase.get(pid) ?? [],
+        ocasiones: aplicables.map((e: any) => ({ id: String(e.id) })),
+        registrosDeOcasion: registrosDeEvento.get(pid) ?? [],
+      });
+
       return {
         name: c.name,
-        rate,
-        points: Math.round(points * 10) / 10,
-        possible,
-        class_days: a.classPossible,
-        events: a.eventPossible,
+        ...tasa,
+        /** Para el prompt: 5,2 se lee mejor que 5,200000000000001. */
+        puntosRedondeados: Math.round(tasa.puntos * 10) / 10,
       };
     });
 
-    const sorted = [...rows].sort((a, b) => a.rate - b.rate);
+    const sorted = [...rows].sort((a, b) => a.media - b.media);
     const low = sorted.slice(0, 10);
     const high = sorted.slice(-8).reverse();
 
@@ -1211,10 +1154,10 @@ serve(async (req) => {
         `día o un evento sin registro cuenta como ausencia.`,
         ``,
         `PARTICIPACIÓN MÁS BAJA:`,
-        ...low.map((r) => `- ${r.name}: ${r.rate}% (${r.points} puntos de ${r.possible}: ${r.class_days} días lectivos y ${r.events} eventos suyos)`),
+        ...low.map((r) => `- ${r.name}: ${r.media}% (${r.puntosRedondeados} puntos de ${r.ocasiones}: ${r.diasLectivos} días lectivos y ${r.ocasionesBinarias} eventos suyos)`),
         ``,
         `PARTICIPACIÓN MÁS ALTA:`,
-        ...high.map((r) => `- ${r.name}: ${r.rate}% (${r.points} puntos de ${r.possible}: ${r.class_days} días lectivos y ${r.events} eventos suyos)`),
+        ...high.map((r) => `- ${r.name}: ${r.media}% (${r.puntosRedondeados} puntos de ${r.ocasiones}: ${r.diasLectivos} días lectivos y ${r.ocasionesBinarias} eventos suyos)`),
         ``,
         `INSTRUCCIONES:`,
         `- Valora el compromiso del equipo con tono pastoral.`,

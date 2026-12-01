@@ -1,10 +1,6 @@
 import type { AttendanceStatus, ParishEvent } from "../../types";
-import {
-  AcademicYear,
-  getAcademicYearCutoff,
-  getCurrentAcademicYear,
-  isPastEvent,
-} from "./academicYear";
+import { CASILLAS_COMUNION, CASILLAS_POSTCOMUNION } from "../domain/asistencia";
+import type { ConfiguracionDeCasillas } from "../domain/asistencia";
 import type { MonitorStage } from "./stages";
 
 /**
@@ -72,8 +68,6 @@ export interface MonitorStageConfig {
   teamLabel: string;
   /** Las casillas del día, por horario: en postcomunión la misa va primero. */
   slots: MonitorSlot[];
-  /** Peso de cada casilla en el día. Los tres suman 1. */
-  weights: Record<MonitorSlot, number>;
   /** Etiquetas de cada casilla, larga y corta (para la tabla). */
   slotLabels: Record<MonitorSlot, { long: string; short: string }>;
   /** Cómo se llama un día del calendario. */
@@ -100,7 +94,6 @@ export const MONITOR_STAGE_CONFIG: Record<MonitorStage, MonitorStageConfig> = {
     label: "Comunión",
     teamLabel: "Monitores de comunión",
     slots: ["activity"],
-    weights: { activity: 1, mass: 0 },
     slotLabels: {
       activity: { long: "Catequesis", short: "Cat." },
       mass: { long: "Misa", short: "Misa" },
@@ -114,7 +107,6 @@ export const MONITOR_STAGE_CONFIG: Record<MonitorStage, MonitorStageConfig> = {
     label: "Postcomunión",
     teamLabel: "Monitores de postcomunión",
     slots: ["mass", "activity"],
-    weights: { mass: 0.4, activity: 0.6 },
     slotLabels: {
       mass: { long: "Misa", short: "Misa" },
       activity: { long: "Actividad", short: "Act." },
@@ -129,35 +121,25 @@ export const MONITOR_STAGE_CONFIG: Record<MonitorStage, MonitorStageConfig> = {
 export const getMonitorStageConfig = (stage: MonitorStage): MonitorStageConfig =>
   MONITOR_STAGE_CONFIG[stage];
 
+/**
+ * Las casillas y los pesos de cada etapa, que viven en el módulo compartido
+ * porque el informe mensual los necesita igual que la app.
+ *
+ * Los pesos estaban aquí, en MONITOR_STAGE_CONFIG, y de ahí salieron: la
+ * configuración de esta etapa se queda con lo que es solo de la interfaz
+ * (etiquetas y nombres) y el reparto del día lo dice `asistencia.ts`.
+ */
+export const CASILLAS_POR_ETAPA: Record<MonitorStage, ConfiguracionDeCasillas> = {
+  communion: CASILLAS_COMUNION,
+  postcommunion: CASILLAS_POSTCOMUNION,
+};
+
 /** El estado de una casilla concreta de un registro. */
 export const getMonitorSlotStatus = (
   record: Pick<MonitorAttendanceRecord, "activity" | "mass"> | null | undefined,
   slot: MonitorSlot
 ): AttendanceStatus =>
   ((slot === "mass" ? record?.mass : record?.activity) ?? "absent") as AttendanceStatus;
-
-/**
- * Lo que suma un día de actividad, de 0 a 1. Es el equivalente de
- * calculateAttendanceWeight() para monitores: cada casilla aporta su peso si
- * se asistió y la mitad si se llegó tarde.
- */
-export const calculateMonitorDayWeight = (
-  stage: MonitorStage,
-  record: Pick<MonitorAttendanceRecord, "activity" | "mass"> | null | undefined
-): number => {
-  const config = MONITOR_STAGE_CONFIG[stage];
-  let score = 0;
-
-  for (const slot of config.slots) {
-    const status = slot === "mass" ? record?.mass : record?.activity;
-    const weight = config.weights[slot];
-
-    if (status === "present") score += weight;
-    else if (status === "late") score += weight / 2;
-  }
-
-  return score;
-};
 
 /**
  * ¿Va esta reunión dirigida a los monitores de esta etapa? Las reuniones son
@@ -182,50 +164,6 @@ export const getMeetingsCountingForStage = (
   stage: MonitorStage
 ): ParishEvent[] =>
   getMeetingsForStage(events, stage).filter((event) => event.countsForAttendance !== false);
-
-/**
- * Porcentaje de asistencia de un monitor, con la misma cuenta que
- * calculateCatechistRate(): los días de actividad del curso que ya han pasado
- * más las reuniones que ya han empezado, cada día valiendo 1 (repartido entre
- * sus casillas) y cada reunión valiendo 1.
- *
- * `activityDays` son los días de actividad de SU etapa: comunión y
- * postcomunión tienen calendarios independientes.
- */
-export const calculateMonitorRate = (
-  monitor: Monitor,
-  activityDays: string[],
-  events: ParishEvent[],
-  academicYear?: AcademicYear
-): number => {
-  const year = academicYear ?? getCurrentAcademicYear();
-  const cutoff = getAcademicYearCutoff(year);
-
-  const pastDays = activityDays.filter((day) => day >= year.start && day <= cutoff);
-  const pastMeetings = getMeetingsCountingForStage(events, monitor.stage).filter((event) =>
-    isPastEvent(event.date, year)
-  );
-
-  const totalOccurrences = pastDays.length + pastMeetings.length;
-  if (totalOccurrences === 0) return 100;
-
-  const history = monitor.attendanceHistory ?? [];
-  let earnedPoints = 0;
-
-  for (const day of pastDays) {
-    const record = history.find((h) => h.date === day && h.type === "activity");
-    earnedPoints += calculateMonitorDayWeight(monitor.stage, record);
-  }
-
-  // Las reuniones son binarias, igual que los eventos de los catequistas en
-  // calculateCatechistRate(): solo suma el "asistió".
-  for (const meeting of pastMeetings) {
-    const record = history.find((h) => h.type === "event" && h.refId === meeting.id);
-    if (record?.status === "present") earnedPoints += 1;
-  }
-
-  return Math.round((earnedPoints / totalOccurrences) * 100);
-};
 
 /**
  * Cómo se guarda el nombre de un monitor: en mayúsculas y sin espacios en los

@@ -19,11 +19,12 @@ import {
 import { ParishEvent } from "../types";
 import { AcademicYear, getAcademicYearCutoff, isPastEvent } from "../src/utils/academicYear";
 import { normalizeSearchText } from "../src/utils/text";
+import { pesoDelDia } from "../src/domain/asistencia";
+import { tasaDeMonitor } from "../src/domain/tasas";
 import { MONITOR_STAGES, MonitorStage, STAGE_LABELS } from "../src/utils/stages";
 import {
   Monitor,
-  calculateMonitorDayWeight,
-  calculateMonitorRate,
+  CASILLAS_POR_ETAPA,
   getMeetingsForStage,
   getMonitorStageConfig,
   sortMonitorsByName,
@@ -141,7 +142,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
   }, [monitors, searchQuery]);
 
   const rateOf = (monitor: Monitor) =>
-    calculateMonitorRate(monitor, activityDays, events, academicYear);
+    tasaDeMonitor(monitor, activityDays, events, academicYear).media;
 
   const resetForm = () => {
     setName("");
@@ -317,7 +318,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
       if (day > cutoff) continue;
 
       const record = records.find((h) => h.date === day && h.type === "activity");
-      const weight = calculateMonitorDayWeight(selected.stage, record);
+      const weight = pesoDelDia(CASILLAS_POR_ETAPA[selected.stage], record);
 
       const detail = config.slots
         .map((slot) => {
@@ -855,7 +856,9 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       {config.slots
                         .map(
                           (slot) =>
-                            `${config.slotLabels[slot].long.toLowerCase()} ${config.weights[slot]
+                            `${config.slotLabels[slot].long.toLowerCase()} ${(
+                              CASILLAS_POR_ETAPA[stage].pesos[slot] ?? 0
+                            )
                               .toString()
                               .replace(".", ",")}`
                         )

@@ -1,0 +1,95 @@
+# Glosario
+
+Los términos del dominio, tal como los usa el código. Si un nombre nuevo no está
+aquí, o se añade, o se usa el que ya existe. Dos nombres para la misma cosa es
+cómo empiezan los desajustes.
+
+## Calendario
+
+**Curso**
+Del 1 de septiembre al 31 de agosto. Es la unidad de todo: los porcentajes, los
+históricos y el selector de años van por curso. `src/utils/academicYear.ts` es
+quien lo calcula (`AcademicYear`, con `key`, `start` y `end`).
+
+**Día lectivo**
+Un día en que hay catequesis, de la tabla `class_days`. Cada **etapa** de
+catequesis tiene su propio calendario: preconfirmación y confirmación no
+coinciden. Es el **denominador** de la **tasa** de un alumno: un día lectivo sin
+registro cuenta como ausencia, no se descarta.
+
+**Día de actividad**
+El equivalente del día lectivo para comunión y postcomunión, que tienen
+calendarios independientes entre sí. Los **monitores** pasan lista sobre estos,
+no sobre días lectivos.
+
+**Corte**
+El último día que entra en el cálculo: hoy si el curso está en marcha, su último
+día si ya terminó. Un día lectivo futuro no cuenta como ausencia.
+
+## Personas
+
+**Catecúmeno** (también *alumno*, *niño*)
+Un menor apuntado a la catequesis, en la tabla `students`. El **censo** es el
+conjunto de todos ellos.
+
+**Catequista**
+Quien da la catequesis. Es un perfil de la app (`profiles`), con cuenta propia.
+El **equipo** son los catequistas, y "asistencia del equipo" es la suya, no la de
+los niños.
+
+**Monitor**
+Quien lleva comunión o postcomunión. **No es un perfil de la app**: vive en la
+tabla `monitors` y puede no tener cuenta. Por eso los eventos específicos, que se
+dirigen a una lista de perfiles invitados, nunca le aplican.
+
+**Coordinador de etapa / coordinador general**
+El de etapa lleva una (`profiles.stage`); el general no tiene etapa y lleva
+todas. La diferencia decide qué ve y qué puede gestionar.
+
+## Asistencia
+
+**Casilla**
+Lo que se marca de un día: catequesis y misa para un alumno o un catequista;
+actividad y misa para un monitor de postcomunión; solo actividad para uno de
+comunión. Cada casilla tiene un **peso**.
+
+**Peso del día**
+Lo que suma un día, de 0 a 1, repartido entre sus casillas. Catequesis 0,6 y misa
+0,4; postcomunión reparte igual entre actividad y misa; comunión pone todo en
+actividad. **Un retraso vale la mitad del peso de su casilla.**
+
+**Ocasión**
+Cualquier cosa que entra en el denominador de una **tasa**: un día lectivo, un
+día de actividad, un evento o una reunión. Los días se reparten entre casillas;
+los eventos y las reuniones son **binarios** (valen 1 y solo si se asistió — un
+retraso no puntúa).
+
+**Tasa**
+El porcentaje de asistencia, de 0 a 100: puntos conseguidos entre ocasiones
+pasadas, redondeado. Sin ocasiones pasadas devuelve 100.
+Es el mismo número en la app y en el informe mensual; que dejara de serlo fue el
+fallo que arregló `ec932dd`.
+
+**Participación de grupo**
+Otra medida, la de `HistoricoGrupos`, y **no es una tasa**: excluye del
+denominador los días en que nadie del grupo tiene registro, y los cuenta aparte
+como días sospechosos. Responde a "¿se pasó lista?", no a "¿vino el niño?".
+Devuelve `null` cuando no hay días con datos, no 100.
+
+## Eventos
+
+**Evento**
+Una cita de la agenda (`parish_events`), dirigida a una etapa y un curso, a
+todos, o a una lista de invitados (*evento específico*). Una **reunión** es un
+evento cuya etapa es de monitores.
+
+**Cuenta para la asistencia**
+`parish_events.counts_for_attendance`. Si es `false`, el evento queda fuera del
+denominador de todo el mundo. Solo un `false` explícito lo saca: una caché
+antigua sin la columna vale por "sí cuenta".
+
+**Audiencia**
+A quién le aplica un evento, y por tanto a quién se le puede descontar. La regla
+canónica está en SQL (`profile_sees_event()`, `profile_stage_grades()`), que es
+la que aplica la RLS. No es lo mismo que "cuenta para la asistencia": un evento
+puede contar y no ser tuyo.

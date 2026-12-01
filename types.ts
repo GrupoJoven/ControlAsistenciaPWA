@@ -1,5 +1,3 @@
-import { AcademicYear, getAcademicYearCutoff, getCurrentAcademicYear, isPastEvent } from './src/utils/academicYear';
-import { getEventsCountingForUser } from './src/utils/stages';
 import type { EventGrade, EventStage, Stage, StageGrade } from './src/utils/stages';
 
 export type UserRole = 'catechist' | 'coordinator';
@@ -105,112 +103,18 @@ export const formatDateLocal = (date: Date): string => {
  */
 export const getTodayStr = (): string => formatDateLocal(new Date());
 
-/**
- * Returns the academic year start and end dates for a given date.
- * Academic year starts Sept 1st and ends Aug 31st.
- */
-export const getAcademicYearRange = (targetDate: string) => {
-  const d = new Date(targetDate);
-  const year = d.getFullYear();
-  const month = d.getMonth(); // 0-indexed, Sept is 8
-  
-  const startYear = month >= 8 ? year : year - 1;
-  const endYear = startYear + 1;
-  
-  return {
-    start: `${startYear}-09-01`,
-    end: `${endYear}-08-31`
-  };
-};
-
-export const calculateAttendanceWeight = (record: { catechism?: AttendanceStatus, mass?: AttendanceStatus }): number => {
-  let score = 0;
-  // Catechism (0.6): Present = 0.6, Late = 0.3, Absent = 0
-  if (record.catechism === 'present') score += 0.6;
-  else if (record.catechism === 'late') score += 0.3;
-
-  // Mass (0.4): Present = 0.4, Late = 0.2, Absent = 0
-  if (record.mass === 'present') score += 0.4;
-  else if (record.mass === 'late') score += 0.2;
-  
-  return score;
-};
-
-/**
- * Calculates attendance rate considering all class days in the given academic year
- * (Sept-Aug) that have already passed. Defaults to the current academic year.
- */
-export const calculateStudentRate = (
-  student: Student,
-  classDays: string[],
-  academicYear?: AcademicYear
-): number => {
-  const year = academicYear ?? getCurrentAcademicYear();
-  const cutoff = getAcademicYearCutoff(year);
-
-  const relevantClassDays = classDays.filter(day =>
-    day >= year.start && day <= cutoff
-  );
-
-  if (relevantClassDays.length === 0) return 100;
-
-  let totalPointsEarned = 0;
-  relevantClassDays.forEach(day => {
-    const record = student.attendanceHistory.find(h => h.date === day);
-    if (record) {
-      totalPointsEarned += calculateAttendanceWeight(record);
-    }
-  });
-
-  const rate = Math.round((totalPointsEarned / relevantClassDays.length) * 100);
-  return Math.min(100, Math.max(0, rate));
-};
-
-/**
- * Calculates catechist attendance rate including class days and events, scoped to
- * the given academic year. Defaults to the current academic year.
+/*
+ * Lo que había aquí abajo se ha ido a supabase/functions/_shared/asistencia.ts
+ * y a src/domain/tasas.ts, en diciembre de 2026:
  *
- * Solo cuentan los eventos dirigidos al catequista: a uno de preconfirmación
- * no se le descuenta un evento de confirmación, ni a uno de 1º uno de 2º, ni
- * un evento específico al que no estaba invitado. Los eventos marcados como
- * que no cuentan para la asistencia quedan fuera para todo el mundo.
+ *   - calculateAttendanceWeight  ->  pesoDelDia
+ *   - calculateStudentRate       ->  tasaDeAlumno
+ *   - calculateCatechistRate     ->  tasaDeCatequista
+ *   - getAcademicYearRange       ->  buildAcademicYear, que ya lo hacía
+ *
+ * El motivo: la edge function del informe mensual tenía su propia copia de esas
+ * cuentas y se desincronizaron. Está contado en docs/adr/0001.
+ *
+ * Este fichero se queda con los tipos y con las dos utilidades de fecha que no
+ * son del dominio de la asistencia.
  */
-export const calculateCatechistRate = (
-  catechist: User,
-  classDays: string[],
-  events: ParishEvent[],
-  academicYear?: AcademicYear
-): number => {
-  const year = academicYear ?? getCurrentAcademicYear();
-  const cutoff = getAcademicYearCutoff(year);
-
-  // Sin etapas calculadas solo le cuentan los eventos para todo el mundo: el
-  // lado seguro es no exigirle un evento que quizá no era para él.
-  const applicableEvents = getEventsCountingForUser(events, catechist);
-
-  // Un día lectivo cuenta desde que empieza el día; un evento, desde su hora.
-  const pastClassDays = classDays.filter(day => day >= year.start && day <= cutoff);
-  const pastEvents = applicableEvents.filter(e => isPastEvent(e.date, year));
-
-  const totalOccurrences = pastClassDays.length + pastEvents.length;
-  if (totalOccurrences === 0) return 100;
-
-  let earnedPoints = 0;
-  const history = catechist.attendanceHistory || [];
-
-  // Each class day for catechist: weight sum of catechism + mass
-  pastClassDays.forEach(day => {
-    const record = history.find(h => h.date === day && h.type === 'class');
-    if (record) {
-      earnedPoints += calculateAttendanceWeight(record);
-    }
-  });
-
-  // Events are binary: present = 1, absent = 0
-  pastEvents.forEach(event => {
-    const record = history.find(h => h.refId === event.id && h.type === 'event');
-    if (record && record.status === 'present') earnedPoints += 1;
-  });
-
-  return Math.round((earnedPoints / totalOccurrences) * 100);
-};

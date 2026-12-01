@@ -19,7 +19,8 @@ import {
   Clock,
   Mail
 } from 'lucide-react';
-import { Student, AttendanceRecord, calculateAttendanceWeight, Group, calculateStudentRate, getTodayStr, AttendanceStatus } from '../types';
+import { Student, AttendanceRecord, Group, getTodayStr, AttendanceStatus } from '../types';
+import { tasaDeAlumno } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, getAcademicYearState } from '../src/utils/academicYear';
 import AttendanceDownloadButton from './AttendanceDownloadButton';
 
@@ -556,7 +557,7 @@ const StudentList: React.FC<StudentListProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredStudents.map(student => {
-          const rate = calculateStudentRate(student, classDaysOf(student), academicYear);
+          const rate = tasaDeAlumno(student, classDaysOf(student), academicYear).media;
           const groupName = groups.find(g => g.id === student.groupId)?.name || 'SIN GRUPO';
 
           return (

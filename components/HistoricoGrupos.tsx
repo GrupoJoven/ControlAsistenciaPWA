@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, ChevronLeft, FolderOpen } from "lucide-react";
 import { AttendanceRecord, Group, Student } from "../types";
-import { calculateAttendanceWeight, getTodayStr } from "../types";
+import { getTodayStr } from "../types";
+import { CASILLAS_CATEQUESIS, pesoDelDia } from "../src/domain/asistencia";
 import { AcademicYear } from "../src/utils/academicYear";
 import Historial from "./Historial";
 import AttendanceDownloadButton from "./AttendanceDownloadButton";
@@ -133,7 +134,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
             if (!hasParticipation(record)) continue;
 
             dayAttendees += 1;
-            dayWeight += calculateAttendanceWeight(record);
+            dayWeight += pesoDelDia(CASILLAS_CATEQUESIS, record);
           }
 
           if (dayAttendees === 0) {

@@ -26,11 +26,12 @@ import {
   getEventTimestamp,
 } from "../src/utils/academicYear";
 import type { MonitorStage } from "../src/utils/stages";
+import { pesoDelDia } from "../src/domain/asistencia";
+import { tasaDeMonitor } from "../src/domain/tasas";
 import {
   Monitor,
   MonitorSlot,
-  calculateMonitorDayWeight,
-  calculateMonitorRate,
+  CASILLAS_POR_ETAPA,
   getMeetingsForStage,
   getMonitorStageConfig,
 } from "../src/utils/monitors";
@@ -85,7 +86,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
   const cutoff = getAcademicYearCutoff(academicYear);
 
   const me = personal ? monitors[0] ?? null : null;
-  const myRate = me ? calculateMonitorRate(me, activityDays, events, academicYear) : 0;
+  const myRate = me ? tasaDeMonitor(me, activityDays, events, academicYear).media : 0;
 
   // Días de actividad del curso que ya han llegado: el último es el que se
   // resume arriba (hoy, si hoy toca).
@@ -117,7 +118,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
   const atRisk = useMemo(
     () =>
       monitors.filter(
-        (monitor) => calculateMonitorRate(monitor, activityDays, events, academicYear) < 60
+        (monitor) => tasaDeMonitor(monitor, activityDays, events, academicYear).media < 60
       ).length,
     [monitors, activityDays, events, academicYear]
   );
@@ -154,7 +155,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
         const record = (monitor.attendanceHistory ?? []).find(
           (h) => h.date === day && h.type === "activity"
         );
-        dayWeight += calculateMonitorDayWeight(stage, record);
+        dayWeight += pesoDelDia(CASILLAS_POR_ETAPA[stage], record);
       }
 
       const monthKey = MONTH_NAMES[Number(day.slice(5, 7)) - 1];

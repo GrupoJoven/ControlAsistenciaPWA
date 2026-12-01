@@ -2,14 +2,14 @@ import {
   AttendanceStatus,
   Group,
   Student,
-  calculateAttendanceWeight,
-  calculateStudentRate,
 } from "../../types";
 import {
   AcademicYear,
   getAcademicYearCutoff,
   filterDatesByAcademicYear,
 } from "./academicYear";
+import { CASILLAS_CATEQUESIS, pesoDelDia } from "../domain/asistencia";
+import { tasaDeAlumno } from "../domain/tasas";
 
 /**
  * Exportación del histórico de asistencia a CSV.
@@ -110,7 +110,7 @@ export const buildAttendanceCsv = ({
 
       if (yearClassDays.length === 0) continue;
 
-      const rate = calculateStudentRate(student, studentClassDays, year);
+      const rate = tasaDeAlumno(student, studentClassDays, year).media;
       const groupName = groupNameById.get(student.groupId) ?? "SIN GRUPO";
 
       for (const day of yearClassDays) {
@@ -131,7 +131,7 @@ export const buildAttendanceCsv = ({
             STATUS_LABELS[catechism],
             STATUS_LABELS[mass],
             record ? "Sí" : "No",
-            formatDecimal(calculateAttendanceWeight({ catechism, mass })),
+            formatDecimal(pesoDelDia(CASILLAS_CATEQUESIS, { catechism, mass })),
             String(rate),
           ]
             .map(escapeCell)

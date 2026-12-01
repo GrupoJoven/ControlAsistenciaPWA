@@ -16,13 +16,12 @@ import {
   Student,
   User,
   Group,
-  calculateStudentRate,
-  calculateCatechistRate,
   ParishEvent,
   getTodayStr,
   AttendanceStatus,
 } from "../types";
 import { AcademicYear, getAcademicYearCutoff, isPastEvent } from "../src/utils/academicYear";
+import { tasaDeAlumno, tasaDeCatequista } from "../src/domain/tasas";
 import { EventStage, STAGE_LABELS, eventAppliesToUser } from "../src/utils/stages";
 
 interface ReportsProps {
@@ -162,7 +161,7 @@ const Reports: React.FC<ReportsProps> = ({
   );
 
   // Los eventos cuentan desde su fecha y su hora, no desde el día siguiente:
-  // misma regla que calculateCatechistRate.
+  // misma regla que ocasionesPasadas en _shared/asistencia.ts.
   const pastEvents = useMemo(
     () =>
       events
@@ -314,7 +313,7 @@ const Reports: React.FC<ReportsProps> = ({
 
       rows = filteredStudents
         .map((s) => {
-          const rate = calculateStudentRate(s, classDaysOfStudent(s), academicYear);
+          const rate = tasaDeAlumno(s, classDaysOfStudent(s), academicYear).media;
           const groupName = groups.find((g) => g.id === s.groupId)?.name || "Sin Grupo";
 
           // Las columnas son los días de las dos etapas, así que un día que no
@@ -355,7 +354,7 @@ const Reports: React.FC<ReportsProps> = ({
 
       rows = filteredCatechists
         .map((c) => {
-          const rate = calculateCatechistRate(c, classDaysOfUser(c), events, academicYear);
+          const rate = tasaDeCatequista(c, classDaysOfUser(c), events, academicYear).media;
 
           // En tu modelo actual, un catequista puede estar en varios grupos.
           // Para CSV mostramos "Varios" si no hay forma directa de inferir un único grupo.

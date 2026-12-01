@@ -21,7 +21,8 @@ import {
   Church,
   Key
 } from 'lucide-react';
-import { User, Group, CatechistAttendanceRecord, AttendanceStatus, ParishEvent, calculateCatechistRate } from '../types';
+import { User, Group, CatechistAttendanceRecord, AttendanceStatus, ParishEvent } from '../types';
+import { tasaDeCatequista } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, isPastEvent } from '../src/utils/academicYear';
 import { MonitorStage, STAGE_LABELS, getEventsForUser, isMonitorStage } from '../src/utils/stages';
 
@@ -538,7 +539,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
           const catGroupLabel = isMonitorProfile
             ? STAGE_LABELS[cat.stage as MonitorStage]
             : names.length ? names.join(", ") : "Sin grupo";
-          const rate = calculateCatechistRate(cat, classDaysOf(cat), events, academicYear);
+          const rate = tasaDeCatequista(cat, classDaysOf(cat), events, academicYear).media;
 
           return (
             <div 
