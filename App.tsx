@@ -79,7 +79,7 @@ import {
   classDaysForStudent,
   classDaysForUser,
 } from './src/utils/calendars';
-import { canSeeView } from './src/app/navigation';
+import { canSeeView, vistaInicial } from './src/app/navigation';
 import Dashboard from './components/Dashboard';
 import AttendanceTracker from './components/AttendanceTracker';
 import Historial from './components/Historial';
@@ -470,7 +470,7 @@ const App: React.FC = () => {
       setCurrentUser(appUser);
       setSchoolNames(await loadSchoolNames());
       await loadBaseData(appUser);
-      setCurrentView("dashboard");
+      setCurrentView(vistaInicial(appUser));
     } catch (e: any) {
       console.error(e);
       alert(e?.message ?? "Error cargando datos");
@@ -750,7 +750,8 @@ const App: React.FC = () => {
   // vez de dejar la pantalla en blanco.
   useEffect(() => {
     if (!currentUser) return;
-    if (!canSeeView(currentUser, currentView)) setCurrentView('dashboard');
+    if (!canSeeView(currentUser, currentView))
+      setCurrentView(vistaInicial(currentUser));
   }, [currentUser, currentView]);
 
   // --- Curso académico -------------------------------------------------------
@@ -3017,7 +3018,21 @@ const App: React.FC = () => {
           </div>
         )}
 
-        <div className="p-4 lg:p-8">
+        {/* La puerta de los permisos de pantalla.
+
+            Quien ve qué lo decide src/app/navigation.ts, y canSeeView lo
+            responde: aquí no se repite la regla. Antes cada bloque la
+            reescribía a mano -- 12 veces -- y en 9 vistas no la comprobaba
+            nadie, entre ellas coordinator-groups, que monta el censo entero y
+            editable.
+
+            El useEffect de más arriba ya redirige a la pantalla de entrada,
+            pero los efectos corren DESPUÉS de pintar. Esta puerta es la que
+            evita que el bloque se monte en ese fotograma, que es el que se da
+            cuando a alguien le cambian el papel o la etapa mientras está
+            dentro. */}
+        {canSeeView(currentUser, currentView) && (
+          <div className="p-4 lg:p-8">
           {isSearchView && (
             <div className="sm:hidden mb-6 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
@@ -3076,7 +3091,7 @@ const App: React.FC = () => {
               isOnline={isOnline}
             />
           )}
-          {currentView === 'group-history' && currentUser.role === 'coordinator' && (
+          {currentView === 'group-history' && (
             <HistoricoGrupos
               groups={groups}
               students={students}
@@ -3176,7 +3191,7 @@ const App: React.FC = () => {
             />
           )}
 
-          {currentView === 'catechists' && currentUser.role === 'coordinator' && (
+          {currentView === 'catechists' && (
             <>
               {teamTabs}
               {showMonitorTeam ? (
@@ -3216,7 +3231,7 @@ const App: React.FC = () => {
             </>
           )}
 
-          {currentView === 'catechist-attendance' && currentUser.role === 'coordinator' && (
+          {currentView === 'catechist-attendance' && (
             <>
               {teamTabs}
               {showMonitorTeam ? (
@@ -3248,7 +3263,7 @@ const App: React.FC = () => {
               )}
             </>
           )}
-          {currentView === 'family-contact' && currentUser.role === 'coordinator' && (
+          {currentView === 'family-contact' && (
             <FamilyContact
               currentUser={currentUser}
               groups={groups}
@@ -3256,7 +3271,7 @@ const App: React.FC = () => {
               isOnline={isOnline}
             />
           )}
-          {currentView === 'family-inbox' && currentUser.role === 'coordinator' && (
+          {currentView === 'family-inbox' && (
             <FamilyInbox
               currentUser={currentUser}
               isOnline={isOnline}
@@ -3264,7 +3279,7 @@ const App: React.FC = () => {
               onDraftUsed={() => setMailDraft(null)}
             />
           )}
-          {currentView === 'super-inbox-communion' && isGlobal && (
+          {currentView === 'super-inbox-communion' && (
             <FamilyInbox
               key="super-inbox-communion"
               currentUser={currentUser}
@@ -3272,7 +3287,7 @@ const App: React.FC = () => {
               mailbox="communion"
             />
           )}
-          {currentView === 'super-inbox-postcommunion' && isGlobal && (
+          {currentView === 'super-inbox-postcommunion' && (
             <FamilyInbox
               key="super-inbox-postcommunion"
               currentUser={currentUser}
@@ -3280,7 +3295,7 @@ const App: React.FC = () => {
               mailbox="postcommunion"
             />
           )}
-          {currentView === 'super-inbox-preconfirmation' && isGlobal && (
+          {currentView === 'super-inbox-preconfirmation' && (
             <FamilyInbox
               key="super-inbox-preconfirmation"
               currentUser={currentUser}
@@ -3288,7 +3303,7 @@ const App: React.FC = () => {
               mailbox="preconfirmation"
             />
           )}
-          {currentView === 'super-inbox-confirmation' && isGlobal && (
+          {currentView === 'super-inbox-confirmation' && (
             <FamilyInbox
               key="super-inbox-confirmation"
               currentUser={currentUser}
@@ -3296,7 +3311,7 @@ const App: React.FC = () => {
               mailbox="confirmation"
             />
           )}
-          {currentView === 'super-coordinators' && isGlobal && (
+          {currentView === 'super-coordinators' && (
             <StageCoordinatorsManager
               users={usersWithStages}
               groups={groups}
@@ -3326,7 +3341,7 @@ const App: React.FC = () => {
             />
           )}
 
-          {currentView === 'class-days' && currentUser.role === 'coordinator' && (() => {
+          {currentView === 'class-days' && (() => {
             // Las cuatro etapas llevan su calendario: el coordinador de cada
             // una modifica el suyo y el general, cualquiera de los cuatro.
             const stage = pickCalendarStage(manageableCalendarStages);
@@ -3368,7 +3383,7 @@ const App: React.FC = () => {
               </>
             );
           })()}
-          {currentView === 'agenda' && currentUser.role === 'coordinator' && (
+          {currentView === 'agenda' && (
             <AgendaManager
               currentUser={currentUser}
               events={visibleEvents}
@@ -3412,7 +3427,8 @@ const App: React.FC = () => {
               onUpdateUser={updateUser}
             />
           )}
-        </div>
+          </div>
+        )}
       </main>
     </div>
   );

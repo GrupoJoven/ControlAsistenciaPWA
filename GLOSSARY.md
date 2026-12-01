@@ -97,3 +97,23 @@ donde la pide el informe mensual.
 No es lo mismo que "cuenta para la asistencia": un evento puede contar y no ser
 tuyo, y al revés. La audiencia dice de quién es el evento; `counts_for_attendance`,
 si entra en el denominador de alguien.
+
+## Pantallas
+
+**Vista**
+Una pantalla de la app. La lista está en `TODAS_LAS_VISTAS`
+(`src/types/app.ts`) y el tipo `View` se deriva de ella, así que no pueden
+separarse.
+
+**Permisos de pantalla**
+Quién puede abrir cada vista. La regla se declara una sola vez, en
+`src/app/navigation.ts` (`roles`, `globalCoordinatorOnly`,
+`hiddenForMonitorStage`), y la responden `getNavigationSections` para el menú y
+`canSeeView` para todo lo demás: el redirect por cambio de papel y la puerta
+del render. **No se repite en ningún otro sitio**; que el render la reescribiera
+a mano dejaba nueve vistas sin comprobar.
+
+**Pantalla de entrada**
+`vistaInicial(user)`: la primera del menú de ese usuario. Con ella arranca al
+iniciar sesión, y a ella se le devuelve si se queda en una que ya no le
+corresponde.

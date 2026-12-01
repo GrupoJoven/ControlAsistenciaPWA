@@ -214,3 +214,18 @@ export const canSeeView = (user: User, view: View): boolean =>
   getNavigationSections(user).some((section) =>
     section.items.some((item) => item.view === view)
   );
+
+/**
+ * La pantalla con la que arranca un usuario, y a la que se le devuelve si se
+ * queda en una que ya no le corresponde.
+ *
+ * Es la primera de su menú y no `'dashboard'` a pelo, que es lo que había en
+ * dos sitios de App.tsx. Hoy dan lo mismo, porque el resumen es la primera
+ * entrada de la primera sección y esa sección no tiene condiciones; la
+ * diferencia es que esto sigue valiendo el día que alguien no pueda verlo.
+ *
+ * Si un usuario no tuviera ninguna sección devuelve `'dashboard'`, igual que
+ * antes: la puerta del render no pintará nada, que es la respuesta honesta.
+ */
+export const vistaInicial = (user: User): View =>
+  getNavigationSections(user)[0]?.items[0]?.view ?? "dashboard";
