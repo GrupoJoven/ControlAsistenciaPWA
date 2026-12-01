@@ -13,9 +13,6 @@ type ReportType = "students" | "catechists";
 type Scope = "group" | "all_students" | "all_catechists";
 type Stage = "preconfirmation" | "confirmation";
 type ReportStage = Stage | "all";
-type Grade = 1 | 2;
-/** Etapa y curso concretos, como "preconfirmation:1". */
-type StageGrade = `${Stage}:${Grade}`;
 
 type ReqBody = {
   reportType: ReportType;
@@ -42,18 +39,6 @@ const STAGE_LABELS: Record<ReportStage, string> = {
 };
 
 const ALL_STAGES: Stage[] = ["preconfirmation", "confirmation"];
-const ALL_GRADES: Grade[] = [1, 2];
-const ALL_STAGE_GRADES: StageGrade[] = ALL_STAGES.flatMap((s) =>
-  ALL_GRADES.map((g): StageGrade => `${s}:${g}`)
-);
-
-/** Curso de un grupo por su nombre ("1º PRECONFIRMACIÓN (A)" -> 1). */
-function getGroupGrade(name: string | null | undefined): Grade | null {
-  const first = (name ?? "").trim().charAt(0);
-  if (first === "1") return 1;
-  if (first === "2") return 2;
-  return null;
-}
 
 /**
  * Etapas efectivas de un perfil: la de profiles.stage más las de sus grupos
@@ -79,87 +64,13 @@ function getProfileStages(
   return [...stages];
 }
 
-/**
- * Etapas y cursos efectivos de un perfil (misma regla que
- * profile_stage_grades() en la BD): dentro de cada etapa, los cursos de sus
- * grupos; y los dos si lleva la etapa entera (coordinador de la etapa o
- * perfil sin grupos en ella).
+/*
+ * Aquí estaban getProfileStageGrades, eventAppliesToStageGrades y
+ * eventAppliesTo: una copia en TypeScript de la regla de audiencia que, además
+ * de ser copia, era más débil que la de la app. Ahora la decide la base de
+ * datos con event_audience(), que llama a profile_sees_event_row(), la misma
+ * que aplica la RLS. Ver supabase/sql/event_audience.sql.
  */
-function getProfileStageGrades(
-  profile: { id: string; role: string; stage: string | null },
-  links: { profile_id: string; group_id: string }[],
-  groupStageById: Map<string, string | null>,
-  groupNameById: Map<string, string>
-): StageGrade[] {
-  if (profile.role === "coordinator" && !profile.stage) return [...ALL_STAGE_GRADES];
-
-  const gradesByStage = new Map<string, Set<Grade>>();
-
-  for (const link of links) {
-    if (link.profile_id !== profile.id) continue;
-
-    const stage = groupStageById.get(link.group_id);
-    const grade = getGroupGrade(groupNameById.get(link.group_id));
-    if (!stage || !grade) continue;
-
-    const grades = gradesByStage.get(stage) ?? new Set<Grade>();
-    grades.add(grade);
-    gradesByStage.set(stage, grades);
-  }
-
-  const stageGrades: StageGrade[] = [];
-
-  for (const stage of getProfileStages(profile, links, groupStageById)) {
-    const own = gradesByStage.get(stage);
-    const coordinatesStage = profile.role === "coordinator" && profile.stage === stage;
-    const grades =
-      own && own.size > 0 && !coordinatesStage ? ALL_GRADES.filter((g) => own.has(g)) : ALL_GRADES;
-
-    for (const grade of grades) stageGrades.push(`${stage}:${grade}`);
-  }
-
-  return stageGrades;
-}
-
-/**
- * ¿Va este evento dirigido a alguien con estas etapas y cursos? Misma regla
- * que profile_sees_event() en la BD.
- */
-function eventAppliesToStageGrades(
-  event: { stage: string | null; grade: number | null },
-  stageGrades: StageGrade[]
-): boolean {
-  const stage = event.stage ?? "all";
-  const grade = Number(event.grade);
-
-  // Un evento para todos los cursos solo mira la etapa, como antes de que
-  // hubiera cursos.
-  if (grade !== 1 && grade !== 2) {
-    return stage === "all" || stageGrades.some((sg) => sg.startsWith(`${stage}:`));
-  }
-
-  const stages = stage === "all" ? ALL_STAGES : [stage as Stage];
-
-  return stages.some((s) => stageGrades.includes(`${s}:${grade as Grade}`));
-}
-
-/**
- * ¿Va este evento dirigido a este perfil? Misma regla que
- * profile_sees_event_row() en la BD: en un evento específico manda la lista de
- * invitados y la etapa y el curso solo dicen quién lo gestiona.
- */
-function eventAppliesTo(
-  event: { id: string; stage: string | null; grade: number | null; invite_only?: boolean | null },
-  profileId: string,
-  stageGrades: StageGrade[],
-  inviteesByEvent: Map<string, Set<string>>
-): boolean {
-  if (event.invite_only === true) {
-    return inviteesByEvent.get(String(event.id))?.has(profileId) ?? false;
-  }
-
-  return eventAppliesToStageGrades(event, stageGrades);
-}
 
 // --------------------
 // Helpers
@@ -969,7 +880,7 @@ serve(async (req) => {
 
     const { data: groupRows, error: groupsErr } = await admin
       .from("groups")
-      .select("id, name, stage");
+      .select("id, stage");
     if (groupsErr) return serverError("Error cargando grupos.", { detail: groupsErr.message });
 
     const { data: linkRows, error: linksErr } = await admin
@@ -980,19 +891,13 @@ serve(async (req) => {
     const groupStageById = new Map<string, string | null>(
       (groupRows ?? []).map((g: any) => [String(g.id), g.stage ?? null])
     );
-    const groupNameById = new Map<string, string>(
-      (groupRows ?? []).map((g: any) => [String(g.id), String(g.name ?? "")])
-    );
     const links = (linkRows ?? []) as { profile_id: string; group_id: string }[];
 
+    // Las etapas de cada perfil, que son las de SUS días lectivos. Esto no es
+    // la audiencia de los eventos: esa la da event_audience() más abajo.
     const stagesById = new Map<string, Stage[]>();
-    const stageGradesById = new Map<string, StageGrade[]>();
     for (const c of allCats ?? []) {
       stagesById.set(String(c.id), getProfileStages(c as any, links, groupStageById));
-      stageGradesById.set(
-        String(c.id),
-        getProfileStageGrades(c as any, links, groupStageById, groupNameById)
-      );
     }
 
     const cats = (allCats ?? []).filter(
@@ -1017,27 +922,7 @@ serve(async (req) => {
 
     if (evErr) return serverError("Error cargando parish_events.", { detail: evErr.message });
 
-    // Invitados de los eventos específicos: a los demás no les cuentan.
     const eventIds = (evs ?? []).map((e: any) => String(e.id));
-    const inviteesByEvent = new Map<string, Set<string>>();
-
-    if (eventIds.length > 0) {
-      const { data: inviteeRows, error: invErr } = await admin
-        .from("parish_event_invitees")
-        .select("event_id, profile_id")
-        .in("event_id", eventIds);
-
-      if (invErr) {
-        return serverError("Error cargando parish_event_invitees.", { detail: invErr.message });
-      }
-
-      for (const r of inviteeRows ?? []) {
-        const key = String((r as any).event_id);
-        const set = inviteesByEvent.get(key) ?? new Set<string>();
-        set.add(String((r as any).profile_id));
-        inviteesByEvent.set(key, set);
-      }
-    }
 
     // Para el texto del informe: los días lectivos de cada etapa del ámbito.
     const scopeStages: Stage[] = callerStage ? [callerStage] : ALL_STAGES;
@@ -1046,18 +931,51 @@ serve(async (req) => {
       .join(" · ");
     const nEvents = (evs ?? []).length;
 
-    // Los eventos que cuentan para un catequista: los que van dirigidos a él y
-    // además cuentan para la asistencia.
-    const eventsCountingFor = (profileId: string, stageGrades: StageGrade[]) =>
-      (evs ?? []).filter(
-        (e: any) =>
-          e.counts_for_attendance !== false &&
-          eventAppliesTo(e, profileId, stageGrades, inviteesByEvent)
-      );
-
     // attendance catequistas: días lectivos (catechist_attendance) y eventos
     // (catechist_attendance_events) van en tablas distintas.
     const catechistIds = (cats ?? []).map((c: any) => c.id);
+
+    // A quién va dirigido cada evento lo decide la base de datos, con
+    // event_audience() -> profile_sees_event_row(): la misma regla que aplica
+    // la RLS y que usa la app. Antes esto era una copia en TypeScript que solo
+    // miraba counts_for_attendance, de modo que a un catequista de
+    // preconfirmación se le podía descontar un evento de confirmación, o uno
+    // específico al que no estaba invitado.
+    //
+    // Una sola llamada para todas las parejas: preguntarlo evento a evento
+    // serían cientos de viajes.
+    const { data: audienceRows, error: audienceErr } = await admin.rpc("event_audience", {
+      p_event_ids: eventIds,
+      p_profile_ids: catechistIds,
+    });
+
+    if (audienceErr) {
+      return serverError("Error cargando la audiencia de los eventos.", {
+        detail: audienceErr.message,
+      });
+    }
+
+    const eventosDirigidosA = new Map<string, Set<string>>();
+
+    for (const r of audienceRows ?? []) {
+      const pid = String((r as any).profile_id);
+      const suyos = eventosDirigidosA.get(pid) ?? new Set<string>();
+      suyos.add(String((r as any).event_id));
+      eventosDirigidosA.set(pid, suyos);
+    }
+
+    /**
+     * Los eventos que cuentan para un catequista: los dirigidos a él Y que
+     * además cuenten para la asistencia. Son dos cosas distintas: un evento
+     * puede contar para la asistencia y no ir dirigido a ti.
+     */
+    const eventsCountingFor = (profileId: string) => {
+      const suyos = eventosDirigidosA.get(profileId) ?? new Set<string>();
+
+      return (evs ?? []).filter(
+        (e: any) => e.counts_for_attendance !== false && suyos.has(String(e.id))
+      );
+    };
 
     const { data: ca, error: caErr } = await admin
       .from("catechist_attendance")
@@ -1111,13 +1029,13 @@ serve(async (req) => {
       const pid = String(c.id);
 
       // A cada catequista solo se le exigen los días lectivos de SUS etapas y
-      // los eventos dirigidos a él. La audiencia la decide eventAppliesTo,
+      // los eventos dirigidos a él. La audiencia la decide la base de datos,
       // fuera del módulo de asistencia: los eventos entran ya filtrados.
       //
       // Y ya vienen acotados a los que han empezado, porque la consulta de
       // parish_events los corta por la hora local de Madrid. Volver a
       // filtrarlos aquí con la hora del servidor daría otro resultado.
-      const aplicables = eventsCountingFor(pid, stageGradesById.get(pid) ?? []);
+      const aplicables = eventsCountingFor(pid);
       const susDias = classDaysForStages(stagesById.get(pid) ?? []);
 
       const tasa = calcularTasa({

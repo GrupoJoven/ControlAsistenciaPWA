@@ -79,8 +79,19 @@ de la carpeta del servidor", la respuesta está arriba: pruébalo con un desplie
 real antes, no solo en local con `supabase functions serve`, que usa otra ruta y
 puede comportarse distinto.
 
-Lo que sí queda pendiente, y es otra decisión: la regla de **audiencia** de los
-eventos no se mete aquí. Esa sí tiene casa canónica —las funciones SQL
-`profile_sees_event()` y `profile_stage_grades()`, que son las que aplica la
-RLS— y lo que toca es que la edge function las llame por `.rpc()` en vez de
-mantener su copia en TypeScript, que hoy es más débil que la de la app.
+La regla de **audiencia** de los eventos no se mete aquí, y es la otra mitad de
+esta historia. Esa sí tenía casa canónica —las funciones SQL
+`profile_sees_event_row()`, `profile_sees_event()` y `profile_stage_grades()`,
+que son las que aplica la RLS—, pero la edge function mantenía además su propia
+copia en TypeScript, más débil que la de la app: miraba solo
+`counts_for_attendance` y no filtraba por etapa, curso ni lista de invitados.
+
+Ya está resuelto, en el commit siguiente a este: la copia se ha borrado y la
+edge function pregunta por `.rpc()`. Como `profile_sees_event_row()` responde
+por una pareja (perfil, evento) y el informe las necesita todas,
+`supabase/sql/event_audience.sql` añade una función que las devuelve de golpe.
+Es el mismo movimiento que ya hacía `send-push-notifications` con
+`profile_ids_for_stage()`.
+
+Ese cambio **sí mueve números** —corrige descuentos que no tocaban—, por eso va
+aparte: este commit tenía que poder comprobarse con "los números no cambian".

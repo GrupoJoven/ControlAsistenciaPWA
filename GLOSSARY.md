@@ -90,6 +90,10 @@ antigua sin la columna vale por "sí cuenta".
 
 **Audiencia**
 A quién le aplica un evento, y por tanto a quién se le puede descontar. La regla
-canónica está en SQL (`profile_sees_event()`, `profile_stage_grades()`), que es
-la que aplica la RLS. No es lo mismo que "cuenta para la asistencia": un evento
-puede contar y no ser tuyo.
+canónica está en SQL (`profile_sees_event_row()`, y por debajo
+`profile_sees_event()` y `profile_stage_grades()`), que es la que aplica la RLS.
+Para preguntarla de varios eventos a la vez está `event_audience()`, que es por
+donde la pide el informe mensual.
+No es lo mismo que "cuenta para la asistencia": un evento puede contar y no ser
+tuyo, y al revés. La audiencia dice de quién es el evento; `counts_for_attendance`,
+si entra en el denominador de alguien.
