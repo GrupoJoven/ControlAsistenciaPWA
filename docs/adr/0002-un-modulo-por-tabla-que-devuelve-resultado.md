@@ -1,8 +1,8 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada; aplicada al censo, al libro de asistencia y a los
-  grupos, pendiente en las demás entidades
+- **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos
+  y a los calendarios, pendiente en las demás entidades
 
 ## Contexto
 
@@ -80,7 +80,7 @@ Dos cosas que esa tanda añade a las cuatro reglas:
 Y una prueba nueva sostiene la regla 4, que hasta ahora era un `grep` a mano:
 `src/app/duenosDeTablas.test.ts` recorre el cliente y afirma que cada tabla con
 dueño solo la toca su módulo. **Las entidades que faltan añaden su línea ahí**:
-censo ✓, asistencia ✓, grupos ✓, equipo, agenda, calendario, monitores, más
+censo ✓, asistencia ✓, grupos ✓, calendarios ✓, equipo, agenda, monitores, más
 `incidents`, `mass_services` y `monthly_reports`, que viven solo en componentes.
 
 ## La tercera tanda: los grupos
@@ -108,6 +108,29 @@ esta tanda añade:
    alumnos, eventos, calendarios, monitores y los miles de filas de asistencia
    para enterarse de una fila. Marcar un grupo suelto se expresa ahora como el
    conjunto que tiene, más o menos ese grupo, y pasa por el mismo camino.
+
+## La cuarta tanda: los calendarios
+
+`src/app/calendarios.ts` es dueño de `class_days` y `monitor_activity_days`.
+Era el caso más limpio: los dos lectores de `loaders.ts` eran la misma función
+copiada, y la escritura llevaba dentro un `if` por etapa repetido cuatro veces.
+Dos cosas más:
+
+10. **Lo que afirma la prueba de dueños hay que escribirlo, no sobreentenderlo.**
+    Se llamaba "una tabla, un dueño" y comprobaba algo más estrecho. Los tres
+    agujeros que ha tenido salieron todos de usarla, no de escribirla:
+    `.rpc()` (los grupos) y `.from(variable)` (los calendarios) le pasaban por
+    delante. El tercero se cierra con una regla sobre la **forma** y no sobre
+    los nombres — un `.from()` con el nombre en una variable solo vale en un
+    módulo dueño de tablas o en `paginado.ts` —, y la cabecera de la prueba
+    dice ahora las tres cosas que afirma y la que sigue sin ver.
+11. **Dos estados que un `useMemo` juntaba son un estado.** `classDaysByStage`
+    y `monitorActivityDays` existían porque venían de dos tablas, y un memo los
+    unía en un `StageCalendars` "para que el resto de la app pregunte siempre
+    igual". Ahora vienen juntos del módulo: un estado, un setter, y el
+    `toggleCalendarDay` pasa de 55 líneas a 8. Las dos consultas siguen siendo
+    dos, cada una con su propio fallo, porque la RLS le da a un catequista cero
+    días de actividad y eso no puede llevarse sus días lectivos.
 
 ## Consecuencias
 

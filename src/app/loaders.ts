@@ -4,13 +4,9 @@ import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import { SchoolName } from "../types/app";
 import { User, ParishEvent, Student } from "../../types";
 import {
-  CATECHESIS_STAGES,
-  CatechesisStage,
   EventStage,
-  MONITOR_STAGES,
   MonitorStage,
   Stage,
-  isCatechesisStage,
   isMonitorStage,
   toCountsForAttendance,
   toEventGrade,
@@ -157,61 +153,9 @@ export const loadEvents = async (): Promise<ParishEvent[]> => {
 };
 
 /** Lo que se guarda en la caché offline: una fila por etapa y día. */
-type ClassDayRow = { stage: string; date: string };
-
-/**
- * Días lectivos por etapa de catequesis. Cada etapa lleva el suyo desde
- * class_days_by_stage.sql; antes era un calendario único para las dos.
- */
-export const loadClassDays = async (): Promise<Record<CatechesisStage, string[]>> => {
-  const group = (rows: ClassDayRow[]): Record<CatechesisStage, string[]> => {
-    const byStage: Record<CatechesisStage, string[]> = {
-      preconfirmation: [],
-      confirmation: [],
-    };
-
-    for (const row of rows) {
-      if (!isCatechesisStage(row.stage)) continue;
-      byStage[row.stage].push(String(row.date).slice(0, 10));
-    }
-
-    for (const stage of CATECHESIS_STAGES) byStage[stage].sort();
-
-    return byStage;
-  };
-
-  try {
-    const { data, error } = await supabase
-      .from("class_days")
-      .select("stage, date")
-      .order("date", { ascending: true });
-
-    if (error) throw error;
-
-    const rows: ClassDayRow[] = (data ?? []).map((row: any) => ({
-      stage: String(row.stage),
-      date: String(row.date),
-    }));
-
-    await saveOfflineData("classDays", rows);
-
-    return group(rows);
-  } catch (error) {
-    console.warn("No se pudieron cargar classDays desde Supabase, intentando offline", error);
-
-    const cached = await getOfflineData<ClassDayRow[] | string[]>("classDays");
-    const data = cached?.data ?? [];
-
-    // Una caché de antes del cambio es una lista de fechas sueltas, que valían
-    // para las dos etapas: es lo que significaban entonces.
-    if (data.length > 0 && typeof data[0] === "string") {
-      const days = (data as string[]).map((day) => String(day).slice(0, 10)).sort();
-      return { preconfirmation: [...days], confirmation: [...days] };
-    }
-
-    return group(data as ClassDayRow[]);
-  }
-};
+// `loadClassDays` vivía aquí, y `loadMonitorActivityDays` más abajo. Eran la
+// misma función copiada. Ahora las dos son `leerCalendarios` en
+// src/app/calendarios.ts, junto a la escritura de las mismas dos tablas.
 
 // Cargar estudiantes
 // loadStudents vivía aquí. Ahora es `leerCenso` en src/app/censo.ts, junto a
@@ -284,43 +228,3 @@ export const loadMonitors = async (): Promise<Monitor[]> => {
   return monitors;
 };
 
-/** Días de actividad por etapa. Comunión y postcomunión son independientes. */
-export const loadMonitorActivityDays = async (): Promise<Record<MonitorStage, string[]>> => {
-  const empty = (): Record<MonitorStage, string[]> => ({ communion: [], postcommunion: [] });
-
-  const group = (rows: { stage: string; date: string }[]): Record<MonitorStage, string[]> => {
-    const byStage = empty();
-
-    for (const row of rows) {
-      if (!isMonitorStage(row.stage)) continue;
-      byStage[row.stage].push(String(row.date).slice(0, 10));
-    }
-
-    for (const stage of MONITOR_STAGES) byStage[stage].sort();
-
-    return byStage;
-  };
-
-  try {
-    const { data, error } = await supabase
-      .from("monitor_activity_days")
-      .select("stage, date")
-      .order("date", { ascending: true });
-
-    if (error) throw error;
-
-    const rows = (data ?? []).map((row: any) => ({ stage: String(row.stage), date: String(row.date) }));
-
-    await saveOfflineData("monitorActivityDays", rows);
-
-    return group(rows);
-  } catch (error) {
-    console.warn(
-      "No se pudieron cargar los días de actividad desde Supabase, intentando offline",
-      error
-    );
-
-    const cached = await getOfflineData<{ stage: string; date: string }[]>("monitorActivityDays");
-    return group(cached?.data ?? []);
-  }
-};

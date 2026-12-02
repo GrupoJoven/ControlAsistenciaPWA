@@ -22,6 +22,13 @@ El equivalente del día lectivo para comunión y postcomunión, que tienen
 calendarios independientes entre sí. Los **monitores** pasan lista sobre estos,
 no sobre días lectivos.
 
+**Calendario**
+Los días de una **etapa**: lectivos las dos de catequesis, de actividad las dos
+de monitores. Son cuatro calendarios independientes en dos tablas, y el resto
+de la app los pregunta igual (`StageCalendars`, una lista de días por etapa).
+Su dueño en el cliente es `src/app/calendarios.ts`, y `calendarioDe(etapa)`
+dice en qué tabla vive cada uno, para que nadie más tenga que saberlo.
+
 **Corte**
 El último día que entra en el cálculo: hoy si el curso está en marcha, su último
 día si ya terminó. Un día lectivo futuro no cuenta como ausencia.

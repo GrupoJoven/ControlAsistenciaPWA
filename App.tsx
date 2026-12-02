@@ -21,9 +21,7 @@ import {
   loadProfiles,
   loadSchoolNames,
   loadEvents,
-  loadClassDays,
   loadMonitors,
-  loadMonitorActivityDays,
 
 } from "./src/app/loaders";
 
@@ -54,6 +52,11 @@ import {
   renombrarGrupo,
   vinculosTrasElCambio,
 } from "./src/app/grupos";
+import {
+  alternarDia,
+  calendarioDe,
+  leerCalendarios,
+} from "./src/app/calendarios";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -98,6 +101,7 @@ import {
 } from './src/utils/monitors';
 import { CASILLAS_CATEQUESIS } from './src/domain/asistencia';
 import {
+  EMPTY_STAGE_CALENDARS,
   StageCalendars,
   classDaysForGroup,
   classDaysForStages,
@@ -164,11 +168,17 @@ const App: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [events, setEvents] = useState<ParishEvent[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
-  // Un calendario lectivo por etapa de catequesis (class_days_by_stage.sql):
-  // preconfirmación y confirmación lo fijan cada una por su cuenta.
-  const [classDaysByStage, setClassDaysByStage] = useState<Record<CatechesisStage, string[]>>({
-    preconfirmation: [],
-    confirmation: [],
+  /**
+   * Los días de cada etapa: los lectivos de preconfirmación y confirmación
+   * (`class_days`) y los de actividad de comunión y postcomunión
+   * (`monitor_activity_days`). Cada etapa lleva el suyo.
+   *
+   * Es UN estado. Eran dos, uno por tabla, y un `useMemo` que los juntaba en
+   * esto mismo "para que el resto de la app pregunte siempre igual": ahora
+   * vienen juntos del módulo de calendarios y no hay nada que juntar.
+   */
+  const [stageCalendars, setStageCalendars] = useState<StageCalendars>({
+    ...EMPTY_STAGE_CALENDARS,
   });
   const [users, setUsers] = useState<User[]>([]);
   const [incidentUsers, setIncidentUsers] = useState<User[]>([]);
@@ -176,10 +186,6 @@ const App: React.FC = () => {
   // Monitores de comunión y postcomunión. RLS solo los devuelve a sus
   // coordinadores y al general, así que para el resto quedan vacíos.
   const [monitors, setMonitors] = useState<Monitor[]>([]);
-  const [monitorActivityDays, setMonitorActivityDays] = useState<Record<MonitorStage, string[]>>({
-    communion: [],
-    postcommunion: [],
-  });
   /**
    * A qué equipo está mirando el coordinador general en las pantallas que
    * comparten catequistas y monitores (registro, asistencia y calendario).
@@ -579,9 +585,8 @@ const App: React.FC = () => {
       )
     );
     const pEventos = loadEvents();
-    const pDiasClase = loadClassDays();
+    const pCalendarios = leerCalendarios();
     const pMonitores = loadMonitors();
-    const pDiasMonitores = loadMonitorActivityDays();
     const pAsistenciaMonitores = sinRechazoSuelto(leerAsistenciaDeMonitores());
     // Se carga el histórico ENTERO, no solo el de hoy: el pase de lista de un
     // evento de la agenda (y el % de asistencia) necesita los de cualquier
@@ -679,13 +684,11 @@ const App: React.FC = () => {
 
     setEvents(eventsMapped);
 
-    // --- class_days ---
-    setClassDaysByStage(await pDiasClase);
+    // --- los cuatro calendarios, de sus dos tablas ---
+    setStageCalendars(await pCalendarios);
 
     // --- monitores de comunión y postcomunión ---
     const monitorsMapped = await pMonitores;
-
-    setMonitorActivityDays(await pDiasMonitores);
 
     try {
       const monitorAttendance = await pAsistenciaMonitores;
@@ -738,9 +741,8 @@ const App: React.FC = () => {
     setUsers([]);
     setIncidentUsers([]);
     setEvents([]);
-    setClassDaysByStage({ preconfirmation: [], confirmation: [] });
+    setStageCalendars({ ...EMPTY_STAGE_CALENDARS });
     setMonitors([]);
-    setMonitorActivityDays({ communion: [], postcommunion: [] });
     setBaseDataLoaded(false);
     setTodayBirthdays([]);
     setShowBirthdayPopup(false);
@@ -782,19 +784,8 @@ const App: React.FC = () => {
   );
 
   // --- Calendarios por etapa -------------------------------------------------
-  // Las cuatro etapas llevan el suyo: los días lectivos de preconfirmación y
-  // confirmación (class_days) y los de actividad de comunión y postcomunión
-  // (monitor_activity_days). Se juntan aquí para que el resto de la app
-  // pregunte siempre igual: "¿qué días le tocan a esto?".
-  const stageCalendars = useMemo<StageCalendars>(
-    () => ({
-      preconfirmation: classDaysByStage.preconfirmation,
-      confirmation: classDaysByStage.confirmation,
-      communion: monitorActivityDays.communion,
-      postcommunion: monitorActivityDays.postcommunion,
-    }),
-    [classDaysByStage, monitorActivityDays]
-  );
+  // Aquí había un useMemo que juntaba los dos estados de calendarios en un
+  // `StageCalendars`. Ya no hace falta: `stageCalendars` es el estado.
 
   const allStageDays = useMemo(
     () => ALL_STAGES.flatMap((stage) => stageCalendars[stage] ?? []),
@@ -1597,8 +1588,8 @@ const App: React.FC = () => {
   );
 
   const activeMonitorActivityDays = useMemo(
-    () => monitorActivityDays[activeMonitorStage] ?? [],
-    [monitorActivityDays, activeMonitorStage]
+    () => stageCalendars[activeMonitorStage] ?? [],
+    [stageCalendars, activeMonitorStage]
   );
 
   const academicYearMonitorActivityDays = useMemo(
@@ -2001,61 +1992,13 @@ const App: React.FC = () => {
    * las dos que quien escribe coordina esa etapa (can_access_stage).
    */
   const toggleCalendarDay = async (stage: Stage, date: string) => {
-    const monitorStage = isMonitorStage(stage);
+    const dias = await escribir(calendarioDe(stage).queSeIntenta, () =>
+      alternarDia(stage, date, stageCalendars[stage] ?? [])
+    );
 
-    if (
-      blockIfOffline(
-        monitorStage ? "modificar el calendario de actividades" : "modificar el calendario lectivo"
-      )
-    ) {
-      return;
-    }
+    if (!dias) return;
 
-    const table = monitorStage ? "monitor_activity_days" : "class_days";
-    const label = monitorStage ? "el día de actividad" : "el día lectivo";
-
-    const current = monitorStage
-      ? monitorActivityDays[stage as MonitorStage] ?? []
-      : classDaysByStage[stage as CatechesisStage] ?? [];
-
-    const apply = (next: (days: string[]) => string[]) => {
-      if (monitorStage) {
-        setMonitorActivityDays(prev => ({
-          ...prev,
-          [stage]: next(prev[stage as MonitorStage] ?? []),
-        }));
-      } else {
-        setClassDaysByStage(prev => ({
-          ...prev,
-          [stage]: next(prev[stage as CatechesisStage] ?? []),
-        }));
-      }
-    };
-
-    if (!current.includes(date)) {
-      const { error } = await supabase.from(table).insert({ stage, date });
-
-      if (error) {
-        alert(`Error al añadir ${label}: ` + error.message);
-        return;
-      }
-
-      apply(days => [...days, date].sort());
-      return;
-    }
-
-    const { error } = await supabase
-      .from(table)
-      .delete()
-      .eq("stage", stage)
-      .eq("date", date);
-
-    if (error) {
-      alert(`Error al quitar ${label}: ` + error.message);
-      return;
-    }
-
-    apply(days => days.filter(d => d !== date));
+    setStageCalendars(prev => ({ ...prev, [stage]: dias }));
   };
 
   /**

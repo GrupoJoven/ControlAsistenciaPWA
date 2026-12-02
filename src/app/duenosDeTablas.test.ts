@@ -1,8 +1,8 @@
 /**
  * Una tabla, un dueño.
  *
- * El censo (`381d983`) y el libro de asistencia dejaron cada uno su tabla con
- * un solo módulo que la toca. Eso lo comprobé a mano con `grep`, y una
+ * El censo (`381d983`) y los que vinieron detrás dejaron cada uno sus tablas
+ * con un solo módulo que las toca. Eso lo comprobaba a mano con `grep`, y una
  * comprobación a mano no se repite sola: al siguiente que añada un
  * `supabase.from("students")` en un componente no se lo va a decir nadie.
  *
@@ -10,11 +10,27 @@
  * está en el build y arrastra 169 errores previos, así que un error más no lo
  * vería nadie. `npm test` sí corre.
  *
- * **Las seis entidades que faltan van añadiendo su línea aquí** a medida que
- * les toque (asistencia, equipo, grupos, agenda, calendario, monitores; ver
- * docs/adr/0002). Mientras no estén, sus tablas no figuran en el mapa y esta
- * prueba no dice nada de ellas: no es una lista de todo, es una lista de lo
- * que ya tiene dueño.
+ * ## Qué afirma esto exactamente
+ *
+ * No "cada tabla la toca un solo módulo", que es lo que parece. Afirma tres
+ * cosas concretas, y las tres salieron de encontrarle un agujero a la
+ * anterior mientras se usaba:
+ *
+ * 1. Ningún fichero que no sea el dueño llama a `.from("<tabla>")` con el
+ *    nombre entre comillas.
+ * 2. Ninguno llama a `.rpc("<nombre>")` de una RPC que escriba una tabla con
+ *    dueño. (Salió con los grupos: `create_group_with_students` escribe tres
+ *    tablas desde SQL y a la regla 1 le pasaba por delante.)
+ * 3. Ninguno llama a `.from(algo)` con el nombre en una variable, salvo los
+ *    módulos que son dueños de tablas y `paginado.ts`. (Salió con los
+ *    calendarios: `toggleCalendarDay` elegía la tabla con un ternario, así
+ *    que `class_days` no aparecía entrecomillado en ningún sitio del cliente
+ *    y las reglas 1 y 2 no lo veían.)
+ *
+ * Lo que sigue sin ver: una tabla que no esté en el mapa, porque su entidad
+ * todavía no tiene módulo. No es una lista de todo, es una lista de lo que ya
+ * tiene dueño, y **las que faltan añaden su línea aquí** cuando les toque
+ * (ver docs/adr/0002).
  *
  * Esto mira el CLIENTE. Las edge functions (`supabase/functions/`) corren en
  * otro runtime con la clave de servicio y no pueden importar estos módulos,
@@ -37,7 +53,24 @@ const DUENOS: Record<string, string> = {
   monitor_attendance_events: "src/app/libroDeAsistencia.ts",
   groups: "src/app/grupos.ts",
   group_catechist: "src/app/grupos.ts",
+  class_days: "src/app/calendarios.ts",
+  monitor_activity_days: "src/app/calendarios.ts",
 };
+
+/**
+ * Los módulos que pueden llamar a `.from()` con el nombre de la tabla en una
+ * variable. Son los dueños, porque el nombre les sale de su propio
+ * descriptor, y `paginado.ts`, que es infraestructura: recibe la tabla como
+ * argumento y no sabe de ninguna.
+ *
+ * Cualquier otro sitio que lo haga se está escapando de las dos reglas de
+ * arriba, que es lo que hacía `toggleCalendarDay`.
+ */
+const PUEDEN_USAR_VARIABLE = [
+  "src/app/paginado.ts",
+  "src/app/libroDeAsistencia.ts",
+  "src/app/calendarios.ts",
+];
 
 /**
  * RPC -> el único fichero del cliente que puede llamarla.
@@ -126,6 +159,28 @@ describe("una tabla, un dueño", () => {
         if (fichero === dueno) continue;
         if (codigo.includes(`.from("${tabla}")`)) {
           intrusos.push(`${fichero} toca ${tabla} (es de ${dueno})`);
+        }
+      }
+    }
+
+    expect(intrusos).toEqual([]);
+  });
+
+  it("nadie elige la tabla con una variable, salvo los dueños", () => {
+    // `.from(` seguido de algo que no es una comilla ni un paréntesis: o es un
+    // identificador, o es una propiedad (`lista.tabla`). `Array.from(...)` no
+    // cuenta, porque lo que se busca es `.from(` sobre un cliente de Supabase;
+    // se descarta por el nombre.
+    const CON_VARIABLE = /(?<!Array)\.from\(\s*[A-Za-z_$]/;
+
+    const intrusos: string[] = [];
+
+    for (const fichero of FICHEROS) {
+      if (PUEDEN_USAR_VARIABLE.includes(fichero)) continue;
+
+      for (const linea of leer(fichero).split("\n")) {
+        if (CON_VARIABLE.test(linea) && !linea.includes("Array.from")) {
+          intrusos.push(`${fichero}: ${linea.trim()}`);
         }
       }
     }
