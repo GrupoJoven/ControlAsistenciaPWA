@@ -23,18 +23,21 @@
  *
  * ## Quién puede tocar una foto
  *
- * Cualquiera que haya entrado. El bucket `media` tiene cuatro políticas
- * --SELECT, INSERT, UPDATE y DELETE-- y las cuatro dicen solo
- * `bucket_id = 'media'` para `authenticated`: ninguna mira la ruta ni el
- * papel. Así que un catequista puede, saltándose la pantalla, leer o borrar la
- * foto de cualquier alumno.
+ * Quien puede tocar la ficha: se ve la foto de quien se puede ver la ficha y
+ * se cambia la de quien se puede cambiar. Esa regla **no está aquí**, está en
+ * las políticas del bucket, que es donde se aplica, y se escribieron en
+ * `supabase/sql/media_photo_policies.sql`. Es el ADR-0001.
  *
- * **Esto no lo arregla este módulo, y conviene que quede dicho.** Juntar el
- * código no cambia quién puede hacer qué: las políticas son de la base de
- * datos, y ningún `.sql` del repo las toca. Es la segunda excepción explícita
- * al ADR-0001 --una regla que debería vivir donde se aplica y no está escrita
- * en ninguna parte--, como la de quién puede borrar una incidencia. Cerrarla
- * es escribir políticas con `storage.foldername()`, y eso es otra decisión.
+ * Hasta ese fichero no estaba escrita en ninguna parte. Las cuatro políticas
+ * del bucket --SELECT, INSERT, UPDATE y DELETE-- decían solo
+ * `bucket_id = 'media'` para `authenticated`, sin mirar la ruta ni el papel,
+ * así que un catequista podía, saltándose la pantalla, leer o borrar la foto
+ * de cualquier alumno. Era la segunda excepción explícita al ADR-0001, como
+ * la de quién puede borrar una incidencia.
+ *
+ * **Es un `.sql` del repo, no un despliegue: hasta que se ejecute, el agujero
+ * sigue abierto.** Juntar este código no cambió nada de eso, y de ahí que
+ * estuviera dicho en tres sitios.
  *
  * ## Qué NO hace
  *

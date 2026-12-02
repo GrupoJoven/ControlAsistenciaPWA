@@ -307,3 +307,105 @@ describe("la edge function usa este módulo y no su copia", () => {
     expect(FUNCION.includes("storage.from(" + '"media"' + ")")).toBe(false);
   });
 });
+
+
+describe("las políticas del bucket dicen lo mismo que este módulo", () => {
+  const SQL = readFileSync(
+    join(process.cwd(), "supabase/sql/media_photo_policies.sql"),
+    "utf8"
+  );
+
+  /**
+   * El cuerpo de una función del `.sql`, sin su cabecera ni los comentarios
+   * de alrededor.
+   *
+   * Hace falta porque la cabecera del fichero habla de `SECURITY DEFINER`
+   * --para decir que estas dos NO lo son-- y una prueba que buscara ese texto
+   * en el fichero entero no afirmaría nada. Es el mismo error que una
+   * mutación encontró en la prueba del import de más arriba.
+   */
+  const cuerpoDe = (funcion: string): string => {
+    const desde = SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${funcion}(`);
+
+    expect(desde, `${funcion} no está en el .sql`).toBeGreaterThan(0);
+
+    const hasta = SQL.indexOf("$$;", desde);
+
+    expect(hasta, `${funcion} no se cierra`).toBeGreaterThan(desde);
+
+    return SQL.slice(desde, hasta);
+  };
+
+  it("las tres carpetas son las de CARPETAS, en las dos funciones", () => {
+    // Si alguien cambia una carpeta aquí y no en la política, las fotos de
+    // esa carpeta dejan de verse: no la cubriría ninguna política.
+    //
+    // Las dos funciones se miran por separado a propósito. Mirando las dos
+    // juntas, cambiar la carpeta en una sola se colaba: lo pilló una
+    // mutación, y es el mismo error que ya apareció en la prueba del import.
+    for (const funcion of ["can_see_photo", "can_manage_photo"]) {
+      const cuerpo = cuerpoDe(funcion);
+
+      for (const carpeta of Object.values(CARPETAS)) {
+        expect(cuerpo, `${funcion} no decide nada de ${carpeta}`).toContain(
+          `WHEN '${carpeta}' THEN`
+        );
+      }
+    }
+  });
+
+  it("y el bucket es el mismo en todas las condiciones", () => {
+    // No vale con que el nombre salga en alguna parte: la cabecera lo
+    // nombra, y entonces la prueba no afirmaría nada. Lo que se afirma es
+    // que no hay NI UNA condición de bucket que diga otra cosa.
+    const condiciones = SQL.match(/bucket_id = '[a-z_-]+'/g) ?? [];
+
+    expect(condiciones.length).toBeGreaterThanOrEqual(5);
+    expect([...new Set(condiciones)]).toEqual([`bucket_id = '${BUCKET}'`]);
+  });
+
+  it("ninguna de las dos es SECURITY DEFINER", () => {
+    // Esto es lo único de todo el fichero que, puesto del revés, vuelve a
+    // abrir el agujero entero sin que nada falle: con DEFINER el EXISTS vería
+    // todas las filas y la política diría sí a todo. Todas las demás
+    // funciones de apoyo del proyecto SÍ son DEFINER, así que la tentación de
+    // "unificar" está servida.
+    expect(cuerpoDe("can_see_photo")).not.toContain("SECURITY DEFINER");
+    expect(cuerpoDe("can_manage_photo")).not.toContain("SECURITY DEFINER");
+  });
+
+  it("quien cambia una foto es quien cambia la ficha", () => {
+    const cambiar = cuerpoDe("can_manage_photo");
+
+    // Las tres funciones que ya usan las políticas de cada tabla. Si alguna se
+    // sustituyera por algo más flojo, el fichero y la fila contestarían cosas
+    // distintas.
+    expect(cambiar).toContain("public.can_access_student(");
+    expect(cambiar).toContain("public.can_manage_profile(");
+    expect(cambiar).toContain("public.can_manage_monitor(");
+  });
+
+  it("ver una foto se hereda de la ficha, con un EXISTS por tabla", () => {
+    const ver = cuerpoDe("can_see_photo");
+
+    for (const tabla of ["students", "profiles", "monitors"]) {
+      expect(ver).toContain(`FROM public.${tabla} `);
+    }
+  });
+
+  it("estan las cuatro politicas nuevas, y la subida necesita dos", () => {
+    // Un `upsert` es un PUT: INSERT y UPDATE. Con una sola, subir la segunda
+    // foto de alguien fallaría.
+    for (const orden of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
+      expect(SQL).toContain(`  FOR ${orden}\n`);
+    }
+  });
+
+  it("y se quitan las cuatro de antes", () => {
+    for (const i of [0, 1, 2, 3]) {
+      expect(SQL).toContain(
+        `DROP POLICY IF EXISTS "media_auth_all 1ps738_${i}" ON storage.objects;`
+      );
+    }
+  });
+});

@@ -180,12 +180,15 @@ const NOMBRES_RESERVADOS = [
  * El único fichero del cliente que puede abrir el bucket `media`.
  *
  * No es una tabla y por eso no está en `DUENOS`, pero el criterio es el
- * mismo del ADR-0002: un sitio que lo toca, y que devuelve `Resultado`. Lo
- * que sí tiene de distinto es que las reglas de quién puede leer,
- * sobrescribir o borrar una foto **no existen**: las cuatro políticas del
- * bucket dicen solo `bucket_id = 'media'` para cualquiera que haya entrado.
- * Juntar el código no cambió eso; está contado en la cabecera de
- * `fotos.ts`.
+ * mismo del ADR-0002: un sitio que lo toca, y que devuelve `Resultado`.
+ *
+ * Quién puede leer, sobrescribir o borrar una foto no lo decide esta regla
+ * ni `fotos.ts`: lo deciden las políticas del bucket, en
+ * `supabase/sql/media_photo_policies.sql`. No existían --las cuatro decían
+ * solo `bucket_id = 'media'` para cualquiera que hubiera entrado-- y se
+ * escribieron justo después de esta regla, cuando quedó claro que juntar el
+ * código no cambiaba quién podía hacer qué. `src/domain/fotos.test.ts`
+ * comprueba que dicen lo mismo que el módulo.
  */
 const DUENO_DEL_BUCKET = "src/app/fotos.ts";
 

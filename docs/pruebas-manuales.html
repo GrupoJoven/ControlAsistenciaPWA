@@ -258,8 +258,8 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 413 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (siete): <b>46 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 420 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (diez): <b>49 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie. Las tres últimas del 12 son de las políticas del bucket, y no se pueden comprobar hasta haber ejecutado su <code>.sql</code>.</p>
     <ul class="commits">
       <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
@@ -738,7 +738,7 @@
 
   <section data-sec>
     <div class="sec-head"><h2>12 · Fotos</h2><span class="count" data-count></span></div>
-    <p class="sec-why">El bucket <code>media</code> no es una tabla, así que se quedó fuera de las diez tandas anteriores. Subir una foto estaba copiado en tres pantallas y borrar una carpeta en cuatro sitios, con las rutas montadas a mano en cada copia. Ahora las rutas se calculan en un solo sitio, y lo que no se puede comprobar con una prueba automática es que la foto siga saliendo: la ruta vive en la tabla y el fichero en el bucket, y si dejan de corresponder no hay error, hay un hueco.</p>
+    <p class="sec-why">El bucket <code>media</code> no es una tabla, así que se quedó fuera de las diez tandas anteriores. Subir una foto estaba copiado en tres pantallas y borrar una carpeta en cuatro sitios, con las rutas montadas a mano en cada copia. Ahora las rutas se calculan en un solo sitio, y lo que no se puede comprobar con una prueba automática es que la foto siga saliendo: la ruta vive en la tabla y el fichero en el bucket, y si dejan de corresponder no hay error, hay un hueco. Y detrás van las tres últimas, que son de las políticas nuevas del bucket: hasta ahora cualquiera que hubiera entrado en la app podía leer o borrar la foto de cualquier alumno, y eso se cierra con un <code>.sql</code> que hay que ejecutar.</p>
     <ol class="items">
       <li class="item flag">
         <input type="checkbox" id="c77">
@@ -778,6 +778,23 @@
         <label for="c83">Si promocionas el curso de verdad (o en un entorno de pruebas), mira el bucket después</label>
         <p class="expect">Las carpetas <code>students/&lt;id&gt;</code> de los alumnos dados de baja están vacías, y el aviso cuenta las fotos borradas.</p>
         <p class="risk">Esa función es la que hay que <b>volver a desplegar</b>: comparte ahora el borrado con la app, y esta vez el código movido no es idéntico al que corría (lleva el arreglo del bucle). Hasta que se despliegue, borra bien mientras haya menos de cien ficheros por carpeta, que es siempre.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c84">
+        <label for="c84">Después de ejecutar <code>supabase/sql/media_photo_policies.sql</code>, entra como <em>catequista</em> y mira la lista de sus alumnos</label>
+        <p class="expect">Las fotos salen, igual que antes.</p>
+        <p class="risk">La más importante de las tres. Para pintar una foto hay que firmar su URL, y firmarla exige permiso de lectura sobre el objeto: si la política se queda corta, <b>no sale ningún error</b>, las fotos simplemente desaparecen, porque la firma devuelve cadena vacía a propósito. Comprueba también el equipo y, si coordinas una etapa de monitores, el registro de monitores.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c85">
+        <label for="c85">Como <em>catequista</em> (no coordinador), sube y luego quita la foto de un alumno de su grupo</label>
+        <p class="expect">Las dos cosas funcionan.</p>
+        <p class="risk">Cambiar una foto exige lo mismo que cambiar la ficha, y la fila de <code>students</code> la puede escribir el catequista del grupo, no solo el coordinador. Si la política hubiera copiado la función de coordinador en vez de la de acceso, subir daría «Error subiendo la imagen» solo a los catequistas.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c86">
+        <label for="c86">Con la consulta (b) de ese mismo <code>.sql</code>, suplantando a un catequista, mira qué fotos ve y cuáles puede cambiar</label>
+        <p class="expect">Las de los alumnos de sus grupos y los perfiles de su etapa, y ninguna más. Esto no se puede ver desde la app, porque ninguna pantalla ofrece la foto de quien no te toca: es justo lo que la política viene a impedir cuando alguien se salta la pantalla.</p>
       </li>
     </ol>
   </section>

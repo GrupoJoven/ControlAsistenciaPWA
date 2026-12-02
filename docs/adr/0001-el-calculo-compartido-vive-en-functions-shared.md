@@ -76,6 +76,54 @@ llevan tiempo compartiéndose entre funciones sin problemas.
 - La reexportación en `src/domain/` existe para que solo un fichero conozca la
   ubicación rara. El código de la app importa una ruta normal.
 
+## La regla que no tenía casa: quién puede tocar una foto
+
+La audiencia de los eventos era una regla con casa canónica y una copia de más.
+Las fotos del bucket `media` eran lo contrario: **no tenían casa en ninguna
+parte**. Las cuatro políticas del bucket --SELECT, INSERT, UPDATE y DELETE--
+decían solo `bucket_id = 'media'` para `authenticated`, sin mirar la ruta ni el
+papel de quien pedía, así que cualquiera que hubiera entrado en la app podía
+leer, sobrescribir o borrar la foto de cualquier alumno saltándose la pantalla.
+Ninguna pantalla lo ofrecía, y ningún `.sql` del repo las tocaba: la regla
+existía solo en lo que las pantallas se abstienen de hacer, que es la peor casa
+posible.
+
+Salió al darle dueño al bucket en el cliente (ADR-0002, undécima tanda) y se
+cerró aparte, en `supabase/sql/media_photo_policies.sql`, por el mismo motivo
+que la audiencia de los eventos: este cambio **sí mueve números** --hay gente
+que deja de poder hacer cosas-- y el otro tenía que poder comprobarse con «los
+números no cambian».
+
+La regla tiene dos mitades, y la segunda es la que no se ve venir:
+
+- **Se ve la foto de quien se puede ver la ficha.** Basta un
+  `EXISTS (SELECT 1 FROM public.students s WHERE s.id = ...)`: la RLS de la
+  tabla se evalúa dentro, así que la visibilidad se hereda entera y aquí no se
+  repiten ni los grupos del catequista ni las etapas del coordinador. Es lo
+  mismo que ya hacía `student_public_access_select_policy.sql` con el ID
+  público de un alumno.
+- **Se cambia la foto de quien se puede cambiar la ficha**, y eso **no** se
+  puede hacer con un `EXISTS`, porque un `EXISTS` pregunta por el permiso de
+  lectura. Leer y escribir no son lo mismo: un monitor con usuario de la app ve
+  su propia ficha y no puede editarla. Esa mitad llama a `can_access_student`,
+  `can_manage_profile` y `can_manage_monitor`, que son las funciones que ya
+  usan las políticas de cada tabla.
+
+Y una consecuencia que conviene tener presente: **las dos funciones de apoyo
+nuevas son las únicas del proyecto sin `SECURITY DEFINER`**, a propósito. Todas
+las demás lo son para poder leer `profiles` sin caer en la RLS de `profiles`;
+estas dos tienen que ser lo contrario, porque lo que hacen es *preguntar* por la
+RLS de la tabla. Puestas como DEFINER, el `EXISTS` vería todas las filas y la
+política diría sí a todo **sin que nada fallara**, que es el agujero de partida
+otra vez. Lo vigila una prueba que mira el cuerpo de las dos funciones dentro
+del `.sql`, y no el fichero entero, porque la cabecera del fichero habla de
+`SECURITY DEFINER` justamente para decir que no lo son.
+
+Lo que esto deja peor, dicho a propósito: una foto cuya ficha ya no existe deja
+de poder borrarse desde la app. La limpian las dos edge functions que ya lo
+hacían --`promote-academic-year` y `delete-user`--, porque usan la clave de
+servicio y se saltan la RLS.
+
 ## Qué no hay que "arreglar"
 
 **Mover el módulo a `src/` rompe el despliegue.** Parece al revés y lo es, pero

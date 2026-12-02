@@ -512,10 +512,11 @@ runtimes, y lo que es solo del navegador en `src/app/fotosMapeo.ts`.
     borrar la foto de cualquier alumno si se salta la pantalla, y ningún `.sql`
     del repo las toca. Es la segunda excepción explícita al ADR-0001, como la
     de quién puede borrar una incidencia. **Juntar el código no ha cambiado
-    nada de esto**, y queda escrito en tres sitios --la cabecera de `fotos.ts`,
+    nada de esto**, y quedó escrito en tres sitios --la cabecera de `fotos.ts`,
     el glosario y el mapa de dueños-- precisamente para que «el bucket ya tiene
-    dueño» no dé una idea falsa. Cerrarlo es escribir políticas con
-    `storage.foldername()`, y eso es otra decisión, con su propio riesgo.
+    dueño» no diera una idea falsa. **Se cerró en el commit siguiente**, en
+    `supabase/sql/media_photo_policies.sql`. Eso es cosa del ADR-0001 --una
+    regla vive donde se aplica-- y está contado allí.
 40. **Una mutación se escapó, y enseñó un agujero de la prueba.** La prueba que
     comprueba que la edge function usa el módulo compartido buscaba el texto
     `_shared/fotos.ts` en el fichero. La cabecera que acababa de escribirse en

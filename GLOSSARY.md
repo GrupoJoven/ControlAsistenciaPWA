@@ -106,10 +106,15 @@ que abre el bucket, y lo vigila la regla 6 de `duenosDeTablas.test.ts`.
 Nunca se enseña la ruta: lo que se pinta es una **URL firmada**, válida una
 hora, que calcula `urlDeFoto` y que devuelve `""` si falla, porque una foto que
 no carga no es motivo para romper la pantalla.
-Quién puede verla o borrarla **no está escrito en ninguna parte**: las cuatro
-políticas del bucket dicen solo `bucket_id = 'media'` para cualquiera que haya
-entrado en la app, sin mirar la ruta ni el papel. Es la segunda excepción
-explícita al ADR-0001, como la de quién puede borrar una incidencia.
+Quién puede verla y quién cambiarla lo deciden las políticas del bucket, en
+`supabase/sql/media_photo_policies.sql`, con una regla de dos mitades: **se ve
+la foto de quien se puede ver la ficha** --un EXISTS contra la tabla, que
+hereda su RLS entera-- y **se cambia la de quien se puede cambiar la ficha**
+--las mismas funciones que usan las políticas de cada tabla--. Hasta ese
+fichero no estaba escrito en ninguna parte: las cuatro políticas decían solo
+`bucket_id = 'media'` para cualquiera que hubiera entrado en la app, y era la
+segunda excepción explícita al ADR-0001, como la de quién puede borrar una
+incidencia.
 
 **Retratado**
 Cuál de los tres es, porque de eso dependen la carpeta y el nombre del
