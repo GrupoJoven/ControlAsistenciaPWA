@@ -686,8 +686,9 @@ dentro, y no cuesta nada.
 es `avatar.png` las dos se quedan en el bucket y la tabla apunta a la nueva.
 El arreglo es vaciar la carpeta antes de subir, y eso convierte una subida en
 una operación destructiva: si el borrado sale bien y la subida no, la persona se
-queda sin la foto que tenía. Quitar la foto a mano sí vacía la carpeta, así que
-el huérfano se limpia solo en cuanto alguien la borra.
+queda sin la foto que tenía. Lo que sí vacía la carpeta entera, y con ella el
+huérfano, son las dos cosas que ya la vacían: quitar la foto a mano y dar de
+baja al alumno.
 
 **Que el alumno guarde `photo` y los otros dos `avatar` tampoco.** Ya no es un
 descuido repartido por tres pantallas: está en una tabla de dos entradas, con

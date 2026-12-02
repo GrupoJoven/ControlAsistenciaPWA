@@ -120,9 +120,19 @@ del `.sql`, y no el fichero entero, porque la cabecera del fichero habla de
 `SECURITY DEFINER` justamente para decir que no lo son.
 
 Lo que esto deja peor, dicho a propósito: una foto cuya ficha ya no existe deja
-de poder borrarse desde la app. La limpian las dos edge functions que ya lo
-hacían --`promote-academic-year` y `delete-user`--, porque usan la clave de
-servicio y se saltan la RLS.
+de poder borrarse desde la app. Las dos edge functions que ya la limpiaban
+--`promote-academic-year` y `delete-user`-- siguen pudiendo, porque usan la
+clave de servicio y se saltan la RLS. Y por el lado del cliente se cierra
+invirtiendo el orden: `borrarAlumno` vacía la carpeta **antes** de borrar la
+fila. Que ese orden sea obligatorio no se ve mirando la función --al revés
+funcionaba igual de bien mientras las políticas estaban abiertas--, así que lo
+fija una prueba.
+
+Siguen quedando huérfanas las fotos de un **monitor** que se da de baja, y las
+de un **catequista** con más de una extensión: `borrarMonitor` tiene el mismo
+hueco que tenía `borrarAlumno`, y `delete-user` borra solo la ruta apuntada en
+`photo_path`, no la carpeta. Lo primero es un renglón; lo segundo pide volver a
+desplegar la función, que es por lo que no van en este cambio.
 
 ## Qué no hay que "arreglar"
 

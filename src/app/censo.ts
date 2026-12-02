@@ -17,6 +17,9 @@
  *   conexión es estado de la app y no de los datos.
  * - escribir en `student_attendance`. Es otra tabla con otro dueño; quien
  *   guarda un alumno y su asistencia hace dos llamadas y se entera de las dos.
+ * - tocar el bucket por su cuenta. Lo único que hace con las fotos es pedirle
+ *   a `fotos.ts` que borre la carpeta de un alumno **antes** de borrar su
+ *   fila, porque después ya no se puede; está contado en `borrarAlumno`.
  *
  * ## El alcance exacto de "el único"
  *
@@ -30,7 +33,7 @@
  *   no pueden importar esto.
  */
 import { supabase } from "../lib/supabaseClient";
-import { urlDeFoto } from "./fotos";
+import { borrarFotos, urlDeFoto } from "./fotos";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import type { Student } from "../../types";
 import { bien, mal, type Resultado } from "./resultado";
@@ -117,7 +120,33 @@ export const actualizarAlumno = async (
   return bien(filaAAlumno(data as FilaDeAlumno));
 };
 
+/**
+ * Dar de baja a un alumno: primero su carpeta de fotos y después su fila.
+ *
+ * **El orden importa, y no es el natural.** Las políticas del bucket dicen
+ * que se borra la foto de quien se puede borrar la ficha, y lo comprueban
+ * con un EXISTS contra esta misma tabla (ver
+ * `supabase/sql/media_photo_policies.sql`). En cuanto la fila se va, la foto
+ * deja de poder borrarse desde la app: queda un fichero que solo alcanza la
+ * clave de servicio. Así que la carpeta va antes, y eso lo comprueba una
+ * prueba, porque mirando el código no se ve que el orden sea obligatorio.
+ *
+ * **Un fallo con las fotos no aborta la baja.** Es la decisión que ya había
+ * tomado `promote-academic-year` por el otro lado --si una foto no se borra
+ * queda un fichero huérfano, que es mucho menos grave que abortar una
+ * promoción ya confirmada--: no poder dar de baja a un alumno porque su foto
+ * se resiste sería peor. Se apunta en la consola y se sigue.
+ *
+ * Se borra la carpeta entera y no la ruta que diga `photo_path`, que es lo
+ * que limpia también el huérfano de un cambio de extensión.
+ */
 export const borrarAlumno = async (id: string): Promise<Resultado<string>> => {
+  const fotos = await borrarFotos("alumno", id);
+
+  if (!fotos.ok) {
+    console.error(`No se pudieron borrar las fotos de ${id}: ${fotos.error}`);
+  }
+
   const { error } = await supabase.from("students").delete().eq("id", id);
 
   if (error) return mal("Error al eliminar catecúmeno: " + error.message);

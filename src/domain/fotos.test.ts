@@ -409,3 +409,54 @@ describe("las políticas del bucket dicen lo mismo que este módulo", () => {
     }
   });
 });
+
+
+describe("dar de baja a un alumno le borra antes la carpeta", () => {
+  const CENSO = readFileSync(join(process.cwd(), "src/app/censo.ts"), "utf8");
+
+  /**
+   * El cuerpo de `borrarAlumno`, sin su cabecera.
+   *
+   * Sin la cabecera a propósito: ahí está contado el orden con palabras, y una
+   * prueba que leyera el comentario no afirmaría nada sobre el código. Es el
+   * tercer sitio de esta tanda donde hace falta esa precaución.
+   */
+  const cuerpo = (): string => {
+    const desde = CENSO.indexOf("export const borrarAlumno =");
+
+    expect(desde, "borrarAlumno no está donde se esperaba").toBeGreaterThan(0);
+
+    const hasta = CENSO.indexOf("\n};", desde);
+
+    expect(hasta, "borrarAlumno no se cierra").toBeGreaterThan(desde);
+
+    return CENSO.slice(desde, hasta);
+  };
+
+  it("pide el borrado de la carpeta", () => {
+    expect(cuerpo()).toContain('borrarFotos("alumno", id)');
+  });
+
+  it("y lo pide ANTES de borrar la fila", () => {
+    // Lo único de la función que no se ve mirándola. Al revés funcionaría
+    // igual de bien hasta el día en que se apliquen las políticas del bucket:
+    // desde entonces, borrar la fila primero deja un fichero que ya no alcanza
+    // nadie salvo la clave de servicio, porque la política pregunta por la
+    // ficha con un EXISTS y la ficha ya no está.
+    const codigo = cuerpo();
+
+    const fotos = codigo.indexOf("borrarFotos(");
+    const fila = codigo.indexOf(".delete()");
+
+    expect(fotos).toBeGreaterThan(-1);
+    expect(fila).toBeGreaterThan(-1);
+    expect(fotos).toBeLessThan(fila);
+  });
+
+  it("y un fallo con las fotos no aborta la baja", () => {
+    // Si alguien pusiera un `return` en el fallo de las fotos, dar de baja a un
+    // alumno pasaría a depender de que su foto se deje borrar. Hay un solo
+    // `mal(` en la función, y es el de la fila.
+    expect((cuerpo().match(/return mal\(/g) ?? []).length).toBe(1);
+  });
+});

@@ -258,8 +258,8 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 420 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (diez): <b>49 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie. Las tres últimas del 12 son de las políticas del bucket, y no se pueden comprobar hasta haber ejecutado su <code>.sql</code>.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 423 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (once): <b>50 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie. Las tres últimas del 12 son de las políticas del bucket, y no se pueden comprobar hasta haber ejecutado su <code>.sql</code>.</p>
     <ul class="commits">
       <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
@@ -795,6 +795,12 @@
         <input type="checkbox" id="c86">
         <label for="c86">Con la consulta (b) de ese mismo <code>.sql</code>, suplantando a un catequista, mira qué fotos ve y cuáles puede cambiar</label>
         <p class="expect">Las de los alumnos de sus grupos y los perfiles de su etapa, y ninguna más. Esto no se puede ver desde la app, porque ninguna pantalla ofrece la foto de quien no te toca: es justo lo que la política viene a impedir cuando alguien se salta la pantalla.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c87">
+        <label for="c87">Dale de baja a un alumno que tenga foto y mira su carpeta en el bucket</label>
+        <p class="expect"><code>students/&lt;id&gt;</code> queda vacía.</p>
+        <p class="risk">La app vacía la carpeta <b>antes</b> de borrar la fila, porque después la política ya no se lo permitiría: pregunta por la ficha y la ficha ya no está. Si el orden se invirtiera, la baja seguiría funcionando y el fichero se quedaría ahí para siempre, sin que nada avisara. Una prueba automática fija el orden; que la carpeta quede vacía de verdad solo se ve aquí. Dar de baja a un <em>monitor</em> todavía deja su foto: está apuntado en el ADR-0001.</p>
       </li>
     </ol>
   </section>

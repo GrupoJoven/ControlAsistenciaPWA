@@ -135,9 +135,14 @@ también la **foto huérfana**.
 **Foto huérfana**
 El fichero que se queda en el bucket cuando la foto nueva tiene otra extensión.
 La subida es un `upsert` sobre una ruta concreta, así que `avatar.jpg` y
-`avatar.png` conviven y la tabla apunta a la última. No se arregla: el arreglo
-es vaciar la carpeta antes de subir, y eso convierte una subida en una
-operación destructiva.
+`avatar.png` conviven y la tabla apunta a la última. En la subida no se
+arregla: el arreglo sería vaciar la carpeta antes, y eso convierte una subida
+en una operación destructiva.
+Se limpia en los dos sitios que vacían la **carpeta de fotos** entera: quitar
+la foto a mano, y **dar de baja al alumno**, que la vacía *antes* de borrar la
+fila porque después la política del bucket ya no lo permitiría. Donde sigue
+quedando una huérfana es al dar de baja a un **monitor**, y al borrar a un
+**catequista**, porque `delete-user` borra solo la ruta que tenía apuntada.
 
 ## Asistencia
 
