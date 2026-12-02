@@ -225,30 +225,41 @@ se pone `attendanceHistory: []` (ahora sí, como en los otros dos mapeos; nadie
 lo lee del usuario actual) y un `.slice(0, 10)` que en una columna `date` no
 hace nada.
 
-### Lo que esta tanda encontró y no arregló
+### Lo que esta tanda encontró
 
-**El volcado de seguridad no tiene lo que define `supabase/sql/stages.sql`.**
-`supabase/dump/db_dump.json` es una exportación real de la base de datos, y
-sigue mostrando el estado anterior a ese fichero: están las políticas que
-`stages.sql` borra (`profiles_read_all_authenticated`, `coordinator can update
-any profile`), no están las que crea (`profiles_select_visible`,
-`profiles_coordinator_update`), y no existen ni la función
-`can_manage_profile()` ni el trigger `trg_guard_profile_role_stage`. El volcado
-y las edge functions que usan esa función entraron en el **mismo commit**
-(`31fe575`), así que lo más probable es que el volcado se exportara antes de
-ejecutar el SQL. Pero si ese fichero no se ha ejecutado:
+**El volcado de seguridad del repo está viejo, y para `profiles` engaña.**
+`supabase/dump/db_dump.json` es una exportación real de la base de datos, pero
+se hizo **antes** de ejecutar `supabase/sql/stages.sql`, en el mismo commit
+(`31fe575`). Así que muestra las políticas que ese fichero borra
+(`profiles_read_all_authenticated`, `coordinator can update any profile`), no
+las que crea (`profiles_select_visible`, `profiles_coordinator_update`), y no
+tiene ni la función `can_manage_profile()` ni el trigger
+`trg_guard_profile_role_stage`.
 
-- `delete-user` y `reset-password` **fallan siempre**, porque llaman a
-  `can_manage_profile` y tratan el error de la RPC como un "prohibido";
-- sin el trigger, `profiles_self_update_limited` deja a cualquiera cambiar
-  **cualquier** columna de su propia fila, el `role` incluido. La RLS no
-  distingue columnas, y el comentario que lo dice está en `stages.sql:417`.
+Leerlo sin saberlo lleva a concluir que `delete-user` y `reset-password` están
+rotos y que cualquiera puede cambiarse el `role` de su propia fila. **No es
+así**: el 2 de diciembre de 2026 se comprobó contra la base de datos que las
+tres cosas existen, con esta consulta de solo lectura:
 
-No se toca aquí porque es SQL que hay que ejecutar en Supabase, y porque no es
-un problema de esta tanda: existía antes y existe igual después. Las
-comprobaciones `c52` y `c53` de `docs/pruebas-manuales.html` son el canario, y
-el arreglo, si hace falta, es ejecutar `stages.sql` y volver a exportar el
-volcado con `supabase/sql/dump_security_objects.sql`.
+```sql
+select
+  exists (select 1 from pg_proc p
+          join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public'
+            and p.proname = 'can_manage_profile')          as tiene_can_manage_profile,
+  exists (select 1 from pg_trigger t
+          join pg_class c on c.oid = t.tgrelid
+          where c.relname = 'profiles'
+            and t.tgname = 'trg_guard_profile_role_stage') as tiene_guard_trigger,
+  exists (select 1 from pg_policies
+          where tablename = 'profiles'
+            and policyname = 'profiles_coordinator_update') as tiene_politica_nueva;
+```
+
+Las tres dieron `true`. Para `profiles`, **la fuente es `stages.sql` y no el
+volcado**. Queda pendiente reexportarlo con
+`supabase/sql/dump_security_objects.sql`, que es lo que lo deja al día; hasta
+entonces esta nota es lo que evita el error.
 
 **El aviso de las edge functions sí ha cambiado.** Los cinco sitios que
 llamaban a una leían el error de tres maneras, y dos (`delete-user`,

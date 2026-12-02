@@ -579,13 +579,13 @@
         <input type="checkbox" id="c52">
         <label for="c52">Borra un catequista. Y después intenta borrarte a <em>ti</em></label>
         <p class="expect">El primero desaparece con sus vínculos. El segundo debe negarse con <b>«No puedes eliminar tu propio usuario»</b>.</p>
-        <p class="risk">Esta es la importante. Si el borrado falla con «Prohibido: ese usuario no es un catequista de tu etapa» <b>siendo tú el coordinador general</b>, entonces <code>supabase/sql/stages.sql</code> no está ejecutado, porque la función <code>can_manage_profile</code> no existe y su error se trata como un no. Ver el ADR-0002.</p>
+        <p class="risk">Si el borrado falla con «Prohibido: ese usuario no es un catequista de tu etapa» <b>siendo tú el coordinador general</b>, es de esta tanda y no del SQL: el 2 de diciembre se comprobó contra la base de datos que <code>can_manage_profile()</code> existe. Ver el ADR-0002.</p>
       </li>
       <li class="item flag">
         <input type="checkbox" id="c53">
         <label for="c53">Resetea la contraseña de alguien y entra con ella</label>
         <p class="expect">Dice «Contraseña reseteada correctamente» y <b>esa persona entra con la nueva</b>.</p>
-        <p class="risk">El otro canario de lo mismo: <code>reset-password</code> pregunta por la misma función. Si estas dos fallan juntas y nada más falla, es el SQL sin ejecutar y no esta tanda.</p>
+        <p class="risk">Pasa por la misma función que el borrado, así que estas dos fallan o van juntas. La contraseña la cambia en <code>auth.users</code>, no en la tabla.</p>
       </li>
       <li class="item">
         <input type="checkbox" id="c54">

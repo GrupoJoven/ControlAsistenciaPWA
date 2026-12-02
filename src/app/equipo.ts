@@ -37,12 +37,12 @@
  * es una petición: a un coordinador de etapa le crea un catequista de SU
  * etapa pida lo que pida.
  *
- * **Ojo con esto**: las dos definiciones viven en `supabase/sql/stages.sql`, y
- * el volcado de seguridad del repo (`supabase/dump/db_dump.json`, exportado en
- * el mismo commit) todavía NO las tiene. O el volcado está viejo, o ese
- * fichero no se ha ejecutado -- y entonces `delete-user` y `reset-password`
- * fallan siempre, porque tratan el error de la RPC como un "prohibido".
- * Anotado en el ADR-0002.
+ * Las dos definiciones viven en `supabase/sql/stages.sql`, que **está
+ * ejecutado** (comprobado contra la base de datos el 2 de diciembre de 2026).
+ * El que está viejo es el volcado de seguridad del repo
+ * (`supabase/dump/db_dump.json`): se exportó antes de ejecutar ese fichero, así
+ * que no tiene ni la función ni el trigger y sigue mostrando las políticas
+ * anteriores. **No te fíes de él para `profiles`**; la fuente es `stages.sql`.
  *
  * ## Qué NO hace
  *
