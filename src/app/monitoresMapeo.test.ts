@@ -31,7 +31,7 @@ import {
 // Los tres mapeos viejos, copiados tal cual
 // ---------------------------------------------------------------------------
 
-/** `loadMonitors`, loaders.ts. Sin el `await signMediaUrl`, que no es mapeo. */
+/** `loadMonitors`, loaders.ts. Sin el `await urlDeFoto`, que no es mapeo. */
 const comoLoadMonitors = (row: any) => ({
   id: row.id,
   stage: row.stage,

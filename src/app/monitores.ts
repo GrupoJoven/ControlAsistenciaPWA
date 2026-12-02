@@ -29,7 +29,7 @@
  */
 
 import { supabase } from "../lib/supabaseClient";
-import { signMediaUrl } from "../lib/media";
+import { urlDeFoto } from "./fotos";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import type { Monitor } from "../utils/monitors";
 import type { MonitorStage } from "../utils/stages";
@@ -81,7 +81,7 @@ export const leerMonitores = async (): Promise<Monitor[]> => {
     const monitores = await Promise.all(
       (data ?? []).map(async (fila: any) => ({
         ...filaAMonitor(fila as FilaDeMonitor),
-        photo: await signMediaUrl(rutaDeFoto(fila as FilaDeMonitor)),
+        photo: await urlDeFoto(rutaDeFoto(fila as FilaDeMonitor)),
       }))
     );
 

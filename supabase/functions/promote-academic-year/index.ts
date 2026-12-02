@@ -2,6 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BUCKET, borrarCarpetaDeFotos, carpetaDeFotos } from "../_shared/fotos.ts";
 
 // ============================================================================
 // promote-academic-year
@@ -13,7 +14,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // hicieran los borrados desde aquí con supabase-js serían llamadas HTTP
 // independientes y un fallo a mitad dejaría alumnos borrados a medias, sin
 // vuelta atrás. Aquí solo se hace lo que la base de datos no puede hacer:
-// comprobar quién llama y limpiar los ficheros de Storage.
+// comprobar quién llama y limpiar los ficheros de Storage. El borrado de
+// una carpeta de fotos no se escribe aquí: es de _shared/fotos.ts, porque
+// la app hace el mismo borrado cuando se le quita la foto a alguien a
+// mano. Ver docs/adr/0001.
 // ============================================================================
 
 const CORS = {
@@ -27,39 +31,6 @@ function json(data: unknown, status = 200) {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...CORS },
   });
-}
-
-/** Borra todos los objetos bajo students/<id>/ (Storage no tiene carpetas reales). */
-async function deleteStudentFolder(admin: any, studentId: string): Promise<number> {
-  const bucket = admin.storage.from("media");
-  const prefix = `students/${studentId}`;
-
-  let removed = 0;
-  let offset = 0;
-  const limit = 100;
-
-  while (true) {
-    const { data, error } = await bucket.list(prefix, { limit, offset });
-    if (error) throw error;
-
-    const items = data ?? [];
-    if (items.length === 0) break;
-
-    const paths = items
-      .filter((it: any) => !!it?.name)
-      .map((it: any) => `${prefix}/${it.name}`);
-
-    if (paths.length > 0) {
-      const { error: rmErr } = await bucket.remove(paths);
-      if (rmErr) throw rmErr;
-      removed += paths.length;
-    }
-
-    if (items.length < limit) break;
-    offset += limit;
-  }
-
-  return removed;
 }
 
 serve(async (req) => {
@@ -134,7 +105,10 @@ serve(async (req) => {
 
   for (const studentId of studentIds) {
     try {
-      photosRemoved += await deleteStudentFolder(admin, studentId);
+      photosRemoved += await borrarCarpetaDeFotos(
+        admin.storage.from(BUCKET),
+        carpetaDeFotos("alumno", studentId)
+      );
     } catch (e: any) {
       photoErrors.push(`${studentId}: ${e?.message ?? "error"}`);
     }

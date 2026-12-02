@@ -30,7 +30,7 @@
  *   no pueden importar esto.
  */
 import { supabase } from "../lib/supabaseClient";
-import { signMediaUrl } from "../lib/media";
+import { urlDeFoto } from "./fotos";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import type { Student } from "../../types";
 import { bien, mal, type Resultado } from "./resultado";
@@ -56,7 +56,7 @@ export const leerCenso = async (): Promise<Student[]> => {
     const alumnos = await Promise.all(
       (data ?? []).map(async (fila: any) => ({
         ...filaAAlumno(fila),
-        photo: await signMediaUrl(rutaDeFoto(fila)),
+        photo: await urlDeFoto(rutaDeFoto(fila)),
       }))
     );
 

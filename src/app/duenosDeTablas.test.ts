@@ -12,8 +12,8 @@
  *
  * ## Qué afirma esto exactamente
  *
- * No "cada tabla la toca un solo módulo", que es lo que parece. Afirma cuatro
- * cosas concretas, y las cuatro salieron de encontrarle un agujero a la
+ * No "cada tabla la toca un solo módulo", que es lo que parece. Afirma seis
+ * cosas concretas, y casi todas salieron de encontrarle un agujero a la
  * anterior mientras se usaba:
  *
  * 1. Ningún fichero que no sea el dueño llama a `.from("<tabla>")` con el
@@ -35,6 +35,12 @@
  *    tenía dueño, así que una tabla sin módulo no la veía nadie. Con las dos
  *    últimas dentro ya no falta ninguna, y esta regla es lo que impide que
  *    aparezca una nueva sin dueño.)
+ * 6. Solo `src/app/fotos.ts` abre el bucket del Storage. Es el otro lado de
+ *    la exclusión que necesita la regla 5: `supabase.storage.from("media")`
+ *    se escribe igual que una tabla y no lo es, así que la 5 lo descarta, y
+ *    hasta ahora no lo miraba nadie. Y no lo miraba nadie justo donde hacía
+ *    falta: la subida de una foto estaba copiada en tres pantallas y el
+ *    borrado de una carpeta en cuatro sitios.
  *
  * Esto mira el CLIENTE. Las edge functions (`supabase/functions/`) corren en
  * otro runtime con la clave de servicio y no pueden importar estos módulos,
@@ -170,6 +176,19 @@ const NOMBRES_RESERVADOS = [
   "monitor_attendance_events",
 ];
 
+/**
+ * El único fichero del cliente que puede abrir el bucket `media`.
+ *
+ * No es una tabla y por eso no está en `DUENOS`, pero el criterio es el
+ * mismo del ADR-0002: un sitio que lo toca, y que devuelve `Resultado`. Lo
+ * que sí tiene de distinto es que las reglas de quién puede leer,
+ * sobrescribir o borrar una foto **no existen**: las cuatro políticas del
+ * bucket dicen solo `bucket_id = 'media'` para cualquiera que haya entrado.
+ * Juntar el código no cambió eso; está contado en la cabecera de
+ * `fotos.ts`.
+ */
+const DUENO_DEL_BUCKET = "src/app/fotos.ts";
+
 /** Donde el nombre de una tabla puede estar escrito aunque no sea el dueño. */
 const DESCRIPTORES = [
   "src/app/libroDeAsistenciaMapeo.ts",
@@ -279,6 +298,10 @@ describe("una tabla, un dueño", () => {
       if (PUEDEN_USAR_VARIABLE.includes(fichero)) continue;
 
       for (const linea of leer(fichero).split("\n")) {
+        // El bucket se abre con el nombre en una constante, y no es una
+        // tabla: de eso se encarga la regla 6. Misma exclusión que la 5.
+        if (linea.includes("storage.from(")) continue;
+
         if (CON_VARIABLE.test(linea) && !linea.includes("Array.from")) {
           intrusos.push(`${fichero}: ${linea.trim()}`);
         }
@@ -323,6 +346,44 @@ describe("una tabla, un dueño", () => {
     }
 
     expect(intrusos).toEqual([]);
+  });
+
+  it("solo el dueño abre el bucket del Storage", () => {
+    // La regla 6. El bucket `media` no es una tabla, así que las cinco de
+    // arriba no lo ven: la 5 lo descarta a propósito por el `storage` de
+    // delante. Esto es lo que impide que vuelva a haber tres subidas y
+    // cuatro borrados copiados.
+    //
+    // Se mira la llamada, no el nombre: un comentario puede decir "media"
+    // --`src/utils/monitors.ts` lo dice para explicar qué es `photoPath`--
+    // y eso no toca nada.
+    const ABRE_EL_BUCKET = /storage\s*\.\s*from\(/;
+
+    // Y las rutas, que son del módulo compartido: si alguien vuelve a
+    // montarlas a mano, la edge function de la promoción calcularía una
+    // carpeta distinta de la que la app escribe.
+    const MONTA_UNA_RUTA = /(monitors|profiles|students)\/\$\{/;
+
+    const intrusos: string[] = [];
+
+    for (const fichero of FICHEROS) {
+      if (fichero === DUENO_DEL_BUCKET) continue;
+
+      const codigo = leer(fichero);
+
+      if (ABRE_EL_BUCKET.test(codigo)) intrusos.push(`${fichero} abre el bucket`);
+      if (MONTA_UNA_RUTA.test(codigo)) {
+        intrusos.push(`${fichero} monta una ruta de foto`);
+      }
+    }
+
+    expect(intrusos).toEqual([]);
+  });
+
+  it("y el dueño del bucket lo abre de verdad", () => {
+    // Si `fotos.ts` dejara de tocar el Storage, la regla de arriba pasaría
+    // por vacío y no se enteraría nadie.
+    expect(/storage\s*\.\s*from\(/.test(leer(DUENO_DEL_BUCKET))).toBe(true);
   });
 
   it("los tres tipos de servicio solo están escritos en su mapeo", () => {

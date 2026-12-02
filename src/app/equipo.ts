@@ -54,7 +54,7 @@
  */
 
 import { supabase } from "../lib/supabaseClient";
-import { signMediaUrl } from "../lib/media";
+import { urlDeFoto } from "./fotos";
 import { getOfflineData } from "../utils/offlineStorage";
 import type { Stage } from "../utils/stages";
 import type { User, UserRole } from "../../types";
@@ -85,7 +85,7 @@ export type {
 /** La fila con su foto ya firmada. */
 const conFoto = async (fila: FilaDePerfil, correo?: string | null): Promise<User> => ({
   ...filaAPerfil(fila, correo),
-  photo: await signMediaUrl(rutaDeFoto(fila)),
+  photo: await urlDeFoto(rutaDeFoto(fila)),
 });
 
 

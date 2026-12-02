@@ -1,8 +1,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { supabase } from "../src/lib/supabaseClient";
-import { signMediaUrl } from "../src/lib/media";
 import { guardarFotoDeAlumno } from "../src/app/censo";
+import { borrarFotos, subirFoto, urlDeFoto } from "../src/app/fotos";
 import {
   NOMBRES,
   TIPOS,
@@ -221,38 +220,6 @@ const StudentList: React.FC<StudentListProps> = ({
     window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}`;
   };
 
-  const deleteStorageFolder = async (prefix: string) => {
-    // En Supabase Storage no existen "carpetas" reales.
-    // Para borrar una subcarpeta, listamos los objetos bajo el prefijo y los eliminamos.
-    const bucket = supabase.storage.from("media");
-
-    let offset = 0;
-    const limit = 100;
-    while (true) {
-      const { data, error } = await bucket.list(prefix, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
-      if (error) throw error;
-
-      const items = data ?? [];
-      if (items.length === 0) break;
-
-      const paths = items
-        .filter((it: any) => !!it?.name)
-        .map((it: any) => `${prefix}/${it.name}`);
-
-      if (paths.length > 0) {
-        const { error: rmErr } = await bucket.remove(paths);
-        if (rmErr) throw rmErr;
-      }
-
-      if (items.length < limit) break;
-      offset += limit;
-    }
-  };
-
   const handlePhotoDelete = async () => {
     if (!isOnline) {
       alert("No hay conexión. No se puede eliminar la foto hasta que vuelva internet.");
@@ -270,29 +237,27 @@ const StudentList: React.FC<StudentListProps> = ({
     );
     if (!ok) return;
 
-    try {
-      const prefix = `students/${selectedStudent.id}`;
+    // 1) borrar la carpeta entera del alumno. El Storage es de `fotos.ts`,
+    //    que es el único que lo toca.
+    const borradas = await borrarFotos("alumno", selectedStudent.id);
 
-      // 1) borrar subcarpeta completa (todos los objetos bajo students/<id>/)
-      await deleteStorageFolder(prefix);
-
-      // 2) limpiar photo_path en BD. El fichero del Storage es de este
-      //    componente, pero la tabla `students` solo la escribe el módulo del
-      //    censo. Si falla se avisa y se sigue, como antes: el fichero ya no
-      //    está, así que dejar la ruta puesta tampoco ayudaría.
-      const quitada = await guardarFotoDeAlumno(selectedStudent.id, null);
-
-      if (!quitada.ok) alert(quitada.error);
-
-      // 3) reflejo en UI
-      setTempPhoto(undefined);
-      const updated: Student = { ...selectedStudent, photo: undefined };
-      onUpdateStudent(updated);
-      setSelectedStudent(updated);
-    } catch (e: any) {
-      console.error(e);
-      alert(e?.message ?? "Error eliminando foto");
+    if (!borradas.ok) {
+      alert(borradas.error);
+      return;
     }
+
+    // 2) limpiar photo_path en BD. La tabla `students` solo la escribe el
+    //    módulo del censo. Si falla se avisa y se sigue, como antes: el
+    //    fichero ya no está, así que dejar la ruta puesta tampoco ayudaría.
+    const quitada = await guardarFotoDeAlumno(selectedStudent.id, null);
+
+    if (!quitada.ok) alert(quitada.error);
+
+    // 3) reflejo en UI
+    setTempPhoto(undefined);
+    const updated: Student = { ...selectedStudent, photo: undefined };
+    onUpdateStudent(updated);
+    setSelectedStudent(updated);
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -310,28 +275,16 @@ const StudentList: React.FC<StudentListProps> = ({
         return;
       }
 
-      if (!file.type.startsWith("image/")) {
-        alert("El archivo debe ser una imagen.");
+      // 1) subir. El fichero, la ruta y el bucket son de `fotos.ts`, que ya
+      //    comprueba que sea una imagen y que no pase de 2MB.
+      const subida = await subirFoto("alumno", selectedStudent.id, file);
+
+      if (!subida.ok) {
+        alert(subida.error);
         return;
       }
 
-      if (file.size > 2 * 1024 * 1024) {
-        alert("La imagen no puede superar 2MB.");
-        return;
-      }
-
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = `students/${selectedStudent.id}/photo.${ext}`;
-
-      // 1) subir a storage
-      const { error: upErr } = await supabase.storage
-        .from("media")
-        .upload(path, file, { upsert: true, contentType: file.type });
-
-      if (upErr) {
-        alert("Error subiendo imagen: " + upErr.message);
-        return;
-      }
+      const path = subida.valor!;
 
       // 2) guardar ruta en BD, por el módulo del censo
       const guardada = await guardarFotoDeAlumno(selectedStudent.id, path);
@@ -342,7 +295,7 @@ const StudentList: React.FC<StudentListProps> = ({
       }
 
       // 3) preview inmediata
-      const signedUrl = await signMediaUrl(path);
+      const signedUrl = await urlDeFoto(path);
       setTempPhoto(signedUrl || URL.createObjectURL(file));
 
       if (selectedStudent) {

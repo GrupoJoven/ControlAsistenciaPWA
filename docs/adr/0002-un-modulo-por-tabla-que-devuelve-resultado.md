@@ -1,14 +1,15 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada y **aplicada entera**. Diez tandas: el censo, el libro de
+- **Estado:** aceptada y **aplicada entera**. Once tandas: el censo, el libro de
   asistencia, los grupos, los calendarios, los monitores, la agenda, el equipo,
-  los servicios de misa, las incidencias y, la última, la promoción de curso y
-  los informes mensuales. **No queda ninguna tabla que el cliente toque sin
-  dueño**, y eso ya no es una afirmación de este documento: es la regla 5 de
+  los servicios de misa, las incidencias, la promoción de curso con los
+  informes mensuales y, la última, el bucket `media`, que no es una tabla.
+  **No queda ninguna tabla que el cliente toque sin dueño**, y eso ya no es una
+  afirmación de este documento: es la regla 5 de
   `src/app/duenosDeTablas.test.ts`, que recorre el cliente buscando
   `.from("...")` y falla si encuentra una tabla que no esté en el mapa. El
-  bucket `media` no es una tabla y queda fuera a propósito
+  bucket tampoco: la regla 6 dice que solo `src/app/fotos.ts` lo abre
 - **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
   cinco tandas ya en producción: las 37 comprobaciones de
   `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
@@ -461,6 +462,87 @@ Supabase; `App.tsx` baja de 2.829 a 2.820 y pierde las dos últimas cosas que
 hacía contra Supabase sin módulo. 381 pruebas en 17 ficheros, 57 más que antes.
 `tsc` sigue en 168 errores previos, los mismos, y ninguno en lo tocado.
 
+## La undécima tanda: el bucket `media`, que no es una tabla
+
+`src/app/fotos.ts` es dueño del bucket `media`. No es una tabla, y es el primer
+dueño de esta serie que no lo es: el criterio es el mismo --un sitio que lo
+toca, y que devuelve `Resultado`-- aplicado al otro eje. Las rutas y el borrado
+están en `supabase/functions/_shared/fotos.ts`, porque los necesitan los dos
+runtimes, y lo que es solo del navegador en `src/app/fotosMapeo.ts`.
+
+34. **La regla 6 era el otro lado de una exclusión de la regla 5.**
+    `supabase.storage.from("media")` se escribe igual que una tabla y no lo es,
+    así que la regla 5 lo descarta por el `storage` de delante. Al escribirla
+    quedó dicho en un comentario y no se siguió el hilo: nadie miraba el
+    bucket. Era justo donde hacía falta, porque la subida de una foto estaba
+    copiada en tres pantallas y el borrado de una carpeta en cuatro sitios.
+    Ahora la regla 6 dice que solo `fotos.ts` lo abre, y que nadie más monta
+    una de esas rutas a mano.
+35. **Copia literal, no copia parecida.** `deleteStorageFolder` estaba en
+    `CatechistManager` y en `StudentList` con los mismos 891 caracteres, los
+    mismos comentarios incluidos. Y había una cuarta,
+    `deleteStudentFolder` en `promote-academic-year`, que ya recibía su cliente
+    como argumento: eso es lo que permitió que la misma función sirva a los dos
+    runtimes sin tocar nada más.
+36. **Las cuatro compartían un fallo, y arreglarlo abre una salida nueva.** El
+    bucle hacía `offset += limit` mientras iba **borrando** lo que listaba: con
+    más de 100 objetos bajo un prefijo, los que subían al principio se
+    saltaban, y se dejaba sin borrar uno de cada dos lotes. Borrando no hay que
+    avanzar nada. Pero al quitar el `offset` aparece una vuelta infinita que
+    antes no podía darse --una página entera de objetos sin nombre no tendría
+    nada que borrar y la lista volvería igual--, así que hay una salida más, y
+    una prueba que se queja a la quinta pregunta en vez de colgarse. El fallo
+    no mordió nunca: hay uno o dos objetos por carpeta.
+37. **Lo que no se unifica, y con una prueba que lo impide.** Son tres carpetas
+    y **dos** nombres de fichero: el alumno guarda `photo.<ext>` y los otros
+    dos `avatar.<ext>`. No responde a nada, y tocarlo deja huérfana toda foto
+    ya subida, porque la ruta que guarda `photo_path` dejaría de corresponder
+    con el objeto del bucket. La prueba las fija carácter por carácter: está
+    para que nadie las unifique por limpieza.
+38. **Lo que sí se unifica: dos comprobaciones y una frase.** «Es una imagen» y
+    «no pasa de 2MB» estaban escritas tres veces, y no las aplica nadie más: el
+    bucket acepta lo que le manden. El error de subida tenía dos redacciones
+    --«Error subiendo la imagen» en `App.tsx` y «Error subiendo imagen» en los
+    dos componentes--; se queda la primera. Es el único texto que ve el usuario
+    que cambia en esta tanda.
+39. **La regla que no existe en ninguna parte.** Las cuatro políticas del
+    bucket --SELECT, INSERT, UPDATE y DELETE-- dicen solo
+    `bucket_id = 'media'` para `authenticated`: ninguna mira la ruta ni el
+    papel. Cualquiera que haya entrado en la app puede leer, sobrescribir o
+    borrar la foto de cualquier alumno si se salta la pantalla, y ningún `.sql`
+    del repo las toca. Es la segunda excepción explícita al ADR-0001, como la
+    de quién puede borrar una incidencia. **Juntar el código no ha cambiado
+    nada de esto**, y queda escrito en tres sitios --la cabecera de `fotos.ts`,
+    el glosario y el mapa de dueños-- precisamente para que «el bucket ya tiene
+    dueño» no dé una idea falsa. Cerrarlo es escribir políticas con
+    `storage.foldername()`, y eso es otra decisión, con su propio riesgo.
+40. **Una mutación se escapó, y enseñó un agujero de la prueba.** La prueba que
+    comprueba que la edge function usa el módulo compartido buscaba el texto
+    `_shared/fotos.ts` en el fichero. La cabecera que acababa de escribirse en
+    esa misma función nombra el módulo, así que la prueba pasaba aunque el
+    import apuntara a otro sitio. Una afirmación sobre un trozo de texto que la
+    documentación del propio fichero contiene no afirma nada; ahora busca el
+    `from "../_shared/fotos.ts"` y la llamada.
+
+**Lo que hay que desplegar, y esta vez sí cambia algo.** `promote-academic-year`
+importa ahora de `_shared/fotos.ts`, y el código que se ha movido **no** es
+idéntico al que corre: lleva el arreglo del punto 36. Hasta que se despliegue,
+la función sigue con el fallo, que no se alcanza con uno o dos ficheros por
+carpeta:
+
+```
+supabase functions deploy promote-academic-year
+```
+
+**Las cuentas.** `CatechistManager.tsx` baja de 796 a 747 líneas y
+`StudentList.tsx` de 982 a 935; los dos pierden el cliente de Supabase, que lo
+único que usaban era el bucket. `App.tsx` baja de 2.820 a 2.807.
+`src/lib/media.ts` desaparece: existía solo porque la URL firmada la necesitaban
+los módulos de lectura y los de escritura y no había dónde ponerla. 413 pruebas
+en 19 ficheros, 31 más que antes, y las quince mutaciones de esta tanda
+pilladas. `tsc` sigue en 168 errores previos, los mismos, y ninguno en lo
+tocado.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -597,3 +679,16 @@ funciones vienen con 403 y 400, y un código que no es 2xx llega por `error` con
 `data` a nulo, así que mirar `data.error` no sirve hoy para nada. Se queda
 escrito, con el por qué: solo valdría si alguna contestara 200 con un error
 dentro, y no cuesta nada.
+
+**La foto huérfana que deja un cambio de extensión tampoco.** La subida es un
+`upsert` sobre una ruta concreta, así que si la foto era `avatar.jpg` y la nueva
+es `avatar.png` las dos se quedan en el bucket y la tabla apunta a la nueva.
+El arreglo es vaciar la carpeta antes de subir, y eso convierte una subida en
+una operación destructiva: si el borrado sale bien y la subida no, la persona se
+queda sin la foto que tenía. Quitar la foto a mano sí vacía la carpeta, así que
+el huérfano se limpia solo en cuanto alguien la borra.
+
+**Que el alumno guarde `photo` y los otros dos `avatar` tampoco.** Ya no es un
+descuido repartido por tres pantallas: está en una tabla de dos entradas, con
+el motivo escrito encima. Unificarlo deja huérfana toda foto ya subida, y hay
+una prueba que lo impide a propósito.

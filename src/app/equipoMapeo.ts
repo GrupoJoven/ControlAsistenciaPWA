@@ -74,14 +74,14 @@ export interface FilaDePerfil {
 
 /**
  * La ruta de la foto, tal cual. Firmarla es de `equipo.ts`, porque
- * `signMediaUrl` habla con el Storage y aquí no se habla con nadie.
+ * `urlDeFoto` habla con el Storage y aquí no se habla con nadie.
  */
 export const rutaDeFoto = (fila: FilaDePerfil): string | null =>
   fila.photo_path ?? null;
 
 /**
  * Fila -> `User`. `photo` sale vacío y lo rellena quien firme la ruta, igual
- * que en `filaAMonitor`; `signMediaUrl` devuelve "" cuando no hay ruta, así
+ * que en `filaAMonitor`; `urlDeFoto` devuelve "" cuando no hay ruta, así
  * que un perfil sin foto acaba igual por los dos caminos.
  *
  * `correo` gana al de la fila cuando se pasa: ver la cabecera.

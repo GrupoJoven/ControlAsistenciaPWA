@@ -86,6 +86,7 @@ import {
 } from "./src/app/agenda";
 import { avisar } from "./src/app/avisos";
 import { leerUltimaPromocion, promocionarCurso } from "./src/app/promocion";
+import { subirFoto } from "./src/app/fotos";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -1911,30 +1912,16 @@ const App: React.FC = () => {
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      alert("El archivo debe ser una imagen.");
+    // El fichero, la ruta y el bucket son de `fotos.ts`, que es el único que
+    // toca el Storage; la ruta que devuelve es la que se guarda en la tabla.
+    const subida = await subirFoto("monitor", monitorId, file);
+
+    if (!subida.ok) {
+      alert(subida.error);
       return;
     }
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert("La imagen no puede superar 2MB.");
-      return;
-    }
-
-    // La subida al bucket se queda aquí: es del Storage, no de la tabla. El
-    // mismo trozo está en StudentList y en CatechistManager -- tres copias,
-    // anotadas en el ADR-0002 como candidata propia.
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-    const path = `monitors/${monitorId}/avatar.${ext}`;
-
-    const { error: upErr } = await supabase.storage
-      .from("media")
-      .upload(path, file, { upsert: true, contentType: file.type });
-
-    if (upErr) {
-      alert("Error subiendo la imagen: " + upErr.message);
-      return;
-    }
+    const path = subida.valor!;
 
     const guardada = await escribir("cambiar la foto del monitor", () =>
       guardarFotoDeMonitor(monitorId, path)

@@ -96,6 +96,44 @@ catequista puede llevar varios y un grupo tener varios. De los vínculos salen
 las **etapas** efectivas de un catequista, que no están en su perfil, y el
 `catechistIds` de cada grupo, que lo rellena `selectors` y no viene en la fila.
 
+## Fotos
+
+**Foto**
+La foto de un **catecúmeno**, un **catequista** o un **monitor**. No está en su
+tabla: el fichero vive en el bucket `media` del Storage y la tabla guarda solo
+`photo_path`, la ruta. Su dueño en el cliente es `src/app/fotos.ts`, el único
+que abre el bucket, y lo vigila la regla 6 de `duenosDeTablas.test.ts`.
+Nunca se enseña la ruta: lo que se pinta es una **URL firmada**, válida una
+hora, que calcula `urlDeFoto` y que devuelve `""` si falla, porque una foto que
+no carga no es motivo para romper la pantalla.
+Quién puede verla o borrarla **no está escrito en ninguna parte**: las cuatro
+políticas del bucket dicen solo `bucket_id = 'media'` para cualquiera que haya
+entrado en la app, sin mirar la ruta ni el papel. Es la segunda excepción
+explícita al ADR-0001, como la de quién puede borrar una incidencia.
+
+**Retratado**
+Cuál de los tres es, porque de eso dependen la carpeta y el nombre del
+fichero: el alumno guarda `students/<id>/photo.<ext>`, el catequista
+`profiles/<id>/avatar.<ext>` y el monitor `monitors/<id>/avatar.<ext>`. Que uno
+sea `photo` y los otros dos `avatar` no responde a nada --cada pantalla se
+escribió por su lado--, y no se unifica porque cambiar una letra de esas rutas
+deja huérfana toda foto ya subida. Las rutas viven en
+`supabase/functions/_shared/fotos.ts`, porque la edge function de la
+**promoción de curso** calcula la misma carpeta para borrarla.
+
+**Carpeta de fotos**
+Todo lo que hay bajo `<carpeta>/<id>`. En el Storage no hay carpetas de verdad:
+borrar la de alguien es listar lo que empieza por ese prefijo e irlo borrando.
+Se borra la carpeta entera y no la ruta que diga la tabla, que es lo que limpia
+también la **foto huérfana**.
+
+**Foto huérfana**
+El fichero que se queda en el bucket cuando la foto nueva tiene otra extensión.
+La subida es un `upsert` sobre una ruta concreta, así que `avatar.jpg` y
+`avatar.png` conviven y la tabla apunta a la última. No se arregla: el arreglo
+es vaciar la carpeta antes de subir, y eso convierte una subida en una
+operación destructiva.
+
 ## Asistencia
 
 **Casilla**

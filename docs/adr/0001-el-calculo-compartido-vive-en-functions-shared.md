@@ -1,10 +1,13 @@
 # ADR 0001 — El cálculo compartido vive en `supabase/functions/_shared/`
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada y aplicada tres veces: `_shared/asistencia.ts`,
-  `_shared/curso.ts` y `_shared/informe.ts`, que la app importa desde
-  `src/domain/asistencia.ts`, `src/utils/academicYear.ts` y
-  `src/domain/informe.ts`
+- **Estado:** aceptada y aplicada cuatro veces: `_shared/asistencia.ts`,
+  `_shared/curso.ts`, `_shared/informe.ts` y `_shared/fotos.ts`, que la app
+  importa desde `src/domain/asistencia.ts`, `src/utils/academicYear.ts`,
+  `src/domain/informe.ts` y `src/domain/fotos.ts`. La cuarta es la primera que
+  no comparte un cálculo sino **unas rutas**: la carpeta de las fotos de
+  alguien, que la app monta para borrarla y la edge function de la promoción
+  también
 
 ## Contexto
 

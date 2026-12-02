@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
-import { supabase } from "../src/lib/supabaseClient";
 import { guardarFotoDeCatequista } from "../src/app/equipo";
+import { borrarFotos, subirFoto } from "../src/app/fotos";
 import { 
   Users, 
   UserPlus, 
@@ -253,33 +253,18 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
         return;
       }
 
-      if (!file.type.startsWith("image/")) {
-        alert("El archivo debe ser una imagen.");
+      // 1) Subir. El fichero, la ruta y el bucket son de `fotos.ts`, que es
+      //    el único que toca el Storage, y que ya comprueba que sea una
+      //    imagen y que no pase de 2MB.
+      const subida = await subirFoto("catequista", selectedUser.id, file);
+
+      if (!subida.ok) {
+        alert(subida.error);
         return;
       }
 
-      // (opcional) límite de tamaño
-      if (file.size > 2 * 1024 * 1024) {
-        alert("La imagen no puede superar 2MB.");
-        return;
-      }
-
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = `profiles/${selectedUser.id}/avatar.${ext}`;
-
-      // 1) Subir a storage (upsert para reemplazar)
-      const { error: upErr } = await supabase.storage
-        .from("media")
-        .upload(path, file, { upsert: true, contentType: file.type });
-
-      if (upErr) {
-        alert("Error subiendo imagen: " + upErr.message);
-        return;
-      }
-
-      // 2) Guardar ruta en BD. La tabla es de src/app/equipo.ts; el fichero
-      //    del Storage es de aquí, que es quien lo tiene.
-      const guardada = await guardarFotoDeCatequista(selectedUser.id, path);
+      // 2) Guardar ruta en BD, que es de src/app/equipo.ts.
+      const guardada = await guardarFotoDeCatequista(selectedUser.id, subida.valor!);
 
       if (!guardada.ok) {
         alert(guardada.error);
@@ -302,38 +287,6 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
     }
   };
 
-  const deleteStorageFolder = async (prefix: string) => {
-    // En Supabase Storage no existen "carpetas" reales.
-    // Para borrar una subcarpeta, listamos los objetos bajo el prefijo y los eliminamos.
-    const bucket = supabase.storage.from("media");
-
-    let offset = 0;
-    const limit = 100;
-    while (true) {
-      const { data, error } = await bucket.list(prefix, {
-        limit,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
-      if (error) throw error;
-
-      const items = data ?? [];
-      if (items.length === 0) break;
-
-      const paths = items
-        .filter((it: any) => !!it?.name)
-        .map((it: any) => `${prefix}/${it.name}`);
-
-      if (paths.length > 0) {
-        const { error: rmErr } = await bucket.remove(paths);
-        if (rmErr) throw rmErr;
-      }
-
-      if (items.length < limit) break;
-      offset += limit;
-    }
-  };
-
   const handlePhotoDelete = async () => {
     if (!isOnline) {
       alert("No hay conexión. No se puede eliminar la foto hasta que vuelva internet.");
@@ -351,25 +304,23 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
     );
     if (!ok) return;
 
-    try {
-      const prefix = `profiles/${selectedUser.id}`;
+    // 1) Borrar la carpeta entera, que es lo que limpia también el fichero
+    //    que dejó un cambio de extensión. Es de `fotos.ts`.
+    const borradas = await borrarFotos("catequista", selectedUser.id);
 
-      // 1) Borrar subcarpeta completa (todos los objetos bajo profiles/<id>/)
-      await deleteStorageFolder(prefix);
-
-      // 2) Limpiar photo_path en la base de datos
-      const limpiada = await guardarFotoDeCatequista(selectedUser.id, null);
-
-      if (!limpiada.ok) alert(limpiada.error);
-
-      // 3) Reflejo en UI y actualización global
-      setPhoto(undefined);  // Actualiza el estado local para que la foto se elimine de la UI.
-      onUpdateUser({ ...selectedUser, photo: undefined, name, birthDate });  // Actualiza el estado global
-
-    } catch (e: any) {
-      console.error(e);
-      alert(e?.message ?? "Error eliminando foto");
+    if (!borradas.ok) {
+      alert(borradas.error);
+      return;
     }
+
+    // 2) Limpiar photo_path en la base de datos
+    const limpiada = await guardarFotoDeCatequista(selectedUser.id, null);
+
+    if (!limpiada.ok) alert(limpiada.error);
+
+    // 3) Reflejo en UI y actualización global
+    setPhoto(undefined);  // Actualiza el estado local para que la foto se elimine de la UI.
+    onUpdateUser({ ...selectedUser, photo: undefined, name, birthDate });  // Actualiza el estado global
   };
 
   const cycleStatus = (index: number, subType?: "catechism" | "mass") => {
