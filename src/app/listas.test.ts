@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quitar, reemplazar } from "./listas";
+import { quitar, reemplazar, reemplazarDonde } from "./listas";
 
 const lista = [
   { id: "a", n: 1 },
@@ -37,5 +37,70 @@ describe("quitar", () => {
 
   it("si no está, no cambia nada", () => {
     expect(quitar(lista, "z")).toEqual(lista);
+  });
+});
+
+describe("reemplazarDonde", () => {
+  const historial = [
+    { type: "class", date: "2026-11-05", catechism: "present" },
+    { type: "event", date: "2026-11-08", refId: "ev-1", status: "absent" },
+    { type: "class", date: "2026-11-12", catechism: "absent" },
+  ] as any[];
+
+  it("sustituye el que cumple el predicado, en su sitio", () => {
+    const nuevo = { type: "class", date: "2026-11-05", catechism: "late" };
+
+    expect(
+      reemplazarDonde(
+        historial,
+        (h: any) => h.type === "class" && h.date === "2026-11-05",
+        nuevo
+      )
+    ).toEqual([nuevo, historial[1], historial[2]]);
+  });
+
+  it("si no hay ninguno, lo añade al final", () => {
+    const nuevo = { type: "class", date: "2026-11-19", catechism: "present" };
+
+    expect(
+      reemplazarDonde(
+        historial,
+        (h: any) => h.type === "class" && h.date === "2026-11-19",
+        nuevo
+      )
+    ).toEqual([...historial, nuevo]);
+  });
+
+  it("sustituye solo el primero que cumple", () => {
+    const repetido = [{ k: 1 }, { k: 1 }, { k: 2 }];
+
+    expect(reemplazarDonde(repetido, (x) => x.k === 1, { k: 9 })).toEqual([
+      { k: 9 },
+      { k: 1 },
+      { k: 2 },
+    ]);
+  });
+
+  it("empareja una ocasión por su evento, no por su fecha", () => {
+    const nuevo = {
+      type: "event",
+      date: "2026-11-08",
+      refId: "ev-1",
+      status: "present",
+    };
+
+    expect(
+      reemplazarDonde(
+        historial,
+        (h: any) => h.type === "event" && h.refId === "ev-1",
+        nuevo
+      )
+    ).toEqual([historial[0], nuevo, historial[2]]);
+  });
+
+  it("no toca la lista original", () => {
+    const copia = [...historial];
+    reemplazarDonde(historial, () => true, { type: "class" } as any);
+    expect(historial).toEqual(copia);
   });
 });

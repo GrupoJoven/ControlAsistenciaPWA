@@ -2,7 +2,7 @@ import { supabase } from "../lib/supabaseClient";
 import { signMediaUrl } from "../lib/media";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import { SchoolName, GroupCatechistLink } from "../types/app";
-import { Group, User, ParishEvent, Student, AttendanceRecord, AttendanceStatus } from "../../types";
+import { Group, User, ParishEvent, Student } from "../../types";
 import {
   CATECHESIS_STAGES,
   CatechesisStage,
@@ -16,8 +16,7 @@ import {
   toCountsForAttendance,
   toEventGrade,
 } from "../utils/stages";
-import type { Monitor, MonitorAttendanceRecord, MonitorRole } from "../utils/monitors";
-import type { AcademicYear } from "../utils/academicYear";
+import type { Monitor, MonitorRole } from "../utils/monitors";
 
 
 export const loadSchoolNames = async (): Promise<SchoolName[]> => {
@@ -272,179 +271,16 @@ export const loadClassDays = async (): Promise<Record<CatechesisStage, string[]>
 // las escrituras de la misma tabla y al mapeo que las dos comparten.
 
 // ---------------------------------------------------------------------------
-// Paginación de tablas grandes
+// La asistencia ya no está aquí
 //
-// Supabase corta en 1000 filas por consulta, así que el histórico completo hay
-// que pedirlo a trozos. Los trozos van EN PARALELO, no en cadena: cada `OFFSET`
-// es más caro que el anterior porque Postgres recorre y descarta las filas que
-// salta, de modo que en serie el coste crecía con la tabla (medido: 296, 499,
-// 714, 1015 y 1744 ms para cinco páginas de los mismos 7 KB).
+// `cargarTodasLasFilas` (y su explicación de por qué las páginas van a lotes)
+// se ha ido a src/app/paginado.ts, que es infraestructura y la usa cualquiera.
 //
-// Las páginas se piden a lotes, sin preguntar antes cuántas hay. Pedir el total
-// con `count: "exact"` obligaba a Postgres a un COUNT(*) sobre todo el conjunto
-// y, al ir en la misma petición que la primera página, convertía esa página en
-// una barrera: las demás no salían hasta que terminaba (medido: 296 ms sin el
-// total, 1346-1668 ms con él). Sale más barato pedir alguna página de más, que
-// vuelve vacía, que preguntar cuántas son.
-//
-// La primera página va sola y hace de sonda: si vuelve a medias, la tabla cabía
-// en una petición y no se pide nada más. Es lo que mantiene en un solo viaje a
-// las tablas pequeñas, que son la mayoría.
-//
-// Si viene llena se abre el abanico, pero POCO A POCO: 2 páginas, luego 4,
-// luego 8. Un lote fijo y ancho se medía fatal con una tabla acotada a un
-// curso, que son una o dos páginas: pedía cinco y cuatro volvían vacías, y no
-// salían gratis porque un OFFSET alto obliga a Postgres a recorrer y descartar
-// filas igualmente (medido: ~1,2 s cada página vacía). Creciendo, el caso
-// normal son 3 peticiones en 2 viajes, y el histórico completo sigue
-// resolviéndose en 3 viajes.
+// `loadAttendance`, `loadAttendanceDateRange` y `loadMonitorAttendance` se han
+// ido a src/app/libroDeAsistencia.ts, junto a las escrituras de las mismas
+// tablas. Eran lecturas sueltas de unas tablas que escribían otros tres sitios.
 // ---------------------------------------------------------------------------
-const PAGINAS_POR_LOTE_INICIAL = 2;
-const PAGINAS_POR_LOTE_MAXIMO = 8;
 
-export const cargarTodasLasFilas = async (
-  table: string,
-  columns: string,
-  orderBy: string[],
-  /** Filtros a aplicar a cada página, p. ej. acotar por fechas de un curso. */
-  acotar?: (query: any) => any,
-  pageSize = 1000
-): Promise<any[]> => {
-  const pagina = async (from: number) => {
-    let query = supabase.from(table).select(columns);
-
-    if (acotar) query = acotar(query);
-
-    for (const col of orderBy) query = query.order(col, { ascending: true });
-
-    const { data, error } = await query.range(from, from + pageSize - 1);
-
-    if (error) throw error;
-
-    return data ?? [];
-  };
-
-  const primera = await pagina(0);
-
-  if (primera.length < pageSize) return primera;
-
-  const todas: any[] = [...primera];
-  let desde = pageSize;
-  let paginasPorLote = PAGINAS_POR_LOTE_INICIAL;
-
-  while (true) {
-    const inicios: number[] = [];
-
-    for (let i = 0; i < paginasPorLote; i++) inicios.push(desde + i * pageSize);
-
-    const lote = await Promise.all(inicios.map(pagina));
-
-    // Se recorre el lote en orden de página para no romper el orden global por
-    // el que se ha pedido, del que depende el histórico.
-    for (const paginaDelLote of lote) todas.push(...paginaDelLote);
-
-    // Las páginas son rangos contiguos: si la última del lote no viene llena,
-    // no hay nada más allá.
-    if (lote[lote.length - 1].length < pageSize) return todas;
-
-    desde += paginasPorLote * pageSize;
-    paginasPorLote = Math.min(paginasPorLote * 2, PAGINAS_POR_LOTE_MAXIMO);
-  }
-};
-
-/**
- * Primera y última fecha con asistencia registrada, o null si no hay ninguna.
- *
- * Son dos consultas de UNA fila. Sirven para saber qué cursos ofrecer en el
- * selector sin tener que traerse el histórico entero solo para mirar las
- * fechas: con el mínimo y el máximo ya se sabe entre qué cursos se mueve.
- *
- * La contrapartida es que un curso intermedio sin ningún registro aparecería
- * igualmente en la lista. Es cosmético, y cuesta 2 filas en vez de miles.
- */
-export const loadAttendanceDateRange = async (): Promise<{
-  min: string | null;
-  max: string | null;
-}> => {
-  const extremo = async (ascending: boolean) => {
-    const { data, error } = await supabase
-      .from("student_attendance")
-      .select("date")
-      .order("date", { ascending })
-      .limit(1);
-
-    if (error) throw error;
-
-    return data?.[0]?.date ? String(data[0].date) : null;
-  };
-
-  try {
-    const [min, max] = await Promise.all([extremo(true), extremo(false)]);
-
-    await saveOfflineData("attendanceRange", { min, max });
-
-    return { min, max };
-  } catch (error) {
-    console.warn(
-      "No se pudo leer el rango de fechas de asistencia, intentando offline",
-      error
-    );
-
-    const cached = await getOfflineData<{ min: string | null; max: string | null }>(
-      "attendanceRange"
-    );
-
-    return cached?.data ?? { min: null, max: null };
-  }
-};
-
-/**
- * Asistencia de estudiantes. Con `year`, solo la de ese curso: es lo que miran
- * todas las pantallas, y el histórico completo ya pasa de 5.000 filas y crece
- * cada semana. Sin `year`, el histórico entero, que es lo que necesita la copia
- * de seguridad previa a promocionar curso.
- *
- * La caché offline va por curso para que una carga acotada no pise el histórico
- * guardado de otro.
- */
-export const loadAttendance = async (
-  year?: AcademicYear
-): Promise<Map<string, AttendanceRecord[]>> => {
-  let attendanceByStudent: Map<string, AttendanceRecord[]> = new Map();
-  const claveCache = year ? `attendance:${year.key}` : "attendance";
-
-  try {
-    const all = await cargarTodasLasFilas(
-      "student_attendance",
-      "student_id, date, catechism, mass",
-      ["student_id", "date"],
-      year
-        ? (query) => query.gte("date", year.start).lte("date", year.end)
-        : undefined
-    );
-
-    for (const record of all ?? []) {
-      const attendanceRecord: AttendanceRecord = {
-        date: String(record.date),
-        catechism: record.catechism as any,
-        mass: record.mass as any,
-      };
-
-      const currentRecords = attendanceByStudent.get(record.student_id) ?? [];
-      currentRecords.push(attendanceRecord);
-      attendanceByStudent.set(record.student_id, currentRecords);
-    }
-
-    await saveOfflineData(claveCache, Array.from(attendanceByStudent.entries()));
-  } catch (error) {
-    console.warn("No se pudo cargar la asistencia de estudiantes desde Supabase, intentando offline", error);
-
-    const cached = await getOfflineData<Map<string, AttendanceRecord[]>>(claveCache);
-    attendanceByStudent = new Map(cached?.data ?? []);
-  }
-
-  return attendanceByStudent;
-};
 // ---------------------------------------------------------------------------
 // Monitores de comunión y postcomunión
 //
@@ -540,51 +376,4 @@ export const loadMonitorActivityDays = async (): Promise<Record<MonitorStage, st
     const cached = await getOfflineData<{ stage: string; date: string }[]>("monitorActivityDays");
     return group(cached?.data ?? []);
   }
-};
-
-/**
- * Asistencia de los monitores, por monitor. Se trae entera (no solo la de
- * hoy) porque el pase de lista de cualquier día y los porcentajes la necesitan,
- * igual que con los catequistas.
- */
-export const loadMonitorAttendance = async (): Promise<Map<string, MonitorAttendanceRecord[]>> => {
-  const byMonitor = new Map<string, MonitorAttendanceRecord[]>();
-
-  const push = (monitorId: string, record: MonitorAttendanceRecord) => {
-    const records = byMonitor.get(monitorId) ?? [];
-    records.push(record);
-    byMonitor.set(monitorId, records);
-  };
-
-  const { data: dayRows, error: dayError } = await supabase
-    .from("monitor_attendance")
-    .select("monitor_id, date, activity, mass");
-
-  if (dayError) throw dayError;
-
-  for (const row of dayRows ?? []) {
-    push(String(row.monitor_id), {
-      type: "activity",
-      date: String(row.date).slice(0, 10),
-      activity: ((row.activity ?? "absent") as AttendanceStatus),
-      mass: ((row.mass ?? "absent") as AttendanceStatus),
-    });
-  }
-
-  const { data: eventRows, error: eventError } = await supabase
-    .from("monitor_attendance_events")
-    .select("monitor_id, event_id, date, status");
-
-  if (eventError) throw eventError;
-
-  for (const row of eventRows ?? []) {
-    push(String(row.monitor_id), {
-      type: "event",
-      date: String(row.date).slice(0, 10),
-      refId: String(row.event_id),
-      status: ((row.status ?? "absent") as AttendanceStatus),
-    });
-  }
-
-  return byMonitor;
 };

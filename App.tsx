@@ -23,12 +23,8 @@ import {
   loadSchoolNames,
   loadEvents,
   loadClassDays,
-  loadAttendance,
-  loadAttendanceDateRange,
   loadMonitors,
   loadMonitorActivityDays,
-  loadMonitorAttendance,
-  cargarTodasLasFilas,
 
 } from "./src/app/loaders";
 
@@ -40,8 +36,20 @@ import {
   crearAlumno,
   leerCenso,
 } from "./src/app/censo";
+import {
+  LISTA_DE_ALUMNOS,
+  LISTA_DE_CATEQUISTAS,
+  LISTA_DE_MONITORES,
+  guardarDiasDeAlumno,
+  leerAsistenciaDeAlumnos,
+  leerAsistenciaDeCatequistas,
+  leerAsistenciaDeMonitores,
+  leerRangoDeFechas,
+  marcarCasilla,
+  marcarOcasion,
+} from "./src/app/libroDeAsistencia";
 import type { Resultado } from "./src/app/resultado";
-import { quitar, reemplazar } from "./src/app/listas";
+import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { 
@@ -75,12 +83,14 @@ import {
   toEventGrade,
 } from './src/utils/stages';
 import {
+  CASILLAS_POR_ETAPA,
   Monitor,
   MonitorSlot,
   getMeetingsForStage,
   getMonitorStageConfig,
   toMonitorName,
 } from './src/utils/monitors';
+import { CASILLAS_CATEQUESIS } from './src/domain/asistencia';
 import {
   StageCalendars,
   classDaysForGroup,
@@ -551,8 +561,8 @@ const App: React.FC = () => {
     const pGruposYEnlaces = loadGroupsAndLinks();
     const pPerfiles = loadProfiles();
     const pAlumnos = leerCenso();
-    const pAsistenciaAlumnos = loadAttendance(cursoInicial);
-    const pRangoAsistencia = loadAttendanceDateRange();
+    const pAsistenciaAlumnos = leerAsistenciaDeAlumnos(cursoInicial);
+    const pRangoAsistencia = leerRangoDeFechas();
     const pPromocion = sinRechazoSuelto(
       Promise.resolve(
         supabase
@@ -566,24 +576,11 @@ const App: React.FC = () => {
     const pDiasClase = loadClassDays();
     const pMonitores = loadMonitors();
     const pDiasMonitores = loadMonitorActivityDays();
-    const pAsistenciaMonitores = sinRechazoSuelto(loadMonitorAttendance());
-    const pAsistenciaCatequistasClase = sinRechazoSuelto(
-      cargarTodasLasFilas(
-        "v_catechist_attendance_norm",
-        "profile_id, date, catechism, mass",
-        ["profile_id", "date"]
-      )
-    );
-    const pAsistenciaCatequistasEventos = sinRechazoSuelto(
-      // Se cargan TODOS los registros de eventos, no solo los de hoy: el pase de
-      // lista de un evento de la agenda (y el % de asistencia) necesita los de
-      // cualquier fecha, o al refrescar parecería que nadie asistió.
-      cargarTodasLasFilas(
-        "catechist_attendance_events",
-        "profile_id, event_id, date, status",
-        ["profile_id", "event_id", "date"]
-      )
-    );
+    const pAsistenciaMonitores = sinRechazoSuelto(leerAsistenciaDeMonitores());
+    // Se carga el histórico ENTERO, no solo el de hoy: el pase de lista de un
+    // evento de la agenda (y el % de asistencia) necesita los de cualquier
+    // fecha, o al refrescar parecería que nadie asistió.
+    const pAsistenciaCatequistas = sinRechazoSuelto(leerAsistenciaDeCatequistas());
 
     const { groups: groupsMapped, links } = await pGruposYEnlaces;
 
@@ -702,34 +699,7 @@ const App: React.FC = () => {
     let usersWithAttendance: User[] = [];
 
     try {
-      const catClassData = await pAsistenciaCatequistasClase;
-      const catEventData = await pAsistenciaCatequistasEventos;
-
-      const catAttendanceByProfile = new Map<string, CatechistAttendanceRecord[]>();
-
-      for (const r of catClassData ?? []) {
-        const rec: CatechistAttendanceRecord = {
-          type: "class" as any,
-          date: String(r.date),
-          catechism: (r.catechism ?? "absent") as any,
-          mass: (r.mass ?? "absent") as any,
-        };
-        const arr = catAttendanceByProfile.get(r.profile_id) ?? [];
-        arr.push(rec);
-        catAttendanceByProfile.set(r.profile_id, arr);
-      }
-
-      for (const r of catEventData ?? []) {
-        const rec: CatechistAttendanceRecord = {
-          type: "event" as any,
-          refId: r.event_id,
-          date: String(r.date),
-          status: (r.status ?? "absent") as any,
-        };
-        const arr = catAttendanceByProfile.get(r.profile_id) ?? [];
-        arr.push(rec);
-        catAttendanceByProfile.set(r.profile_id, arr);
-      }
+      const catAttendanceByProfile = await pAsistenciaCatequistas;
 
       usersWithAttendance = usersScoped.map(u => ({
         ...u,
@@ -907,7 +877,7 @@ const App: React.FC = () => {
 
     setIsLoadingAttendance(true);
 
-    void loadAttendance(selectedAcademicYear)
+    void leerAsistenciaDeAlumnos(selectedAcademicYear)
       .then((porAlumno) => {
         attendanceByYearRef.current.set(clave, porAlumno);
 
@@ -944,7 +914,7 @@ const App: React.FC = () => {
    * caché por curso porque no es de un curso.
    */
   const loadFullAttendance = useCallback(
-    () => loadAttendance(),
+    () => leerAsistenciaDeAlumnos(),
     []
   );
 
@@ -964,13 +934,13 @@ const App: React.FC = () => {
 
         if (yaCargado) return yaCargado;
 
-        const porAlumno = await loadAttendance(years[0]);
+        const porAlumno = await leerAsistenciaDeAlumnos(years[0]);
         attendanceByYearRef.current.set(years[0].key, porAlumno);
 
         return porAlumno;
       }
 
-      return loadAttendance();
+      return leerAsistenciaDeAlumnos();
     },
     []
   );
@@ -1044,61 +1014,38 @@ const App: React.FC = () => {
     type: "catechism" | "mass",
     status: AttendanceStatus
   ) => {
-    if (blockIfOffline("guardar la asistencia")) return;
+    const escritas = await escribir("guardar la asistencia", () =>
+      marcarCasilla(
+        LISTA_DE_ALUMNOS,
+        CASILLAS_CATEQUESIS,
+        studentId,
+        date,
+        type,
+        status
+      )
+    );
 
-    const { data: current, error: readErr } = await supabase
-      .from("student_attendance")
-      .select("catechism, mass")
-      .eq("student_id", studentId)
-      .eq("date", date)
-      .maybeSingle();
-
-    if (readErr) {
-      alert("Error leyendo asistencia actual: " + readErr.message);
-      return;
-    }
-
-    const next = {
-      student_id: studentId,
-      date,
-      catechism: type === "catechism" ? status : (current?.catechism ?? "absent"),
-      mass: type === "mass" ? status : (current?.mass ?? "absent"),
-    };
-
-    const { error } = await supabase
-      .from("student_attendance")
-      .upsert(next, { onConflict: "student_id,date" });
-
-    if (error) {
-      alert("Error guardando asistencia: " + error.message);
-      return;
-    }
+    if (!escritas) return;
 
     olvidarAsistenciaCacheada();
 
     setStudents(prev =>
-      prev.map(st => {
-        if (st.id !== studentId) return st;
-
-        const history = [...(st.attendanceHistory ?? [])];
-        const idx = history.findIndex(h => h.date === date);
-
-        if (idx >= 0) {
-          history[idx] = {
-            date,
-            catechism: next.catechism as AttendanceStatus,
-            mass: next.mass as AttendanceStatus,
-          };
-        } else {
-          history.push({
-            date,
-            catechism: next.catechism as AttendanceStatus,
-            mass: next.mass as AttendanceStatus,
-          });
-        }
-
-        return { ...st, attendanceHistory: history };
-      })
+      prev.map(st =>
+        st.id !== studentId
+          ? st
+          : {
+              ...st,
+              attendanceHistory: reemplazarDonde(
+                st.attendanceHistory ?? [],
+                h => h.date === date,
+                {
+                  date,
+                  catechism: escritas.catechism as AttendanceStatus,
+                  mass: escritas.mass as AttendanceStatus,
+                }
+              ),
+            }
+      )
     );
   };
 
@@ -1120,7 +1067,6 @@ const App: React.FC = () => {
   };
 
 
-  const normalizeTeamStatus = (s: AttendanceStatus): AttendanceStatus => s;
 
   const updateCatechistAttendance = async (
     profileId: string,
@@ -1130,110 +1076,78 @@ const App: React.FC = () => {
     subType?: "catechism" | "mass",
     date?: string
   ) => {
-    if (blockIfOffline("guardar la asistencia del catequista")) return;
     const today = getTodayStr();
-    const safeStatus = normalizeTeamStatus(status);
+    const avisar = "guardar la asistencia del catequista";
 
-    try {
-      if (type === "class") {
-        if (!subType) return;
+    if (type === "class") {
+      if (!subType) return;
 
-        // Día lectivo al que se pasa lista: hoy, salvo que se esté corrigiendo
-        // otro día desde el selector de fecha.
-        const classDate = date ?? today;
+      // Día lectivo al que se pasa lista: hoy, salvo que se esté corrigiendo
+      // otro día desde el selector de fecha.
+      const classDate = date ?? today;
 
-        // IMPORTANTE: no pisar el otro campo.
-        // Busca el “estado actual” del catequista para ese día.
-        // Ajusta 'users' y el shape de attendanceHistory a tu modelo real.
-        const u = users.find((x: any) => x.id === profileId);
-        const { data: current, error: readErr } = await supabase
-          .from("catechist_attendance")
-          .select("catechism, mass")
-          .eq("profile_id", profileId)
-          .eq("date", classDate)
-          .maybeSingle();
-
-        if (readErr) throw readErr;
-
-        const next = {
-          profile_id: profileId,
-          date: classDate,
-          catechism: subType === "catechism" ? safeStatus : (current?.catechism ?? "absent"),
-          mass:      subType === "mass"     ? safeStatus : (current?.mass      ?? "absent"),
-        };
-
-        const { error } = await supabase
-          .from("catechist_attendance")
-          .upsert(next, { onConflict: "profile_id,date" });
-
-        if (error) throw error;
-
-        // Actualización optimista local (sin recargar todo)
-        setUsers((prev: any[]) =>
-          prev.map((x: any) => {
-            if (x.id !== profileId) return x;
-            const hist = Array.isArray(x.attendanceHistory) ? [...x.attendanceHistory] : [];
-
-            // elimina el registro "class" anterior de ese día (si existía)
-            const filtered = hist.filter((h: any) => !(h.type === "class" && h.date === classDate));
-
-            filtered.push({
-              type: "class",
-              date: classDate,
-              catechism: next.catechism,
-              mass: next.mass,
-            });
-
-            return { ...x, attendanceHistory: filtered };
-          })
-        );
-
-        return;
-      }
-
-      // type === "event"
-      if (!refId) return;
-
-      // La fecha para event: yo recomiendo usar SIEMPRE la del evento (no "hoy")
-      // porque en BD tienes date también en catechist_attendance_events.
-      const eventDate = events.find((e: any) => e.id === refId)?.date ?? today;
-
-      const payload = {
-        profile_id: profileId,
-        event_id: refId,
-        date: eventDate,
-        status: safeStatus,
-      };
-
-      const { error } = await supabase
-        .from("catechist_attendance_events")
-        .upsert(payload, { onConflict: "profile_id,event_id,date" });
-
-      if (error) throw error;
-
-      setUsers((prev: any[]) =>
-        prev.map((x: any) => {
-          if (x.id !== profileId) return x;
-          const hist = Array.isArray(x.attendanceHistory) ? [...x.attendanceHistory] : [];
-
-          // elimina registro anterior de ese evento
-          const filtered = hist.filter(
-            (h: any) => !(h.type === "event" && h.refId === refId)
-          );
-
-          filtered.push({
-            type: "event",
-            refId,
-            date: eventDate,
-            status: safeStatus,
-          });
-
-          return { ...x, attendanceHistory: filtered };
-        })
+      const escritas = await escribir(avisar, () =>
+        marcarCasilla(
+          LISTA_DE_CATEQUISTAS,
+          CASILLAS_CATEQUESIS,
+          profileId,
+          classDate,
+          subType,
+          status
+        )
       );
-    } catch (e: any) {
-      alert("Error guardando asistencia catequista: " + (e?.message ?? String(e)));
+
+      if (!escritas) return;
+
+      setUsers(prev =>
+        prev.map(x =>
+          x.id !== profileId
+            ? x
+            : {
+                ...x,
+                attendanceHistory: reemplazarDonde(
+                  x.attendanceHistory ?? [],
+                  h => h.type === "class" && h.date === classDate,
+                  {
+                    type: "class",
+                    date: classDate,
+                    catechism: escritas.catechism as AttendanceStatus,
+                    mass: escritas.mass as AttendanceStatus,
+                  }
+                ),
+              }
+        )
+      );
+
+      return;
     }
+
+    if (!refId) return;
+
+    // La fecha de una ocasión es la del evento, no "hoy": forma parte de la
+    // clave de catechist_attendance_events.
+    const eventDate = events.find(e => e.id === refId)?.date ?? today;
+
+    const guardada = await escribir(avisar, () =>
+      marcarOcasion(LISTA_DE_CATEQUISTAS, profileId, refId, eventDate, status)
+    );
+
+    if (!guardada) return;
+
+    setUsers(prev =>
+      prev.map(x =>
+        x.id !== profileId
+          ? x
+          : {
+              ...x,
+              attendanceHistory: reemplazarDonde(
+                x.attendanceHistory ?? [],
+                h => h.type === "event" && h.refId === refId,
+                { type: "event", refId, date: eventDate, status }
+              ),
+            }
+      )
+    );
   };
 
 
@@ -1294,8 +1208,8 @@ const App: React.FC = () => {
 
     if (!guardado) return;
 
-    // 2) La asistencia, que es otra tabla y por tanto otra llamada. Se queda
-    //    aquí hasta que el módulo de asistencia tenga su turno.
+    // 2) La asistencia, que es otra tabla y por tanto otra llamada, ahora al
+    //    libro.
     //
     //    Si falla, el alumno YA está guardado: no hay transacción, y deshacer
     //    con un segundo update puede fallar también y dejarlo peor. Así que se
@@ -1303,26 +1217,11 @@ const App: React.FC = () => {
     //    Antes sí entraba, así que la pantalla enseñaba como guardada una
     //    asistencia que al recargar no estaba.
     const historial = updatedStudent.attendanceHistory ?? [];
-    let historialGuardado = true;
 
-    if (historial.length > 0) {
-      const { error } = await supabase.from("student_attendance").upsert(
-        historial.map((r) => ({
-          student_id: updatedStudent.id,
-          date: r.date,
-          catechism: r.catechism,
-          mass: r.mass,
-        })),
-        { onConflict: "student_id,date" }
-      );
+    const guardadas = await guardarDiasDeAlumno(updatedStudent.id, historial);
+    const historialGuardado = guardadas.ok;
 
-      if (error) {
-        historialGuardado = false;
-        alert(
-          "Alumno actualizado, pero error guardando asistencia: " + error.message
-        );
-      }
-    }
+    if (!guardadas.ok) alert(guardadas.error);
 
     olvidarAsistenciaCacheada();
 
@@ -2255,101 +2154,79 @@ const App: React.FC = () => {
     slot?: MonitorSlot,
     date?: string
   ) => {
-    if (blockIfOffline("guardar la asistencia del monitor")) return;
-
     const today = getTodayStr();
+    const avisar = "guardar la asistencia del monitor";
 
-    try {
-      if (type === "activity") {
-        if (!slot) return;
+    if (type === "activity") {
+      if (!slot) return;
 
-        const activityDate = date ?? today;
+      const activityDate = date ?? today;
 
-        const { data: current, error: readErr } = await supabase
-          .from("monitor_attendance")
-          .select("activity, mass")
-          .eq("monitor_id", monitorId)
-          .eq("date", activityDate)
-          .maybeSingle();
+      // Comunión no tiene misa, y de eso se entera el libro por la
+      // configuración de casillas de la etapa: la misma que decide lo que vale
+      // un día de esta persona.
+      const monitorStage = monitors.find(m => m.id === monitorId)?.stage ?? activeMonitorStage;
 
-        if (readErr) throw readErr;
+      const escritas = await escribir(avisar, () =>
+        marcarCasilla(
+          LISTA_DE_MONITORES,
+          CASILLAS_POR_ETAPA[monitorStage],
+          monitorId,
+          activityDate,
+          slot,
+          status
+        )
+      );
 
-        // Comunión no tiene misa: su columna mass se queda a null.
-        const monitorStage = monitors.find(m => m.id === monitorId)?.stage ?? activeMonitorStage;
-        const hasMass = getMonitorStageConfig(monitorStage).slots.includes("mass");
-
-        const next = {
-          monitor_id: monitorId,
-          date: activityDate,
-          activity: slot === "activity" ? status : (current?.activity ?? "absent"),
-          mass: hasMass
-            ? (slot === "mass" ? status : (current?.mass ?? "absent"))
-            : null,
-        };
-
-        const { error } = await supabase
-          .from("monitor_attendance")
-          .upsert(next, { onConflict: "monitor_id,date" });
-
-        if (error) throw error;
-
-        setMonitors(prev =>
-          prev.map(monitor => {
-            if (monitor.id !== monitorId) return monitor;
-
-            const history = (monitor.attendanceHistory ?? []).filter(
-              h => !(h.type === "activity" && h.date === activityDate)
-            );
-
-            history.push({
-              type: "activity",
-              date: activityDate,
-              activity: next.activity as AttendanceStatus,
-              mass: (next.mass ?? "absent") as AttendanceStatus,
-            });
-
-            return { ...monitor, attendanceHistory: history };
-          })
-        );
-
-        return;
-      }
-
-      if (!refId) return;
-
-      // La fecha del evento, solo el día: monitor_attendance_events.date es un
-      // date y forma parte de la clave.
-      const eventDate = String(events.find(e => e.id === refId)?.date ?? today).slice(0, 10);
-
-      const payload = {
-        monitor_id: monitorId,
-        event_id: refId,
-        date: eventDate,
-        status,
-      };
-
-      const { error } = await supabase
-        .from("monitor_attendance_events")
-        .upsert(payload, { onConflict: "monitor_id,event_id,date" });
-
-      if (error) throw error;
+      if (!escritas) return;
 
       setMonitors(prev =>
-        prev.map(monitor => {
-          if (monitor.id !== monitorId) return monitor;
-
-          const history = (monitor.attendanceHistory ?? []).filter(
-            h => !(h.type === "event" && h.refId === refId)
-          );
-
-          history.push({ type: "event", refId, date: eventDate, status });
-
-          return { ...monitor, attendanceHistory: history };
-        })
+        prev.map(monitor =>
+          monitor.id !== monitorId
+            ? monitor
+            : {
+                ...monitor,
+                attendanceHistory: reemplazarDonde(
+                  monitor.attendanceHistory ?? [],
+                  h => h.type === "activity" && h.date === activityDate,
+                  {
+                    type: "activity",
+                    date: activityDate,
+                    activity: escritas.activity as AttendanceStatus,
+                    mass: (escritas.mass ?? "absent") as AttendanceStatus,
+                  }
+                ),
+              }
+        )
       );
-    } catch (e: any) {
-      alert("Error guardando la asistencia del monitor: " + (e?.message ?? String(e)));
+
+      return;
     }
+
+    if (!refId) return;
+
+    const eventDate = String(events.find(e => e.id === refId)?.date ?? today).slice(0, 10);
+
+    const guardada = await escribir(avisar, () =>
+      marcarOcasion(LISTA_DE_MONITORES, monitorId, refId, eventDate, status)
+    );
+
+    if (!guardada) return;
+
+    setMonitors(prev =>
+      prev.map(monitor =>
+        monitor.id !== monitorId
+          ? monitor
+          : {
+              ...monitor,
+              attendanceHistory: reemplazarDonde(
+                monitor.attendanceHistory ?? [],
+                h => h.type === "event" && h.refId === refId,
+                { type: "event", refId, date: eventDate, status }
+              ),
+            }
+      )
+    );
   };
 
   const addMonitor = async (input: NewMonitorInput): Promise<boolean> => {

@@ -23,6 +23,11 @@ import {
 } from 'lucide-react';
 import { User, Group, CatechistAttendanceRecord, AttendanceStatus, ParishEvent } from '../types';
 import { tasaDeCatequista } from '../src/domain/tasas';
+import {
+  guardarDiasDeCatequista,
+  guardarOcasionesDeCatequista,
+  leerAsistenciaDeCatequista,
+} from '../src/app/libroDeAsistencia';
 import { AcademicYear, getAcademicYearCutoff, isPastEvent } from '../src/utils/academicYear';
 import { MonitorStage, STAGE_LABELS, getEventsForUser, isMonitorStage } from '../src/utils/stages';
 
@@ -101,41 +106,12 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
       isPastEvent(e.date, academicYear)
     );
 
-    // 1) Clases (catechist_attendance)
-    const { data: classRows, error: classErr } = await supabase
-      .from("catechist_attendance")
-      .select("date, catechism, mass")
-      .eq("profile_id", userId)
-      .gte("date", academicYear.start)
-      .lte("date", end);
+    // 1) Lo que hay registrado. Las dos tablas las lee el libro de asistencia,
+    //    que es su único dueño.
+    const { porDia: classByDate, porOcasion: eventById } =
+      await leerAsistenciaDeCatequista(userId, academicYear.start, end);
 
-    if (classErr) throw classErr;
-
-    const classByDate = new Map<string, { catechism: AttendanceStatus; mass: AttendanceStatus }>();
-    for (const r of classRows ?? []) {
-      classByDate.set(String(r.date), {
-        catechism: ((r.catechism ?? "absent") as AttendanceStatus),
-        mass: ((r.mass ?? "absent") as AttendanceStatus),
-      });
-    }
-
-    // 2) Eventos (catechist_attendance_events)
-    const { data: eventRows, error: eventErr } = await supabase
-      .from("catechist_attendance_events")
-      .select("event_id, date, status")
-      .eq("profile_id", userId)
-      .gte("date", academicYear.start)
-      .lte("date", end);
-
-    if (eventErr) throw eventErr;
-
-    const eventById = new Map<string, AttendanceStatus>();
-    for (const r of eventRows ?? []) {
-      if (!r.event_id) continue;
-      eventById.set(String(r.event_id), ((r.status ?? "absent") as AttendanceStatus));
-    }
-
-    // 3) Construir histórico completo (rellenando ausencias)
+    // 2) Construir histórico completo (rellenando ausencias)
     const history: CatechistAttendanceRecord[] = [];
 
     for (const day of relevantClassDays) {
@@ -234,43 +210,25 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
       onUpdateUser(updated);
       await onSetUserGroups(selectedUser.id, selectedGroupIds);
-      // 1) Persistir histórico en BD (tablas nuevas)
-      const classUpserts = tempHistory
-        .filter(r => r.type === "class")
-        .map(r => ({
-          profile_id: selectedUser.id,
-          date: r.date,
-          catechism: r.catechism ?? "absent",
-          mass: r.mass ?? "absent",
-        }));
+      // 1) Persistir el histórico, que lo escribe el libro de asistencia.
+      //    Ojo: `tempHistory` es el histórico RECONSTRUIDO, con las ausencias
+      //    que esta pantalla rellena para los días sin registro, así que
+      //    guardar materializa filas que no existían. Ver libroDeAsistencia.ts.
+      const dias = await guardarDiasDeCatequista(selectedUser.id, tempHistory);
 
-      if (classUpserts.length > 0) {
-        const { error } = await supabase
-          .from("catechist_attendance")
-          .upsert(classUpserts, { onConflict: "profile_id,date" });
-        if (error) {
-          alert("Error guardando histórico de clases: " + error.message);
-          return;
-        }
+      if (!dias.ok) {
+        alert(dias.error);
+        return;
       }
 
-      const eventUpserts = tempHistory
-        .filter(r => r.type === "event" && r.refId)
-        .map(r => ({
-          profile_id: selectedUser.id,
-          event_id: r.refId!,
-          date: r.date,
-          status: r.status ?? "absent",
-        }));
+      const ocasiones = await guardarOcasionesDeCatequista(
+        selectedUser.id,
+        tempHistory
+      );
 
-      if (eventUpserts.length > 0) {
-        const { error } = await supabase
-          .from("catechist_attendance_events")
-          .upsert(eventUpserts, { onConflict: "profile_id,event_id,date" });
-        if (error) {
-          alert("Error guardando histórico de eventos: " + error.message);
-          return;
-        }
+      if (!ocasiones.ok) {
+        alert(ocasiones.error);
+        return;
       }
 
       resetForm();

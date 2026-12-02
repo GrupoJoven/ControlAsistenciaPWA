@@ -64,6 +64,20 @@ día de actividad, un evento o una reunión. Los días se reparten entre casilla
 los eventos y las reuniones son **binarios** (valen 1 y solo si se asistió — un
 retraso no puntúa).
 
+**Libro de asistencia**
+Lo que está registrado de quién vino: las cinco tablas `student_attendance`,
+`catechist_attendance`, `catechist_attendance_events`, `monitor_attendance` y
+`monitor_attendance_events`. Su único dueño en el cliente es
+`src/app/libroDeAsistencia.ts`. El libro dice **qué hay**; la **tasa** dice
+cuánto vale lo que hay, y de eso se encarga `src/domain/asistencia.ts`. Son dos
+módulos distintos a propósito.
+Una columna nula en el libro es una ausencia, y esa regla vive en un solo
+sitio: `libroDeAsistenciaMapeo.ts`.
+
+**Pasar lista**
+Marcar una **casilla** de un día, o una **ocasión**, de una persona. No pisa las
+otras casillas de ese día: eso es lo que hace `marcarCasilla`.
+
 **Tasa**
 El porcentaje de asistencia, de 0 a 100: puntos conseguidos entre ocasiones
 pasadas, redondeado. Sin ocasiones pasadas devuelve 100.

@@ -1,7 +1,8 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada; aplicada al censo, pendiente en las demás entidades
+- **Estado:** aceptada; aplicada al censo y al libro de asistencia, pendiente en
+  las demás entidades
 
 ## Contexto
 
@@ -53,6 +54,36 @@ El parcheo del estado local se queda en App —es estado de vista— pero pasa p
 `loaders.ts` se queda con las entidades que todavía no tienen módulo, y se irá
 vaciando conforme les llegue el turno.
 
+## La segunda tanda: el libro de asistencia
+
+`src/app/libroDeAsistencia.ts` es dueño de las cinco tablas de asistencia. La
+situación era la misma del censo y un poco peor: tres escritores en dos
+ficheros (`catechist_attendance` tenía dos, igual que `students`) y cuatro
+lectores en tres ficheros, uno de ellos leyendo una vista.
+
+Dos cosas que esa tanda añade a las cuatro reglas:
+
+5. **Una sola implementación con un descriptor por público**, no un módulo por
+   tabla cuando las tablas son la misma cosa. `LISTA_DE_ALUMNOS`,
+   `LISTA_DE_CATEQUISTAS` y `LISTA_DE_MONITORES` solo dicen qué tabla, qué
+   columna identifica a la persona y qué casillas tiene. La clave del `upsert` y
+   la lista de columnas se **derivan** del descriptor, en vez de estar escritas a
+   mano en cinco sitios: una letra mal puesta en un `onConflict` duplica filas
+   sin decir nada.
+6. **Si una regla la hace cumplir SQL, va en SQL; si no, va con el escritor.**
+   Es el criterio del ADR-0001 aplicado al revés. La audiencia se fue a SQL
+   porque la RLS es quien la aplica. «Una columna nula es una ausencia» no la
+   aplica nadie: es un valor por defecto al leer, y quien decide si puede
+   aparecer un `null` es quien escribe la columna. Estaba en seis sitios, dos de
+   ellos vistas de la base de datos; ahora está en el mapeo.
+
+Y una prueba nueva sostiene la regla 4, que hasta ahora era un `grep` a mano:
+`src/app/duenosDeTablas.test.ts` recorre el cliente y afirma que cada tabla con
+dueño solo la toca su módulo. **Las seis entidades que faltan añaden su línea
+ahí**: asistencia ✓, censo ✓, equipo, grupos, agenda, calendario, monitores,
+más `incidents`, `mass_services` y `monthly_reports`, que viven solo en
+componentes.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -80,3 +111,23 @@ al importarse.
 **Que el módulo no avise es el punto.** Un `alert` dentro lo vuelve a atar al
 navegador. Si hace falta un aviso distinto en un sitio, el texto va en el
 `Resultado` o lo pone quien llama.
+
+**Los dos textos de error de cada `Lista` no son simétricos, y es a propósito.**
+Los tres manejadores viejos decían cosas distintas, y el de alumnos además
+distinguía el fallo de lectura del de guardado porque tenía dos `alert` en vez
+de un `try/catch`. Se conservan uno a uno: unificarlos cambia lo que lee la
+gente, y eso es otra decisión.
+
+**Que `marcarCasilla` haga dos viajes tampoco se arregla aquí.** Un `select` y
+un `upsert`, como siempre, con una carrera entre los dos: dos personas marcando
+casillas distintas del mismo día se pisan. Arreglarlo es un
+`ON CONFLICT DO UPDATE` de una sola columna, o sea SQL, y cambia el
+comportamiento con concurrencia. Lo que esta tanda consigue es que esté en un
+sitio y no en tres.
+
+**Las vistas `v_catechist_attendance_norm` y
+`v_catechist_attendance_events_norm` siguen en la base de datos y la app ya no
+las lee.** No se borran en el mismo commit porque borrar una vista es SQL y es
+otro paso. Conviene saber que la de eventos **no selecciona `event_id`**, así
+que nunca sirvió para emparejar una ocasión: por eso la app leía esa tabla
+directamente mientras usaba la vista para la otra.
