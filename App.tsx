@@ -84,6 +84,7 @@ import {
   leerAgenda,
   ordenadaPorFecha,
 } from "./src/app/agenda";
+import { avisar } from "./src/app/avisos";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -1549,6 +1550,11 @@ const App: React.FC = () => {
    * Mandar el push no es cosa del módulo de la agenda -- es una edge
    * function, no la tabla --, pero a quién va sí, y eso lo dice
    * `destinatariosDelAviso`.
+   *
+   * De mandarlo es dueño `avisos.ts`, que es también por donde pasan los de
+   * las incidencias. Aquí estaba a mano el baile de leer el cuerpo de la
+   * respuesta para saber por qué había fallado; eso ahora es
+   * `erroresDeFuncion.ts` y sale ya en el motivo.
    */
   const avisarDelEvento = async (title: string, evento: ParishEvent) => {
     try {
@@ -1560,30 +1566,17 @@ const App: React.FC = () => {
         minute: "2-digit",
       });
 
-      const res = await supabase.functions.invoke("send-push-notifications", {
-        body: {
+      const mandado = await avisar([
+        {
           title,
           body: `${evento.title} · ${cuando}`,
           url: "/",
           ...destinatariosDelAviso(evento),
         },
-      });
+      ]);
 
-      if (res.error) {
-        console.error("Error enviando notificación push:", res.error);
-
-        const detalle: any = res.error;
-
-        if (detalle?.context instanceof Response) {
-          try {
-            console.error(
-              "[avisarDelEvento] Body error edge function:",
-              await detalle.context.text()
-            );
-          } catch (e) {
-            console.error("[avisarDelEvento] No pude leer el body del error:", e);
-          }
-        }
+      if (!mandado.ok) {
+        console.error("Error enviando notificación push:", mandado.error);
       }
     } catch (e) {
       console.error("Error inesperado enviando push:", e);

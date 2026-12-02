@@ -64,6 +64,7 @@ const DUENOS: Record<string, string> = {
   parish_event_invitees: "src/app/agenda.ts",
   profiles: "src/app/equipo.ts",
   mass_services: "src/app/serviciosDeMisa.ts",
+  incidents: "src/app/incidencias.ts",
 };
 
 /**
@@ -108,14 +109,23 @@ const DUENOS_DE_RPC: Record<string, string> = {
  * permiso --, pero es la misma operación sobre la misma persona y comparte la
  * rutina de leerle el error a la respuesta, así que se vigila igual.
  *
- * Las demás funciones no están aquí a propósito: las de Drive, los correos y
- * los push no escriben ninguna tabla con dueño, y `promote-academic-year` y
- * `generate-monthly-report` leen `profiles` pero no la tocan.
+ * `send-push-notifications` está por el otro motivo. No escribe ninguna tabla
+ * con dueño -- lo que toca es `push_subscriptions`, que no lo tiene --, pero
+ * tenía cinco llamadas en dos ficheros que no se conocían, cada una montando
+ * el cuerpo y leyendo el error a su manera. Lo que esta regla vigila aquí no
+ * es una tabla: es que el cuerpo del push y la lectura de su error no vuelvan
+ * a escribirse dos veces.
+ *
+ * Las demás funciones no están aquí a propósito: las de Drive y los correos
+ * no escriben ninguna tabla con dueño y se llaman desde un solo sitio, y
+ * `promote-academic-year` y `generate-monthly-report` leen `profiles` pero no
+ * la tocan.
  */
 const DUENOS_DE_FUNCION: Record<string, string> = {
   "create-catechist": "src/app/equipo.ts",
   "delete-user": "src/app/equipo.ts",
   "reset-password": "src/app/equipo.ts",
+  "send-push-notifications": "src/app/avisos.ts",
 };
 
 /**

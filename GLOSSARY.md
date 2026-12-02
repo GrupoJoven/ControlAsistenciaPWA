@@ -143,6 +143,45 @@ Su dueño en el cliente es `src/app/serviciosDeMisa.ts`. Se marcan desde dos
 pantallas, la rejilla del grupo y la ficha del alumno, y las dos preguntan lo
 mismo al mismo sitio.
 
+## Incidencias
+
+**Incidencia**
+Una nota que un **catequista** o un **coordinador** escribe sobre un
+**catecúmeno**, en la tabla `incidents`: la fecha en que pasó
+(`incident_date`), la fecha en que se apuntó (`registration_date`) y el texto.
+Quien la escribe queda en `profile_id`, y eso **lo decide el servidor**: el
+trigger `trg_set_incident_profile_id` lo pone a `auth.uid()` pase lo que pase,
+y pone también el día de registro si no llega.
+Su dueño en el cliente es `src/app/incidencias.ts`. Solo se ven y se escriben
+desde una pantalla, y se borran con un `delete`: no se marcan como quitadas.
+Desaparecen solas cuando el alumno se gradúa (`promote_academic_year`).
+
+**Quién puede borrar una incidencia**
+El coordinador cualquiera, y el catequista la que escribió él. **Esta regla no
+la garantiza nadie**: está en el botón (`puedeBorrar`), y la política de
+`DELETE` solo pide `can_access_student(student_id)`, así que un catequista
+puede borrar la incidencia que otro escribió de un alumno de su grupo si se
+salta la pantalla. Queda escrito porque es la excepción al
+[ADR-0001](docs/adr/0001-el-calculo-compartido-vive-en-functions-shared.md), no porque esté bien.
+
+## Avisos
+
+**Aviso**
+Un push, que manda la edge function `send-push-notifications`. Su dueño en el
+cliente es `src/app/avisos.ts`, el único que la llama.
+**A quién va y con qué palabras no lo decide él**, porque son dos reglas que no
+se parecen: de una incidencia son los catequistas del grupo con una redacción y
+los coordinadores de fuera con otra (`avisosDeAlta` y `avisosDeBaja`); de un
+evento son los invitados si es específico, y si no, la etapa y el curso, que
+los resuelve la propia función en el servidor (`destinatariosDelAviso`).
+Quien escribe una incidencia **se avisa a sí mismo**, porque está entre los
+catequistas del grupo. Es así desde siempre, no un efecto de haberlo movido.
+
+**Coordinadores a los que avisar**
+De algo de un grupo: los globales y los de la etapa de ese grupo. Al coordinador
+de la otra etapa no le incumbe. Y al que además es catequista de ese grupo se le
+avisa una sola vez, con el texto de los de dentro.
+
 ## Eventos
 
 **Evento**

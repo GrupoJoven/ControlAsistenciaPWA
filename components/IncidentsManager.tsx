@@ -1,23 +1,27 @@
 // components/IncidentsManager.tsx
 import React, { useEffect, useMemo, useState } from "react";
-import { supabase } from "../src/lib/supabaseClient";
 import { Plus, Trash2, Filter, X, AlertTriangle } from "lucide-react";
 import { Group, Student, User } from "../types";
-import { saveOfflineData, getOfflineData } from "../src/utils/offlineStorage";
-import { isGlobalCoordinator } from "../src/utils/stages";
+import {
+  avisosDeAlta,
+  avisosDeBaja,
+  borrarIncidencia,
+  crearIncidencia,
+  grupoDeLaFila,
+  leerIncidencias,
+  nombreDelAlumno,
+  puedeBorrar,
+  quienBorra,
+  soloElDia,
+} from "../src/app/incidencias";
+import type {
+  FilaDeIncidencia,
+  FiltroDeIncidencias,
+  Reparto,
+} from "../src/app/incidencias";
+import { avisar } from "../src/app/avisos";
 
 type GroupCatechistLink = { group_id: string; profile_id: string };
-
-type IncidentRow = {
-  incident_id: string;
-  registration_date: string; // date
-  incident_date: string; // date
-  description: string;
-  student_id: string;
-  profile_id: string;
-  student?: { id: string; name: string; group_id: string | null } | null;
-  reporter?: { id: string; name: string | null } | null;
-};
 
 type Props = {
   currentUser: User;
@@ -28,30 +32,6 @@ type Props = {
   groupCatechistLinks: GroupCatechistLink[];
   isOnline: boolean;
 };
-
-const normalizeDate = (d: string) => String(d).slice(0, 10);
-
-const formatIncidentDateForNotification = (d: string) => {
-  const value = normalizeDate(d);
-  if (!value) return "";
-  return new Date(`${value}T00:00:00`).toLocaleDateString("es-ES");
-};
-
-const buildIncidentsCacheKey = (
-  currentUserId: string,
-  isCoordinator: boolean,
-  effectiveGroupId: string,
-  filterStudentId: string,
-  filterProfileId: string
-) =>
-  [
-    "incidents",
-    currentUserId,
-    isCoordinator ? "coordinator" : "catechist",
-    effectiveGroupId || "all-groups",
-    filterStudentId || "all-students",
-    filterProfileId || "all-profiles",
-  ].join("::");
 
 const IncidentsManager: React.FC<Props> = ({
   currentUser,
@@ -74,14 +54,14 @@ const IncidentsManager: React.FC<Props> = ({
   // -----------------------------
   // Data / estado
   // -----------------------------
-  const [rows, setRows] = useState<IncidentRow[]>([]);
+  const [rows, setRows] = useState<FilaDeIncidencia[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
 
   // Modal alta
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newStudentId, setNewStudentId] = useState<string>("");
-  const [newIncidentDate, setNewIncidentDate] = useState<string>(normalizeDate(new Date().toISOString()));
+  const [newIncidentDate, setNewIncidentDate] = useState<string>(soloElDia(new Date().toISOString()));
   const [newDescription, setNewDescription] = useState<string>("");
 
   // -----------------------------
@@ -154,38 +134,33 @@ const IncidentsManager: React.FC<Props> = ({
   }, [isCoordinator, activeGroupId]);
 
   // -----------------------------
-  // Query
+  // Leer
   // -----------------------------
-  const buildQuery = () => {
-    // Importante: alias claros para poder filtrar por student.group_id
-    // (PostgREST suele permitir filtros sobre recursos embebidos con el alias)
-    return supabase
-      .from("incidents")
-      .select(
-        `
-        incident_id,
-        registration_date,
-        incident_date,
-        description,
-        student_id,
-        profile_id,
-        student:students ( id, name, group_id ),
-        reporter:profiles ( id, name )
-      `
-      );
+
+  /**
+   * Los filtros, tal y como los pide el módulo. De aquí sale también el hueco
+   * de la caché, así que cada combinación guarda su propia copia.
+   */
+  const filtro: FiltroDeIncidencias = {
+    usuarioId: currentUser.id,
+    esCoordinador: isCoordinator,
+    grupoId: effectiveGroupId,
+    alumnoId: filterStudentId,
+    perfilId: filterProfileId,
   };
+
+  /** Los alumnos del grupo filtrado: el censo lo tiene App, no la tabla. */
+  const idsDelGrupo = useMemo(
+    () =>
+      effectiveGroupId
+        ? students.filter((s) => s.groupId === effectiveGroupId).map((s) => s.id)
+        : [],
+    [students, effectiveGroupId]
+  );
 
   const fetchIncidents = async () => {
     setLoading(true);
     setErrorMsg("");
-
-    const cacheKey = buildIncidentsCacheKey(
-      currentUser.id,
-      isCoordinator,
-      effectiveGroupId,
-      filterStudentId,
-      filterProfileId
-    );
 
     try {
       if (!isCoordinator && !activeGroupId) {
@@ -194,53 +169,24 @@ const IncidentsManager: React.FC<Props> = ({
         return;
       }
 
-      const gid = effectiveGroupId;
-      const sid = filterStudentId;
-      const pid = filterProfileId;
+      const leido = await leerIncidencias(filtro, idsDelGrupo);
 
-      let q = buildQuery();
-
-      if (sid) q = q.eq("student_id", sid);
-      if (pid) q = q.eq("profile_id", pid);
-
-      if (gid && !sid) {
-        const ids = students.filter(s => s.groupId === gid).map(s => s.id);
-        if (ids.length === 0) {
-          setRows([]);
-          await saveOfflineData(cacheKey, []);
-          return;
-        }
-        q = q.in("student_id", ids);
-      }
-
-      q = q
-        .order("incident_date", { ascending: false })
-        .order("registration_date", { ascending: false });
-
-      const { data, error } = await q.limit(500);
-      if (error) throw error;
-
-      const resultRows = (data ?? []) as IncidentRow[];
-      setRows(resultRows);
-      await saveOfflineData(cacheKey, resultRows);
-
-    } catch (e: any) {
-      console.warn("No se pudieron cargar las incidencias desde Supabase", e);
-
-      const cached = await getOfflineData<IncidentRow[]>(cacheKey);
-      const cachedRows = cached?.data ?? [];
-
-      if (cachedRows.length > 0) {
-        setRows(cachedRows);
-        setErrorMsg("No hay conexión. Mostrando las últimas incidencias guardadas para estos filtros.");
-      } else {
-        const message =
+      // Los tres casos son de la pantalla, no del módulo: él solo dice si lo
+      // que trae salió de Supabase o de la copia guardada.
+      if (!leido.ok) {
+        setRows([]);
+        setErrorMsg(
           typeof navigator !== "undefined" && !navigator.onLine
             ? "No hay conexión y no hay incidencias guardadas para estos filtros."
-            : (e?.message ?? "No se pudieron cargar las incidencias.");
+            : leido.error
+        );
+        return;
+      }
 
-        setRows([]);
-        setErrorMsg(message);
+      setRows(leido.valor.filas);
+
+      if (leido.valor.deLaCache) {
+        setErrorMsg("No hay conexión. Mostrando las últimas incidencias guardadas para estos filtros.");
       }
     } finally {
       setLoading(false);
@@ -263,7 +209,7 @@ const IncidentsManager: React.FC<Props> = ({
 
   const openCreate = () => {
     if (!canOpenCreate) return;
-    setNewIncidentDate(normalizeDate(new Date().toISOString()));
+    setNewIncidentDate(soloElDia(new Date().toISOString()));
     setNewDescription("");
     setNewStudentId("");
 
@@ -274,177 +220,44 @@ const IncidentsManager: React.FC<Props> = ({
     setIsCreateOpen(true);
   };
 
-  // Coordinadores a los que avisar de una incidencia de un grupo: los globales
-  // y los de la etapa del grupo. Al de la otra etapa no le incumbe.
-  const getCoordinatorIdsForGroup = (groupId: string): string[] => {
-    const groupStage = groups.find((g) => g.id === groupId)?.stage ?? null;
+  // -----------------------------
+  // Avisar
+  // -----------------------------
 
-    const ids = users
-      .filter((u) => u.role === "coordinator")
-      .filter(
-        (u) =>
-          isGlobalCoordinator(u) ||
-          (groupStage !== null && (u.stages ?? []).includes(groupStage))
-      )
-      .map((u) => u.id);
+  /** Quién es quién, para que el mapeo pueda repartir los avisos. */
+  const reparto: Reparto = useMemo(
+    () => ({ grupos: groups, usuarios: users, enlaces: groupCatechistLinks }),
+    [groups, users, groupCatechistLinks]
+  );
 
-    return Array.from(new Set<string>(ids));
-  };
+  /**
+   * A quién se avisa y con qué palabras lo dice el mapeo; mandarlo es de
+   * `avisos.ts`. Aquí solo queda que un push que no sale **no** deshace la
+   * incidencia, que ya está guardada: se registra y se sigue.
+   */
+  const avisarDelAlta = async (alumnoId: string) => {
+    try {
+      const mandado = await avisar(avisosDeAlta(alumnoId, studentsById, reparto));
 
-  const sendIncidentPushNotifications = async (studentId: string) => {
-    const student = studentsById.get(studentId);
-    const incidentGroupId = student?.groupId;
-
-    if (!incidentGroupId) {
-      console.warn("[incidents] No se pudo determinar el grupo del alumno para enviar la notificación.");
-      return;
-    }
-
-    const groupLinkedProfileIds = [
-      ...new Set(
-        groupCatechistLinks
-          .filter((link) => link.group_id === incidentGroupId)
-          .map((link) => link.profile_id)
-      ),
-    ];
-
-    const coordinatorIds = getCoordinatorIdsForGroup(incidentGroupId);
-
-    // Prioridad: si el coordinador pertenece al grupo del participante,
-    // entra en "tu grupo" y NO debe recibir también la de "otro grupo".
-    const recipientsMyGroup = groupLinkedProfileIds;
-    const recipientsOtherGroup = coordinatorIds.filter(
-      (id) => !recipientsMyGroup.includes(id)
-    );
-
-    const jobs: Promise<any>[] = [];
-
-    if (recipientsMyGroup.length > 0) {
-      jobs.push(
-        supabase.functions.invoke("send-push-notifications", {
-          body: {
-            title: "Nueva incidencia registrada",
-            body: "Nueva incidencia registrada para un participante de tu grupo. Accede para ver más información.",
-            url: "/",
-            userIds: recipientsMyGroup,
-          },
-        })
-      );
-    }
-
-    if (recipientsOtherGroup.length > 0) {
-      jobs.push(
-        supabase.functions.invoke("send-push-notifications", {
-          body: {
-            title: "Nueva incidencia registrada",
-            body: "Nueva incidencia registrada para un participante de otro grupo. Accede para ver más información.",
-            url: "/",
-            userIds: recipientsOtherGroup,
-          },
-        })
-      );
-    }
-
-    const results = await Promise.allSettled(jobs);
-
-    for (const result of results) {
-      if (result.status === "rejected") {
-        console.error("[incidents] Error inesperado enviando push:", result.reason);
-        continue;
+      if (!mandado.ok) {
+        console.error("[incidents] Error enviando push:", mandado.error);
       }
-
-      if (result.value?.error) {
-        console.error("[incidents] Error enviando push:", result.value.error);
-      }
+    } catch (e) {
+      console.error("[incidents] La incidencia se creó, pero falló el envío de push:", e);
     }
   };
 
-  const sendIncidentDeletedPushNotifications = async (row: IncidentRow) => {
-    const student =
-      row.student ??
-      studentsById.get(row.student_id);
-
-    const incidentGroupId =
-      row.student?.group_id ??
-      student?.groupId;
-
-    if (!incidentGroupId) {
-      console.warn("[incidents] No se pudo determinar el grupo de la incidencia borrada para enviar la notificación.");
-      return;
-    }
-
-    const studentName =
-      row.student?.name ??
-      student?.name ??
-      "Alumno desconocido";
-
-    const deletedBy =
-      currentUser.name?.trim() || "Un usuario";
-
-    const incidentDateText = formatIncidentDateForNotification(row.incident_date);
-
-    const groupLinkedProfileIds = [
-      ...new Set(
-        groupCatechistLinks
-          .filter((link) => link.group_id === incidentGroupId)
-          .map((link) => link.profile_id)
-      ),
-    ];
-
-    const coordinatorIds = getCoordinatorIdsForGroup(incidentGroupId);
-
-    const recipientsMyGroup = groupLinkedProfileIds;
-    const recipientsOtherGroup = coordinatorIds.filter(
-      (id) => !recipientsMyGroup.includes(id)
-    );
-
-    const myGroupBody =
-      `${deletedBy} ha borrado una incidencia de ${studentName} ` +
-      `(fecha: ${incidentDateText}).`;
-
-    const otherGroupBody =
-      `${deletedBy} ha borrado una incidencia de un participante de otro grupo: ${studentName} ` +
-      `(fecha: ${incidentDateText}).`;
-
-    const jobs: Promise<any>[] = [];
-
-    if (recipientsMyGroup.length > 0) {
-      jobs.push(
-        supabase.functions.invoke("send-push-notifications", {
-          body: {
-            title: "Incidencia eliminada",
-            body: myGroupBody,
-            url: "/",
-            userIds: recipientsMyGroup,
-          },
-        })
+  const avisarDeLaBaja = async (fila: FilaDeIncidencia) => {
+    try {
+      const mandado = await avisar(
+        avisosDeBaja(fila, quienBorra(currentUser), studentsById, reparto)
       );
-    }
 
-    if (recipientsOtherGroup.length > 0) {
-      jobs.push(
-        supabase.functions.invoke("send-push-notifications", {
-          body: {
-            title: "Incidencia eliminada",
-            body: otherGroupBody,
-            url: "/",
-            userIds: recipientsOtherGroup,
-          },
-        })
-      );
-    }
-
-    const results = await Promise.allSettled(jobs);
-
-    for (const result of results) {
-      if (result.status === "rejected") {
-        console.error("[incidents] Error inesperado enviando push de borrado:", result.reason);
-        continue;
+      if (!mandado.ok) {
+        console.error("[incidents] Error enviando push de borrado:", mandado.error);
       }
-
-      if (result.value?.error) {
-        console.error("[incidents] Error enviando push de borrado:", result.value.error);
-      }
+    } catch (e) {
+      console.error("[incidents] La incidencia se borró, pero falló el envío de push de borrado:", e);
     }
   };
 
@@ -476,29 +289,24 @@ const IncidentsManager: React.FC<Props> = ({
       return;
     }
 
-    const payload: any = {
-      student_id: sid,
-      incident_date: d,
-      description: desc,
-      // Si tienes trigger/with check, esto puede omitirse, pero lo envío para compatibilidad:
-      profile_id: currentUser.id,
-    };
-
     setLoading(true);
     try {
-      const { error } = await supabase.from("incidents").insert(payload);
-      if (error) throw error;
+      const creada = await crearIncidencia({
+        alumnoId: sid,
+        fecha: d,
+        descripcion: desc,
+        autorId: currentUser.id,
+      });
 
-      try {
-        await sendIncidentPushNotifications(sid);
-      } catch (pushError) {
-        console.error("[incidents] La incidencia se creó, pero falló el envío de push:", pushError);
+      if (!creada.ok) {
+        setErrorMsg(creada.error);
+        return;
       }
+
+      await avisarDelAlta(sid);
 
       setIsCreateOpen(false);
       await fetchIncidents();
-    } catch (e: any) {
-      setErrorMsg(e?.message ?? "Error creando incidencia.");
     } finally {
       setLoading(false);
     }
@@ -507,13 +315,7 @@ const IncidentsManager: React.FC<Props> = ({
   // -----------------------------
   // Borrar incidencia
   // -----------------------------
-  const canDelete = (r: IncidentRow) => {
-    // Si quieres que catequista pueda borrar cualquiera del grupo, no limites aquí.
-    // Yo lo limito a coordinator o autor, porque es lo más seguro (y suele evitar “líos”).
-    return isCoordinator || r.profile_id === currentUser.id;
-  };
-
-  const deleteIncident = async (row: IncidentRow) => {
+  const deleteIncident = async (fila: FilaDeIncidencia) => {
     if (!isOnline) {
       setErrorMsg("No hay conexión. No se pueden eliminar incidencias hasta que vuelva internet.");
       return;
@@ -523,22 +325,16 @@ const IncidentsManager: React.FC<Props> = ({
     setLoading(true);
     setErrorMsg("");
     try {
-      const { error } = await supabase
-        .from("incidents")
-        .delete()
-        .eq("incident_id", row.incident_id);
+      const borrada = await borrarIncidencia(fila.incident_id);
 
-      if (error) throw error;
-
-      try {
-        await sendIncidentDeletedPushNotifications(row);
-      } catch (pushError) {
-        console.error("[incidents] La incidencia se borró, pero falló el envío de push de borrado:", pushError);
+      if (!borrada.ok) {
+        setErrorMsg(borrada.error);
+        return;
       }
 
+      await avisarDeLaBaja(fila);
+
       await fetchIncidents();
-    } catch (e: any) {
-      setErrorMsg(e?.message ?? "Error eliminando incidencia.");
     } finally {
       setLoading(false);
     }
@@ -692,15 +488,9 @@ const IncidentsManager: React.FC<Props> = ({
         ) : (
           <div className="divide-y divide-slate-100">
             {rows.map((r) => {
-              const studentName =
-                r.student?.name ??
-                studentsById.get(r.student_id)?.name ??
-                "Alumno desconocido";
+              const studentName = nombreDelAlumno(r, studentsById);
 
-              const studentGroupId =
-                r.student?.group_id ??
-                studentsById.get(r.student_id)?.groupId ??
-                "";
+              const studentGroupId = grupoDeLaFila(r, studentsById);
 
               const groupName = studentGroupId ? (groupsById.get(studentGroupId) ?? "") : "";
 
@@ -718,10 +508,10 @@ const IncidentsManager: React.FC<Props> = ({
                           </span>
                         )}
                         <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-700">
-                          {normalizeDate(r.incident_date)}
+                          {soloElDia(r.incident_date)}
                         </span>
                         <span className="text-[11px] font-semibold text-slate-500">
-                          Registrado: {normalizeDate(r.registration_date)}
+                          Registrado: {soloElDia(r.registration_date)}
                         </span>
                       </div>
 
@@ -735,7 +525,7 @@ const IncidentsManager: React.FC<Props> = ({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {canDelete(r) && (
+                      {puedeBorrar(r, currentUser) && (
                         <button
                           onClick={() => void deleteIncident(r)}
                           className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 flex items-center gap-2"

@@ -259,7 +259,7 @@
   <header>
     <h1>Repaso manual del refactor</h1>
     <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 291 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el 10 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez) y el <b>9, los servicios de misa</b> (cinco). Cada tanda añade aquí sus comprobaciones.</p>
+    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Ese era entonces el bloque 10 y ahora es el <b>11</b>, porque las incidencias se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco) y el <b>10, incidencias y avisos</b> (ocho). Cada tanda añade aquí sus comprobaciones.</p>
     <ul class="commits">
       <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
@@ -635,7 +635,57 @@
   </section>
 
   <section data-sec>
-    <div class="sec-head"><h2>10 · Los bordes</h2><span class="count" data-count></span></div>
+    <div class="sec-head"><h2>10 · Incidencias y avisos</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Aquí no había dos pantallas peleándose: había una pantalla con el reparto de destinatarios escrito dos veces, y las dos copias no decían exactamente lo mismo. Lo que hay que comprobar es a quién le llega el push y con qué texto, que es lo único que ha podido cambiar.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c61">
+        <label for="c61">Apunta una incidencia a un alumno de tu grupo, con otro móvil del grupo a mano</label>
+        <p class="expect">Al otro catequista del grupo le llega «<b>para un participante de tu grupo</b>». Al coordinador le llega «<b>de otro grupo</b>». Y a ti también te llega, porque estás entre los del grupo: eso era así antes y no se ha tocado.</p>
+        <p class="risk">Las dos redacciones y los dos destinos salen ahora de una sola función. Si se hubieran cruzado, es aquí donde se ve.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c62">
+        <label for="c62">Borra esa incidencia</label>
+        <p class="expect">Llega «Incidencia eliminada» diciendo <b>quién la ha borrado, de qué alumno y de qué fecha</b>, con la fecha en formato de aquí (2/12/2026). A los de fuera, el texto que además dice «de otro grupo».</p>
+        <p class="risk">Es el aviso cuya copia vieja se rendía cuando el alumno venía sin grupo en la consulta. Ahora mira también el censo que la app tiene en memoria, así que debería llegar más veces, nunca menos.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c63">
+        <label for="c63">Como coordinador, filtra por grupo, por alumno y por catequista, y combínalos</label>
+        <p class="expect">La lista cuadra con los filtros, de la incidencia más reciente a la más antigua. «Limpiar filtros» las devuelve todas.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c64">
+        <label for="c64">Con filtros puestos, pon el modo avión y recarga</label>
+        <p class="expect">Enseña las últimas de <b>esos mismos filtros</b> y avisa de que son las guardadas. Con una combinación que no hayas mirado nunca, dice que no hay nada guardado.</p>
+        <p class="risk">Cada combinación de filtros guarda su propia copia, y la forma de esa clave es un contrato con lo que ya hay en el móvil. La prueba automática la compara carácter por carácter, pero que de verdad encuentre lo de antes solo se ve aquí.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c65">
+        <label for="c65">Elige un grupo que no tenga ningún alumno</label>
+        <p class="expect">Lista vacía y ningún error. No se pregunta nada a Supabase en ese caso.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c66">
+        <label for="c66">Como <em>catequista</em>, mira el botón de eliminar</label>
+        <p class="expect">Sale en las tuyas y no en las de otro catequista. <b>Ojo:</b> eso es solo el botón — la base de datos deja borrar cualquiera de tu grupo. Está anotado en el GLOSSARY.md y no se ha tocado en esta tanda.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c67">
+        <label for="c67">Mira quién sale en «Registrado por»</label>
+        <p class="expect">Quien la escribió de verdad. Ese campo lo pone el servidor, no la app, así que debería ser siempre correcto aunque el navegador mandara otra cosa.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c68">
+        <label for="c68">Crea un evento de la agenda y bórralo</label>
+        <p class="expect">Los avisos de la agenda siguen llegando igual que antes, con el título y la fecha del evento.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>11 · Los bordes</h2><span class="count" data-count></span></div>
     <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
     <ol class="items">
       <li class="item">

@@ -64,11 +64,10 @@ import {
   COLUMNAS_DE_BUSQUEDA,
   cambiosDePerfil,
   cuerpoDeAlta,
-  detalleDelError,
   filaAPerfil,
-  mensajeDeError,
   rutaDeFoto,
 } from "./equipoMapeo";
+import { motivoDelFallo } from "./erroresDeFuncion";
 import type { DatosDeAlta, FilaDePerfil } from "./equipoMapeo";
 
 export {
@@ -292,29 +291,6 @@ export const guardarFotoDeCatequista = async (
 // Escribir a través de las edge functions
 // ---------------------------------------------------------------------------
 
-/**
- * El aviso cuando una edge function falla.
- *
- * `functions.invoke` no da el motivo: su `message` es siempre "non-2xx status
- * code", y el motivo de verdad está en el cuerpo de la respuesta. Los tres
- * sitios que llamaban a `create-catechist` lo leían cada uno a su manera, y
- * los de `delete-user` y `reset-password` no lo leían: enseñaban "non-2xx
- * status code", que no dice nada. Ahora las cinco llamadas enseñan la razón
- * que da la función -- "Prohibido: solo coordinator", "No puedes eliminar tu
- * propio usuario" -- y solo caen en el mensaje genérico si no hay cuerpo que
- * leer.
- */
-const avisoDeFuncion = async (prefijo: string, error: unknown): Promise<string> => {
-  const detalle = await detalleDelError(error);
-
-  if (detalle.razon || detalle.texto || detalle.fallo) {
-    return mensajeDeError(prefijo, detalle);
-  }
-
-  const generico = (error as { message?: unknown } | null)?.message;
-
-  return `${prefijo}: ${typeof generico === "string" ? generico : "unknown"}`;
-};
 
 /**
  * Lo que devuelve `create-catechist` cuando sale bien: el id del usuario
@@ -348,7 +324,7 @@ export const crearUsuarioDelEquipo = async (
     body: cuerpoDeAlta(datos),
   });
 
-  if (res.error) return mal(await avisoDeFuncion(queSeIntenta, res.error));
+  if (res.error) return mal(await motivoDelFallo(queSeIntenta, res.error));
 
   const cuerpo = res.data as { userId?: unknown; id?: unknown; warn?: unknown } | null;
   const userId = cuerpo?.userId ?? cuerpo?.id;
@@ -372,7 +348,7 @@ export const borrarUsuarioDelEquipo = async (
     body: { userId: id },
   });
 
-  if (error) return mal(await avisoDeFuncion("Error eliminando catequista", error));
+  if (error) return mal(await motivoDelFallo("Error eliminando catequista", error));
 
   return bien(id);
 };
@@ -390,7 +366,7 @@ export const cambiarContrasena = async (
     body: { userId, newPassword: contrasena },
   });
 
-  if (error) return mal(await avisoDeFuncion("Error reseteando contraseña", error));
+  if (error) return mal(await motivoDelFallo("Error reseteando contraseña", error));
 
   return bien(userId);
 };

@@ -315,6 +315,67 @@ previos a 168: el `insert` a mano de `ServicesManagement` (línea 102) no
 resolvía su sobrecarga, y ahora la fila la construye `filaDeServicio`, que está
 tipada. Nadie lo veía porque `tsc --noEmit` no está en el build.
 
+## La novena tanda: las incidencias, y el dueño que faltaba
+
+`src/app/incidencias.ts` es dueño de `incidents`. `src/app/avisos.ts` es dueño
+de `send-push-notifications`, que era **la última edge function del cliente sin
+dueño**.
+
+Esta tanda no sale del mismo sitio que las ocho anteriores. `incidents` **no
+tenía dos escritores**: `IncidentsManager` era la única pantalla que la tocaba,
+con sus tres consultas. Lo que había era otra cosa.
+
+23. **Una pantalla sola también acumula copias de sí misma.** El reparto de
+    destinatarios estaba escrito dos veces en el mismo fichero, a ochenta
+    líneas de distancia: al apuntar una incidencia y al borrarla. Mismas tres
+    líneas de `new Set`, mismo `filter` para no avisar dos veces al coordinador
+    que además es catequista del grupo, mismos dos `if (length > 0)`. El
+    criterio "lo que una tabla tiene de dueños" no veía esto, porque el dueño
+    era uno.
+24. **Y las dos copias no decían lo mismo.** El grupo del alumno se resolvía
+    con el recurso empotrado y, si no venía, con el mapa de alumnos de App. La
+    copia de la lista miraba las dos cosas; la del aviso de borrado hacía
+    `const student = row.student ?? mapa.get(...)` y luego miraba
+    `student?.groupId`, así que con un empotrado de `group_id` a `null` ya no
+    miraba el mapa: se quedaba sin grupo y **no mandaba ningún aviso**. Se
+    queda la de la lista. Hay una prueba que deja las dos por escrito, porque
+    es el único sitio de esta tanda donde a propósito no se hace lo de antes.
+25. **La regla del dueño vale igual para una función que no escribe nada.**
+    `send-push-notifications` toca `push_subscriptions`, que no tiene módulo,
+    así que por el criterio de las tablas no le tocaba dueño. Pero tenía cinco
+    llamadas en dos ficheros que no se conocían -- cuatro en la pantalla de
+    incidencias y una en `App.tsx` --, cada una montando el cuerpo y leyendo el
+    error de la respuesta a su manera. Lo que la regla vigila ahí no es una
+    tabla: es que eso no vuelva a escribirse dos veces.
+26. **El helper genérico se muda cuando le sale el segundo usuario, no antes.**
+    Leer el motivo de verdad de un `invoke` que falla nació en `equipoMapeo.ts`
+    para las tres funciones del equipo. Al llegar `avisos.ts` dejó de ser del
+    equipo y se ha ido a `src/app/erroresDeFuncion.ts`, con el compositor del
+    mensaje que era privado de `equipo.ts`. Es lo mismo que le pasó a
+    `paginado.ts` saliendo de `loaders.ts`. Un fichero así no se crea el día
+    que se escribe la función: se crea el día que la pide otro.
+
+**Lo que el SQL decide y el cliente creía decidir.** El alta mandaba
+`profile_id` con el comentario «si tienes trigger/with check, esto puede
+omitirse, pero lo envío para compatibilidad». El trigger existe:
+`trg_set_incident_profile_id` (BEFORE INSERT, SECURITY DEFINER) hace
+`new.profile_id := auth.uid()` **siempre**, y pone `registration_date` a
+`current_date` si no llega. Se sigue mandando `profile_id` -- la política de
+INSERT exige que valga `auth.uid()` y mandarlo no cuesta nada --, pero ya está
+escrito que no sirve para decidir nada.
+
+**La excepción al ADR-0001, encontrada y dejada como estaba.** Quién puede
+borrar una incidencia (el coordinador, o quien la escribió) vive **solo en el
+botón**: la política de `DELETE` pide únicamente
+`can_access_student(student_id)`. Un catequista puede borrar la incidencia que
+otro escribió de un alumno de su grupo si se salta la pantalla. Está anotado en
+el GLOSSARY.md y en la cabecera del mapeo. Cerrarlo es tocar la política, que es
+otra decisión y no de esta tanda.
+
+**La pantalla baja de 866 a 656 líneas** y `App.tsx` se queda sin ninguna
+llamada a `send-push-notifications`. `tsc` sigue en 168 errores previos, los
+mismos, y ninguno en lo tocado.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -411,3 +472,15 @@ las lee.** No se borran en el mismo commit porque borrar una vista es SQL y es
 otro paso. Conviene saber que la de eventos **no selecciona `event_id`**, así
 que nunca sirvió para emparejar una ocasión: por eso la app leía esa tabla
 directamente mientras usaba la vista para la otra.
+
+**Que quien escribe una incidencia se avise a sí mismo tampoco.** Está entre los
+catequistas del grupo, así que le llega un push contando lo que acaba de hacer.
+Era así antes de que esto tuviera módulo. Quitarlo es cambiar lo que la app
+hace, no moverlo de sitio.
+
+**Que la fila de `incidents` no se convierta en un objeto del dominio tampoco.**
+No hay un tipo `Incidencia` en `types.ts`, y meterlo ahora cuesta dos cosas: la
+caché de sin conexión guarda filas, así que habría que leer también la forma
+antigua (lo que en la agenda es `deCacheAntigua`), y la pantalla necesita de
+todas formas el mapa de alumnos de App para rellenar el nombre cuando el recurso
+empotrado viene vacío.
