@@ -259,7 +259,7 @@
   <header>
     <h1>Repaso manual del refactor</h1>
     <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 291 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Ese era entonces el bloque 10 y ahora es el <b>11</b>, porque las incidencias se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco) y el <b>10, incidencias y avisos</b> (ocho). Cada tanda añade aquí sus comprobaciones.</p>
+    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>12</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho) y el <b>11, promoción de curso e informes</b> (ocho): <b>39 en total</b>. Con el 11 se cierra el ADR-0002, así que esta lista ya no debería crecer por este motivo.</p>
     <ul class="commits">
       <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
@@ -685,7 +685,59 @@
   </section>
 
   <section data-sec>
-    <div class="sec-head"><h2>11 · Los bordes</h2><span class="count" data-count></span></div>
+    <div class="sec-head"><h2>11 · Promoción de curso e informes</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Las dos últimas tablas sin dueño, y las dos que el cliente <b>solo lee</b>: las escribe su edge function con la clave de servicio. Lo que ha podido cambiar es con qué etapa se busca el informe del mes, el motivo que se enseña cuando algo falla, y los tres números del resumen de la promoción, que vienen de un jsonb y se leen por el nombre de la clave.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c69">
+        <label for="c69">Como <em>coordinador de una etapa</em>, abre Analítica y mira el informe de «Todos los niños» de este mes</label>
+        <p class="expect">Si ya estaba generado, <b>sigue apareciendo el mismo</b>, con su fecha de generación debajo y el botón bloqueado.</p>
+        <p class="risk">La etapa con la que se busca la fila es parte de su clave única, y la pantalla la calculaba con una fórmula distinta de la de la función. Ahora usa la de la función. Si se hubiera elegido la otra, el informe ya generado dejaría de encontrarse y el botón volvería a ofrecerse. Es la comprobación más importante del bloque.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c70">
+        <label for="c70">Como <em>coordinador global</em>, mira el informe de «Todos los niños» y el de «Equipo de catequistas»</label>
+        <p class="expect">Los dos como antes. Los suyos se guardan con etapa «ambas», no con una.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c71">
+        <label for="c71">Como <em>catequista</em>, abre Analítica</label>
+        <p class="expect">Ve el informe de <b>su</b> grupo, si lo hay, y de ningún otro. Eso lo decide la base de datos, no la pantalla.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c72">
+        <label for="c72">Como <em>coordinador de comunión o postcomunión</em>, pulsa «Generar Informe IA»</label>
+        <p class="expect">Sale el motivo de verdad: «<b>Los informes son de la catequesis: comunión y postcomunión no los generan.</b>»</p>
+        <p class="risk">Ese motivo viene en el cuerpo de la respuesta y el lector del cuerpo ha cambiado: antes lo leía sin clonar, gastándolo. Si saliera «non-2xx status code» o la frase genérica, el lector nuevo no está leyendo.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c73">
+        <label for="c73">Pon el modo avión en Analítica</label>
+        <p class="expect">No consulta nada, no bloquea el mes y no da error. Al volver la conexión, vuelve a mirar.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c74">
+        <label for="c74">Si hay algún mes cuyo informe guardado fuera un fallo de la IA, ábrelo</label>
+        <p class="expect">Dice que lo guardado era un error y <b>deja volver a generarlo</b>. No lo enseña como si fuera el informe del mes.</p>
+        <p class="risk">Difícil de provocar a mano: lo dejaban versiones antiguas de la función, y <code>supabase/sql/limpiar_informes_fallidos.sql</code> existe para limpiarlos. Si no hay ninguno, esta se queda sin comprobar y no pasa nada.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c75">
+        <label for="c75">Mira el botón «NUEVO CURSO» de Grupos, con cada perfil y en el mes que sea</label>
+        <p class="expect">El mismo motivo de siempre debajo: solo el coordinador global, solo en agosto, septiembre u octubre, y «Ya se promocionó el...» si ya se hizo este curso.</p>
+        <p class="risk">Ese texto sale de la fila que ahora lee el módulo. <b>Si la lectura fallara</b>, el botón queda bloqueado diciendo que se promocionó <em>hoy</em>, que no es verdad: es el lado seguro a propósito, está apuntado en el ADR-0002 y no se arregla aquí.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c76">
+        <label for="c76">Si puedes promocionar de verdad (o en un entorno de pruebas), hazlo y lee el aviso</label>
+        <p class="expect">Los tres números — grupos renombrados, alumnos dados de baja, grupos eliminados — cuadran con lo que ha pasado.</p>
+        <p class="risk">Esos tres salen de un jsonb y se leen por el nombre de la clave, y el mismo recuento viaja con dos juegos de nombres distintos (el que se guarda y el que se devuelve). Una prueba automática los busca en el <code>.sql</code>, pero que el aviso enseñe números y no ceros solo se ve aquí.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>12 · Los bordes</h2><span class="count" data-count></span></div>
     <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
     <ol class="items">
       <li class="item">

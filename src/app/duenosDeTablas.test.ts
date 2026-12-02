@@ -30,11 +30,11 @@
  *    con el equipo: `create-catechist` y `delete-user` escriben `profiles` con
  *    la clave de servicio, y eso no se ve desde el cliente de ninguna de las
  *    tres maneras anteriores.)
- *
- * Lo que sigue sin ver: una tabla que no esté en el mapa, porque su entidad
- * todavía no tiene módulo. No es una lista de todo, es una lista de lo que ya
- * tiene dueño, y **las que faltan añaden su línea aquí** cuando les toque
- * (ver docs/adr/0002).
+ * 5. Ninguna tabla que toque el cliente se queda fuera del mapa. (Era el
+ *    agujero que este comentario admitía: el mapa era una lista de lo que ya
+ *    tenía dueño, así que una tabla sin módulo no la veía nadie. Con las dos
+ *    últimas dentro ya no falta ninguna, y esta regla es lo que impide que
+ *    aparezca una nueva sin dueño.)
  *
  * Esto mira el CLIENTE. Las edge functions (`supabase/functions/`) corren en
  * otro runtime con la clave de servicio y no pueden importar estos módulos,
@@ -65,6 +65,18 @@ const DUENOS: Record<string, string> = {
   profiles: "src/app/equipo.ts",
   mass_services: "src/app/serviciosDeMisa.ts",
   incidents: "src/app/incidencias.ts",
+  academic_year_promotions: "src/app/promocion.ts",
+  monthly_reports: "src/app/informes.ts",
+
+  // Las tres que nunca estuvieron en una pantalla. No las creó ninguna tanda:
+  // ya estaban cada una en un solo módulo, y de ahí no se han movido. Están
+  // aquí para que sigan estándolo, que es lo que vigila la regla 1. Lo que NO
+  // afirma el mapa de ellas es que devuelvan `Resultado`: `loaders.ts` es una
+  // consulta de consulta, y las otras dos son infraestructura (el push del
+  // navegador y la conexión con Drive). Ver docs/adr/0002.
+  school_names: "src/app/loaders.ts",
+  push_subscriptions: "src/pwa/push.ts",
+  google_drive_connections: "src/lib/googleDrive.ts",
 };
 
 /**
@@ -116,16 +128,32 @@ const DUENOS_DE_RPC: Record<string, string> = {
  * es una tabla: es que el cuerpo del push y la lectura de su error no vuelvan
  * a escribirse dos veces.
  *
- * Las demás funciones no están aquí a propósito: las de Drive y los correos
- * no escriben ninguna tabla con dueño y se llaman desde un solo sitio, y
- * `promote-academic-year` y `generate-monthly-report` leen `profiles` pero no
- * la tocan.
+ * `promote-academic-year` es el caso extremo, y estuvo excusada aquí por
+ * escrito: este comentario decía que leía `profiles` pero no la tocaba, dando
+ * a entender que no escribía nada con dueño. Escribe **seis** tablas con
+ * dueño: la RPC que llama borra `mass_services`, `incidents`,
+ * `student_attendance`, `students`, `group_catechist` y `groups`, y renombra
+ * `groups`. Ninguna otra función del proyecto escribe tantas.
+ *
+ * Que escriba seis es justo lo que hace que no pueda haber un dueño por tabla:
+ * el dueño de una función es el módulo que es dueño de **lo que la función
+ * es**, y eso aquí es `academic_year_promotions`, la fila que la propia
+ * función inserta para dejar constancia y que el botón lee para no repetirse.
+ *
+ * `generate-monthly-report` escribe una sola tabla con dueño, `monthly_reports`,
+ * y es de `informes.ts`. Lo de `profiles` era verdad de las dos: la leen para
+ * el permiso y no la tocan.
+ *
+ * Las demás funciones no están aquí a propósito: las de Drive y los correos no
+ * escriben ninguna tabla con dueño y se llaman desde un solo sitio.
  */
 const DUENOS_DE_FUNCION: Record<string, string> = {
   "create-catechist": "src/app/equipo.ts",
   "delete-user": "src/app/equipo.ts",
   "reset-password": "src/app/equipo.ts",
   "send-push-notifications": "src/app/avisos.ts",
+  "promote-academic-year": "src/app/promocion.ts",
+  "generate-monthly-report": "src/app/informes.ts",
 };
 
 /**
@@ -209,6 +237,33 @@ describe("una tabla, un dueño", () => {
     }
 
     expect(intrusos).toEqual([]);
+  });
+
+  it("ninguna tabla que toque el cliente se queda fuera del mapa", () => {
+    // La regla 5, y la que cierra el ADR-0002: hasta ahora el mapa era una
+    // lista de lo que ya tenía dueño, así que una tabla sin módulo no la
+    // miraba nadie. Si aparece un `.from("lo_que_sea")` de una tabla que no
+    // está arriba, salta aquí.
+    //
+    // Un bucket de Storage se pide igual que una tabla y no es una tabla:
+    // `supabase.storage.from("media")`, a veces con el salto de línea en
+    // medio. Lo que lo distingue es el `storage` de delante.
+    const CUALQUIER_TABLA = /\.from\("([a-z_]+)"\)/g;
+
+    const fuera: string[] = [];
+
+    for (const fichero of FICHEROS) {
+      const codigo = leer(fichero);
+
+      for (const hallado of codigo.matchAll(CUALQUIER_TABLA)) {
+        const desde = Math.max(0, (hallado.index ?? 0) - 40);
+
+        if (codigo.slice(desde, hallado.index).includes("storage")) continue;
+        if (!DUENOS[hallado[1]]) fuera.push(`${fichero}: ${hallado[1]}`);
+      }
+    }
+
+    expect(fuera).toEqual([]);
   });
 
   it("nadie elige la tabla con una variable, salvo los dueños", () => {

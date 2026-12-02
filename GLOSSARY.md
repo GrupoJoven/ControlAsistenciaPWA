@@ -11,6 +11,19 @@ Del 1 de septiembre al 31 de agosto. Es la unidad de todo: los porcentajes, los
 históricos y el selector de años van por curso. `src/utils/academicYear.ts` es
 quien lo calcula (`AcademicYear`, con `key`, `start` y `end`).
 
+**Promoción de curso**
+Subir todos los grupos un nivel y dar de baja a los que terminan la catequesis.
+Lo hace `promote_academic_year()` **entera dentro de una transacción**: si algo
+falla a mitad, no se borra nada. Solo el **coordinador global** puede, y solo en
+agosto, septiembre u octubre; las dos cosas las comprueba quien las aplica -- la
+función de Postgres y la edge function --, y el botón las repite para apagarse.
+Al terminar deja una fila en `academic_year_promotions` con el año del curso de
+destino, que es único: **esa fila es lo que impide repetirla**. Antes se miraba
+si quedaba algún grupo de entrada, y esa heurística se rearmaba sola en cuanto
+se creaba el del curso nuevo.
+Su dueño en el cliente es `src/app/promocion.ts`, que la pide y lee si ya se
+hizo; la tabla **solo se lee** desde el navegador.
+
 **Día lectivo**
 Un día en que hay catequesis, de la tabla `class_days`. Cada **etapa** de
 catequesis tiene su propio calendario: preconfirmación y confirmación no
@@ -208,6 +221,47 @@ donde la pide el informe mensual.
 No es lo mismo que "cuenta para la asistencia": un evento puede contar y no ser
 tuyo, y al revés. La audiencia dice de quién es el evento; `counts_for_attendance`,
 si entra en el denominador de alguien.
+
+## Informes
+
+**Informe mensual**
+El texto que escribe la IA sobre un mes, guardado en `monthly_reports`. Hay
+como mucho uno por combinación de mes, **alcance**, **etapa** y tipo (la clave
+única es `(scope, scope_id, month, stage, report_type)`), y eso es lo que
+bloquea el botón: una vez generado el del mes, no se vuelve a pedir.
+Lo escribe la edge function `generate-monthly-report` con la clave de servicio:
+**el cliente solo lee la tabla**. Su dueño en el cliente es
+`src/app/informes.ts`, el único que la consulta y el único que llama a la
+función.
+Quién puede leer cuál lo deciden dos políticas: un **catequista**, las de los
+grupos a los que está vinculado; un **coordinador**, las de su etapa, o todas
+si es global.
+
+**Alcance de un informe**
+De qué va: de un grupo (`group`), de todos los niños (`all_students`) o del
+equipo de catequistas (`all_catechists`). El id del grupo solo acompaña al
+primero; con los otros dos la fila lleva `scope_id` nulo, y la función responde
+400 si llega al revés.
+
+**Etapa de un informe**
+Con qué etapa se guarda, y con la que hay que buscarlo. Los de grupo llevan
+`all`, porque el grupo ya es de una etapa concreta. Los de «todos» y «equipo»
+de un **coordinador de etapa** son solo de su etapa y la llevan; los del
+coordinador global, `all`. Un catequista no aporta etapa aunque su perfil tenga
+una, y comunión y postcomunión no generan informes: no tienen niños ni
+catequistas.
+La regla la comparten la app y la función, así que vive en
+`supabase/functions/_shared/informe.ts`
+([ADR-0001](docs/adr/0001-el-calculo-compartido-vive-en-functions-shared.md)).
+Equivocarla no da error: da «no hay informe este mes».
+
+**Fallo de la IA guardado**
+Una fila de `monthly_reports` cuyo `payload` no es un informe, sino el error de
+Gemini: sin resumen, con `error: true`, o con un resumen que empieza por las
+marcas que dejaban las versiones antiguas de la función. **No cuenta como
+informe**: no se enseña y no bloquea el mes, y la pantalla explica por qué
+parecía generado. `esFalloDeLaIA` es quien lo dice, y lo dice igual en el
+navegador y en el servidor.
 
 ## Pantallas
 

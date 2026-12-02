@@ -85,6 +85,7 @@ import {
   ordenadaPorFecha,
 } from "./src/app/agenda";
 import { avisar } from "./src/app/avisos";
+import { leerUltimaPromocion, promocionarCurso } from "./src/app/promocion";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -573,15 +574,9 @@ const App: React.FC = () => {
     const pAlumnos = leerCenso();
     const pAsistenciaAlumnos = leerAsistenciaDeAlumnos(cursoInicial);
     const pRangoAsistencia = leerRangoDeFechas();
-    const pPromocion = sinRechazoSuelto(
-      Promise.resolve(
-        supabase
-          .from("academic_year_promotions")
-          .select("promoted_at")
-          .eq("academic_year_start", new Date().getFullYear())
-          .maybeSingle()
-      )
-    );
+    // Esta no necesita `sinRechazoSuelto`: el módulo devuelve `Resultado` y
+    // no lanza, que es justo lo que ese envoltorio estaba evitando.
+    const pPromocion = leerUltimaPromocion();
     const pEventos = leerAgenda();
     const pCalendarios = leerCalendarios();
     const pMonitores = leerMonitores();
@@ -666,16 +661,14 @@ const App: React.FC = () => {
     void pRangoAsistencia.then(setAttendanceRange).catch(() => {});
 
     // --- promoción de curso ya realizada ---
-    // En agosto, septiembre y octubre el curso de destino es el que empieza este
-    // mismo año natural, igual que calcula promote_academic_year().
-    try {
-      const { data: promotionData } = await pPromocion;
+    // Cuál es el curso de destino lo sabe el módulo, con la misma regla que
+    // promote_academic_year().
+    const promocion = await pPromocion;
 
-      setLastPromotionAt(promotionData?.promoted_at ?? null);
-    } catch {
-      // Si no se puede leer, se deja bloqueado el botón: es el lado seguro.
-      setLastPromotionAt(new Date().toISOString());
-    }
+    // Si no se puede leer, se deja bloqueado el botón: es el lado seguro. El
+    // botón dirá entonces que se promocionó hoy, que no es verdad; queda
+    // apuntado en el ADR-0002 entre lo que no se arregla.
+    setLastPromotionAt(promocion.ok ? promocion.valor! : new Date().toISOString());
 
     // --- parish_events ---
     const eventsMapped = await pEventos;
@@ -1701,10 +1694,12 @@ const App: React.FC = () => {
   };
 
   /**
-   * Promoción de curso. Todo el trabajo se hace en la edge function, que a su
-   * vez delega en una función de Postgres transaccional: el cliente no borra
-   * nada por su cuenta. Al terminar se recargan los datos porque han cambiado
-   * grupos, alumnos y asistencia a la vez.
+   * Promoción de curso. El módulo cuenta lo que hace; aquí solo se recargan
+   * los datos al terminar, porque han cambiado grupos, alumnos y asistencia a
+   * la vez, y se cuenta el resumen.
+   *
+   * Este no pasa por `escribir`: lanza en vez de avisar, porque el diálogo de
+   * promoción enseña el error dentro, debajo de lo que iba a borrar.
    */
   const promoteAcademicYear = async () => {
     if (!currentUser) throw new Error("Sesión no válida.");
@@ -1712,23 +1707,19 @@ const App: React.FC = () => {
       throw new Error("Sin conexión.");
     }
 
-    const { data, error } = await supabase.functions.invoke("promote-academic-year", {
-      body: {},
-    });
+    const hecha = await promocionarCurso();
 
-    if (error) throw new Error(error.message ?? "Error al promocionar el curso.");
-    if (data?.error) throw new Error(data.error);
+    if (!hecha.ok) throw new Error(hecha.error);
 
     await loadBaseData(currentUser);
 
-    const bajas = data?.alumnos_dados_de_baja ?? 0;
-    const renombrados = data?.grupos_renombrados ?? 0;
+    const resumen = hecha.valor!;
 
     alert(
       `Curso promocionado.\n\n` +
-        `Grupos renombrados: ${renombrados}\n` +
-        `Alumnos dados de baja: ${bajas}\n` +
-        `Grupos eliminados: ${data?.grupos_eliminados ?? 0}`
+        `Grupos renombrados: ${resumen.gruposRenombrados}\n` +
+        `Alumnos dados de baja: ${resumen.alumnosDadosDeBaja}\n` +
+        `Grupos eliminados: ${resumen.gruposEliminados}`
     );
   };
 

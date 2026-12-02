@@ -5,14 +5,23 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { CASILLAS_CATEQUESIS, calcularTasa } from "../_shared/asistencia.ts";
 import type { RegistroDeDia, RegistroDeOcasion } from "../_shared/asistencia.ts";
 import { getAcademicYearForDate } from "../_shared/curso.ts";
+import {
+  esFalloDeLaIA,
+  etapaDelCoordinador,
+  etapaDelInforme,
+} from "../_shared/informe.ts";
+import type { EtapaDeCatequesis, EtapaDelInforme } from "../_shared/informe.ts";
 
 // --------------------
 // Types
 // --------------------
 type ReportType = "students" | "catechists";
 type Scope = "group" | "all_students" | "all_catechists";
-type Stage = "preconfirmation" | "confirmation";
-type ReportStage = Stage | "all";
+// Las dos etapas con catequesis, y la etapa con la que se guarda un informe,
+// viven en _shared/informe.ts porque la pantalla las necesita igual. Aquí solo
+// se les deja el nombre que ya usaba esta función.
+type Stage = EtapaDeCatequesis;
+type ReportStage = EtapaDelInforme;
 
 type ReqBody = {
   reportType: ReportType;
@@ -175,17 +184,10 @@ class GeminiError extends Error {
  */
 const GEMINI_RETRYABLE_STATUS = new Set([408, 425, 500, 502, 503, 504, 529]);
 
-/** Lo que un informe guardado NO puede ser: un error disfrazado de informe. */
-function isFailedReportPayload(payload: any): boolean {
-  if (!payload || typeof payload !== "object") return true;
-  if (payload.error === true) return true;
-
-  const summary = typeof payload.summary === "string" ? payload.summary.trim() : "";
-  if (!summary) return true;
-
-  // Marcas que dejaban las versiones anteriores de esta función.
-  return /^error gemini\b/i.test(summary) || /^no se pudo (contactar|parsear)/i.test(summary);
-}
+// Lo que un informe guardado NO puede ser --un error disfrazado de informe--
+// lo dice `esFalloDeLaIA`, en _shared/informe.ts. Estaba escrito aquí y otra
+// vez igual en Reports.tsx, cada copia con un comentario que decía que tenían
+// que coincidir.
 
 function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -537,21 +539,19 @@ serve(async (req) => {
   const isCoordinator = role === "coordinator";
   const isCatechist = role === "catechist";
 
-  // Coordinador de etapa: profiles.stage no nulo. Sus informes "todos los
-  // niños / equipo" son solo de su etapa y se guardan con esa stage. Los de
-  // grupo llevan 'all' porque el grupo ya es de una etapa concreta. Tiene que
-  // coincidir con lo que consulta Reports.tsx.
-  // Comunión y postcomunión no entran aquí: no tienen niños ni catequistas, y
-  // dejarles stage nula les daría el alcance del coordinador general.
+  // Comunión y postcomunión no generan informes: no tienen niños ni
+  // catequistas, y dejarles stage nula les daría el alcance del coordinador
+  // general. Esta guarda se queda aquí porque es un permiso, y los permisos
+  // viven donde se aplican (docs/adr/0001).
   if (isCoordinator && (prof.stage === "communion" || prof.stage === "postcommunion")) {
     return forbidden("Los informes son de la catequesis: comunión y postcomunión no los generan.");
   }
 
-  const callerStage: Stage | null =
-    isCoordinator && (prof.stage === "preconfirmation" || prof.stage === "confirmation")
-      ? prof.stage
-      : null;
-  const reportStage: ReportStage = scope === "group" ? "all" : (callerStage ?? "all");
+  // La etapa con la que se guarda --y con la que la pantalla busca-- es la
+  // misma regla para los dos, y vive en _shared/informe.ts. Antes estaba aquí
+  // y, con otra fórmula, en Reports.tsx.
+  const callerStage: Stage | null = etapaDelCoordinador(prof);
+  const reportStage: ReportStage = etapaDelInforme(scope, callerStage);
 
   // Permisos por scope:
   // - catechists report: solo coordinator (scope all_catechists)
@@ -620,7 +620,7 @@ serve(async (req) => {
 
   if (existing) {
     const row = existing as MonthlyReportRow;
-    if (!isFailedReportPayload(row.payload)) {
+    if (!esFalloDeLaIA(row.payload)) {
       // Devuelve el existente (el cliente ya lo trata como bloqueado)
       return json({ existing: true, ...row }, 200);
     }
@@ -1136,7 +1136,7 @@ serve(async (req) => {
     // En ese caso, devolvemos el existente, salvo que también sea un fallo.
     if (String(insErr.message || "").toLowerCase().includes("duplicate")) {
       const { data: ex2 } = await existingQ.maybeSingle();
-      if (ex2 && !isFailedReportPayload((ex2 as MonthlyReportRow).payload)) {
+      if (ex2 && !esFalloDeLaIA((ex2 as MonthlyReportRow).payload)) {
         return json({ existing: true, ...ex2 }, 200);
       }
     }

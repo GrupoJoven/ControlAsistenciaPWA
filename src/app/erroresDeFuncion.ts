@@ -28,11 +28,14 @@
  * - `texto`: el cuerpo tal cual, o `null` si no había nada que leer;
  * - `razon`: el campo `error` del JSON, que es lo que estas funciones
  *   devuelven cuando fallan;
+ * - `detalle`: el campo `detail` del JSON, el técnico. Solo lo manda
+ *   `generate-monthly-report`, y solo el informe lo enseña;
  * - `fallo`: por qué no se pudo leer, si no se pudo.
  */
 export interface DetalleDelError {
   texto: string | null;
   razon: string | null;
+  detalle: string | null;
   fallo: string | null;
 }
 
@@ -42,7 +45,7 @@ export const detalleDelError = async (
   const contexto = (error as { context?: unknown } | null)?.context;
 
   if (!(contexto instanceof Response)) {
-    return { texto: null, razon: null, fallo: null };
+    return { texto: null, razon: null, detalle: null, fallo: null };
   }
 
   let texto: string | null = null;
@@ -52,21 +55,28 @@ export const detalleDelError = async (
     // un cuerpo solo se lee una vez.
     texto = await contexto.clone().text();
   } catch (e) {
-    return { texto: null, razon: null, fallo: String(e) };
+    return { texto: null, razon: null, detalle: null, fallo: String(e) };
   }
 
   let razon: string | null = null;
+  let detalle: string | null = null;
 
   try {
-    const cuerpo = JSON.parse(texto ?? "");
-    const suyo = (cuerpo as { error?: unknown } | null)?.error;
+    const cuerpo = JSON.parse(texto ?? "") as {
+      error?: unknown;
+      detail?: unknown;
+    } | null;
+
+    const suyo = cuerpo?.error;
+    const suDetalle = cuerpo?.detail;
 
     if (typeof suyo === "string" && suyo) razon = suyo;
+    if (typeof suDetalle === "string" && suDetalle) detalle = suDetalle;
   } catch {
     // No era JSON. `texto` sigue valiendo.
   }
 
-  return { texto: texto || null, razon, fallo: null };
+  return { texto: texto || null, razon, detalle, fallo: null };
 };
 
 
@@ -80,6 +90,10 @@ export const detalleDelError = async (
  * Esta regla se queda con todo lo que informaba de los tres, por orden: la
  * razón que da la función, el cuerpo entero si no era JSON, y por qué no se
  * pudo leer si no se pudo.
+ *
+ * No mira `detalle` a propósito: ninguna de las cinco llamadas del equipo y de
+ * los avisos lo enseñaba. El informe sí lo enseña, y por eso arma su frase en
+ * `informes.ts` en vez de pedirla aquí.
  */
 export const mensajeDeError = (
   prefijo: string,

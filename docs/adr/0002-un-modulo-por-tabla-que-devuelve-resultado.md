@@ -1,12 +1,14 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
-  a los calendarios, a los monitores, a la agenda, al equipo y a los servicios
-  de misa. De las tablas que `App.tsx` tocaba solo queda
-  `academic_year_promotions`, de la promoción de curso, más el bucket `media`,
-  que no es una tabla. De las que viven solo en componentes quedan `incidents`
-  (IncidentsManager) y `monthly_reports` (Reports, que solo la lee)
+- **Estado:** aceptada y **aplicada entera**. Diez tandas: el censo, el libro de
+  asistencia, los grupos, los calendarios, los monitores, la agenda, el equipo,
+  los servicios de misa, las incidencias y, la última, la promoción de curso y
+  los informes mensuales. **No queda ninguna tabla que el cliente toque sin
+  dueño**, y eso ya no es una afirmación de este documento: es la regla 5 de
+  `src/app/duenosDeTablas.test.ts`, que recorre el cliente buscando
+  `.from("...")` y falla si encuentra una tabla que no esté en el mapa. El
+  bucket `media` no es una tabla y queda fuera a propósito
 - **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
   cinco tandas ya en producción: las 37 comprobaciones de
   `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
@@ -376,6 +378,89 @@ otra decisión y no de esta tanda.
 llamada a `send-push-notifications`. `tsc` sigue en 168 errores previos, los
 mismos, y ninguno en lo tocado.
 
+## La décima tanda: la promoción de curso y los informes, y el mapa que no se
+miraba a sí mismo
+
+`src/app/promocion.ts` es dueño de `academic_year_promotions` y de
+`promote-academic-year`. `src/app/informes.ts` es dueño de `monthly_reports` y
+de `generate-monthly-report`. Con eso se cierra la serie.
+
+27. **La última forma de tabla: la que el cliente solo lee.** Las dos tienen
+    políticas de SELECT y **ninguna de escritura**: la fila la escribe su edge
+    function con la clave de servicio, y la RPC de la promoción tiene además
+    revocado el permiso a `authenticated`. Así que de estos dos módulos no sale
+    ninguna escritura: sale una lectura y una petición. `Resultado` sigue
+    valiendo, y aquí cubre un caso nuevo: una lectura que falla puede ser
+    simplemente la RLS diciendo que ese informe no es tuyo, y entonces la
+    pantalla no avisa de nada. El módulo dice que ha ido mal; quien llama
+    decide que eso no merece ruido.
+28. **La función que más tablas ajenas escribe era la única excusada por
+    escrito.** El comentario de `duenosDeTablas.test.ts` decía que
+    `promote-academic-year` «lee `profiles` pero no la toca», dando a entender
+    que no escribía nada con dueño. Llama a `promote_academic_year()`, que
+    borra `mass_services`, `incidents`, `student_attendance`, `students`,
+    `group_catechist` y `groups`, y renombra `groups`: **seis tablas con
+    dueño**, más que ninguna otra función del proyecto. Lo que se creía la
+    excepción inofensiva era el caso extremo.
+29. **Y eso obliga a decir qué es el dueño de una función.** No puede ser «el
+    dueño de la tabla que escribe», porque escribe seis. Es **el módulo que es
+    dueño de lo que la función es**: aquí, `academic_year_promotions`, la fila
+    que la propia función inserta para dejar constancia y que el botón lee para
+    no repetirse. La regla 4 sigue diciendo lo mismo -- una función, un sitio
+    desde donde se llama --; lo que ha cambiado es cómo se elige ese sitio.
+30. **El "non-2xx status code" seguía puesto en la pantalla más destructiva.**
+    Tres tandas después de escribir `erroresDeFuncion.ts` para esto,
+    `promoteAcademicYear` seguía haciendo `throw new Error(error.message)`, y
+    ese mensaje es siempre «Edge Function returned a non-2xx status code». El
+    diálogo lo pintaba tal cual. El motivo de verdad -- «Solo el coordinador
+    global puede promocionar el curso», «Fuera de plazo», «El curso 26-27 ya se
+    promocionó el...» -- venía en el cuerpo y no lo leía nadie. El `if
+    (data?.error)` que había para leerlo no se alcanza: con 403 y 400, `data`
+    llega a nulo.
+31. **El tercer lector del cuerpo era el que lo gastaba.**
+    `readInvokeErrorMessage`, dentro de `Reports.tsx`, leía con
+    `context.json()` **sin clonar**. Es exactamente el fallo que está
+    documentado en `erroresDeFuncion.ts` desde la séptima tanda, encontrado en
+    una tercera copia que nadie había mirado. Ahora lee `detalleDelError`, que
+    clona, y la frase que ve el usuario se arma en `informesMapeo.ts`, porque el
+    `detail` técnico de Gemini solo lo enseña el informe.
+32. **El ADR-0001 se aplica a más de un cálculo, y hay que ir a buscarlos.** Dos
+    reglas del informe estaban escritas dos veces, cada copia con un comentario
+    que decía «tiene que coincidir con la otra». Una coincidía
+    (`isFailedReportPayload`) y la otra **no**: la etapa con la que se guarda el
+    informe. La función acota la etapa de quien pide a coordinador de
+    preconfirmación o confirmación; la pantalla usaba `currentUser.stage` tal
+    cual, así que para un coordinador de comunión buscaba filas con
+    `stage = 'communion'` que la función nunca escribe. No se veía porque la
+    RLS tampoco se las deja leer: el resultado visible era el mismo por otro
+    camino. Las dos se han ido a `supabase/functions/_shared/informe.ts`, con
+    una prueba que deja las dos fórmulas por escrito.
+33. **El mapa de dueños no se miraba a sí mismo.** Su propio comentario lo
+    admitía: «lo que sigue sin ver es una tabla que no esté en el mapa, porque
+    su entidad todavía no tiene módulo». Era una lista de lo conseguido, no una
+    puerta. La regla 5 lo cierra: recorre el cliente buscando `.from("...")` y
+    falla si la tabla no está en el mapa. Al escribirla aparecieron **tres
+    tablas que nadie había contado**: `school_names` (`loaders.ts`),
+    `push_subscriptions` (`src/pwa/push.ts`) y `google_drive_connections`
+    (`src/lib/googleDrive.ts`). Ninguna estaba en una pantalla y ninguna tenía
+    dos sitios: ya cumplían la regla sin saberlo, y entran en el mapa para que
+    sigan cumpliéndola. Lo que el mapa **no** afirma de esas tres es que
+    devuelvan `Resultado`.
+
+**Lo que hay que desplegar, sin prisa.** `generate-monthly-report` importa ahora
+de `_shared/informe.ts`. El código que se ha movido es idéntico al que corre, así
+que la función desplegada se comporta igual hasta que se vuelva a desplegar por
+cualquier otro motivo:
+
+```
+supabase functions deploy generate-monthly-report
+```
+
+**Las cuentas.** `Reports.tsx` baja de 756 a 691 líneas y pierde el cliente de
+Supabase; `App.tsx` baja de 2.829 a 2.820 y pierde las dos últimas cosas que
+hacía contra Supabase sin módulo. 381 pruebas en 17 ficheros, 57 más que antes.
+`tsc` sigue en 168 errores previos, los mismos, y ninguno en lo tocado.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -484,3 +569,31 @@ caché de sin conexión guarda filas, así que habría que leer también la form
 antigua (lo que en la agenda es `deCacheAntigua`), y la pantalla necesita de
 todas formas el mapa de alumnos de App para rellenar el nombre cuando el recurso
 empotrado viene vacío.
+
+**Que el botón de promocionar mienta cuando no puede leer la tabla tampoco.** Si
+la lectura de `academic_year_promotions` falla, `App.tsx` pone la fecha de la
+última promoción a ahora mismo: el botón queda bloqueado, que es el lado seguro,
+pero el texto dice «Ya se promocionó el <hoy>», que no es verdad. Era así antes
+de que esto tuviera módulo, y cambiarlo es escribir otro mensaje -- «No se pudo
+comprobar si ya se promocionó» --, no mover nada de sitio.
+
+**Las tres tablas que entraron en el mapa sin convertirse tampoco.**
+`school_names`, `push_subscriptions` y `google_drive_connections` están en el
+mapa de dueños porque ya las tocaba un solo módulo cada una, y así se quedan
+vigiladas. Ninguna devuelve `Resultado`: `loaders.ts` es una consulta de
+consulta que no escribe, y las otras dos son infraestructura del navegador (el
+push y la conexión con Drive), no pantallas haciendo cosas con Supabase. El mapa
+afirma quién las toca, no cómo contesta.
+
+**El ensayo de la promoción, que existe y no lo llama nadie.**
+`promote_academic_year(p_dry_run => true)` calcula la promoción entera y la
+descarta lanzando una excepción, y la edge function lo acepta como
+`{ dryRun: true }`. Desde la app no se usa: el diálogo enseña lo que va a
+borrar con los datos que ya tiene en memoria. Se deja dicho para que no se
+confunda con código muerto.
+
+**El `data?.error` que ya no se alcanza se queda.** Las negativas de las dos
+funciones vienen con 403 y 400, y un código que no es 2xx llega por `error` con
+`data` a nulo, así que mirar `data.error` no sirve hoy para nada. Se queda
+escrito, con el por qué: solo valdría si alguna contestara 200 con un error
+dentro, y no cuesta nada.

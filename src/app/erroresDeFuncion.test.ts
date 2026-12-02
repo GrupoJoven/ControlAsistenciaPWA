@@ -103,7 +103,7 @@ describe("el error de una edge function", () => {
   it("un cuerpo vacío no deja nada", async () => {
     const detalle = await detalleDelError(conCuerpo(""));
 
-    expect(detalle).toEqual({ texto: null, razon: null, fallo: null });
+    expect(detalle).toEqual({ texto: null, razon: null, detalle: null, fallo: null });
   });
 
   it("un cuerpo que revienta al leerse deja dicho por qué", async () => {
@@ -126,12 +126,14 @@ describe("el error de una edge function", () => {
     expect(await detalleDelError(new Error("sin contexto"))).toEqual({
       texto: null,
       razon: null,
+      detalle: null,
       fallo: null,
     });
 
     expect(await detalleDelError(null)).toEqual({
       texto: null,
       razon: null,
+      detalle: null,
       fallo: null,
     });
   });
@@ -164,6 +166,7 @@ describe("el aviso cuando falla una edge function", () => {
       mensajeDeError("Error creando catequista", {
         texto: null,
         razon: null,
+        detalle: null,
         fallo: "Error: conexión cortada",
       })
     ).toBe("Error creando catequista | (no pude leer body: Error: conexión cortada)");
@@ -174,6 +177,7 @@ describe("el aviso cuando falla una edge function", () => {
       mensajeDeError("Error eliminando catequista", {
         texto: null,
         razon: null,
+        detalle: null,
         fallo: null,
       })
     ).toBe("Error eliminando catequista");
@@ -185,6 +189,49 @@ describe("el aviso cuando falla una edge function", () => {
     const detalle = await detalleDelError(conCuerpo(JSON.stringify({ error: "vaya" })));
 
     expect(detalle.texto).not.toBeNull();
+    expect(mensajeDeError("X", detalle)).toBe("X: vaya");
+  });
+});
+
+
+describe("el detalle técnico, que solo manda el informe", () => {
+  const conCuerpo = (cuerpo: string) => ({ context: new Response(cuerpo, { status: 500 }) });
+
+  it("sale del campo `detail`, junto a la razón", async () => {
+    const detalle = await detalleDelError(
+      conCuerpo(
+        JSON.stringify({
+          error: "No se pudo generar el informe.",
+          detail: "finishReason: MAX_TOKENS",
+        })
+      )
+    );
+
+    expect(detalle.razon).toBe("No se pudo generar el informe.");
+    expect(detalle.detalle).toBe("finishReason: MAX_TOKENS");
+  });
+
+  it("y no está si la función no lo manda, que son las otras cuatro", async () => {
+    const detalle = await detalleDelError(
+      conCuerpo(JSON.stringify({ error: "Prohibido: solo coordinator" }))
+    );
+
+    expect(detalle.razon).toBe("Prohibido: solo coordinator");
+    expect(detalle.detalle).toBeNull();
+  });
+
+  it("ni si viene vacío o no es texto", async () => {
+    expect((await detalleDelError(conCuerpo(JSON.stringify({ detail: "" })))).detalle).toBeNull();
+    expect((await detalleDelError(conCuerpo(JSON.stringify({ detail: 7 })))).detalle).toBeNull();
+  });
+
+  it("no cambia el aviso de los que no lo enseñan", async () => {
+    // El equipo y los avisos no lo mostraban, así que `mensajeDeError` sigue
+    // diciendo exactamente lo mismo aunque el cuerpo traiga `detail`.
+    const detalle = await detalleDelError(
+      conCuerpo(JSON.stringify({ error: "vaya", detail: "lo tecnico" }))
+    );
+
     expect(mensajeDeError("X", detalle)).toBe("X: vaya");
   });
 });

@@ -11,7 +11,13 @@ import {
   Search,
   AlertTriangle,
 } from "lucide-react";
-import { supabase } from "../src/lib/supabaseClient";
+import {
+  generarInforme,
+  leerInformeDelMes,
+  type FilaDeInforme,
+  type QueInforme,
+  type TipoDeInforme,
+} from "../src/app/informes";
 import {
   Student,
   User,
@@ -22,7 +28,7 @@ import {
 } from "../types";
 import { AcademicYear, getAcademicYearCutoff, isPastEvent } from "../src/utils/academicYear";
 import { tasaDeAlumno, tasaDeCatequista } from "../src/domain/tasas";
-import { EventStage, STAGE_LABELS, eventAppliesToUser } from "../src/utils/stages";
+import { STAGE_LABELS, eventAppliesToUser } from "../src/utils/stages";
 
 interface ReportsProps {
   students: Student[];
@@ -42,57 +48,13 @@ interface ReportsProps {
   isOnline: boolean;
 }
 
-type ReportType = "students" | "catechists";
+/** Lo declara `informes.ts`, que es quien lo guarda en la fila. */
+type ReportType = TipoDeInforme;
 
 type ReportTarget =
   | { scope: "group"; scopeId: string }
   | { scope: "all_students" }
   | { scope: "all_catechists" };
-
-type MonthlyReportRow = {
-  id: string;
-  scope: "group" | "all_students" | "all_catechists";
-  scope_id: string | null;
-  month: string;
-  report_type: ReportType;
-  generated_by: string;
-  generated_at: string;
-  payload: any;
-};
-
-/**
- * Un informe guardado que en realidad es un fallo de la IA. Las versiones
- * antiguas de generate-monthly-report guardaban el error de Gemini como si
- * fuera el informe del mes, y eso bloqueaba la generación hasta el mes
- * siguiente sin que hubiera informe. Tiene que coincidir con
- * isFailedReportPayload de la Edge Function.
- */
-const isFailedReportPayload = (payload: any): boolean => {
-  if (!payload || typeof payload !== "object") return true;
-  if (payload.error === true) return true;
-
-  const summary = typeof payload.summary === "string" ? payload.summary.trim() : "";
-  if (!summary) return true;
-
-  return /^error gemini\b/i.test(summary) || /^no se pudo (contactar|parsear)/i.test(summary);
-};
-
-/**
- * functions.invoke solo da un mensaje genérico ("non-2xx status code"): el
- * motivo de verdad viene en el cuerpo JSON de la respuesta.
- */
-const readInvokeErrorMessage = async (error: any): Promise<string> => {
-  try {
-    const context = error?.context;
-    const body = typeof context?.json === "function" ? await context.json() : null;
-    const message = typeof body?.error === "string" ? body.error : "";
-    const detail = typeof body?.detail === "string" ? body.detail : "";
-    if (message) return detail ? `${message}\n\nDetalle técnico: ${detail}` : message;
-  } catch {
-    // Cuerpo ilegible (o ya consumido): nos quedamos con el mensaje genérico.
-  }
-  return "No se pudo generar el informe. Vuelve a intentarlo en unos minutos.";
-};
 
 const Reports: React.FC<ReportsProps> = ({
   students,
@@ -111,7 +73,7 @@ const Reports: React.FC<ReportsProps> = ({
   const [reportType, setReportType] = useState<ReportType>("students");
 
   // Informe "visible" (payload) y la fila completa por si quieres mostrar metadatos
-  const [reportRow, setReportRow] = useState<MonthlyReportRow | null>(null);
+  const [reportRow, setReportRow] = useState<FilaDeInforme | null>(null);
   const [report, setReport] = useState<any>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -198,11 +160,19 @@ const Reports: React.FC<ReportsProps> = ({
     return users.filter((u) => u.role === "catechist");
   }, [users]);
 
-  // Los informes "todos / equipo" de un coordinador de etapa son solo de su
-  // etapa y se guardan con esa stage; los de grupo llevan 'all' porque el grupo
-  // ya es de una etapa concreta. Tiene que coincidir con generate-monthly-report.
-  const reportStage: EventStage =
-    target.scope === "group" ? "all" : (currentUser.stage ?? "all");
+  // Qué informe se busca y se pide. La etapa con la que se guarda NO está
+  // aquí: la calcula `informes.ts` con la misma regla que la edge function,
+  // que es la que decide con qué etapa se guarda la fila. La pantalla la
+  // calculaba con otra fórmula.
+  const queInforme: QueInforme = useMemo(
+    () => ({
+      alcance: target.scope,
+      grupoId: target.scope === "group" ? target.scopeId : null,
+      mes: month,
+      tipo: reportType,
+    }),
+    [target, month, reportType]
+  );
 
   const stageSuffix = currentUser.stage ? ` · ${STAGE_LABELS[currentUser.stage]}` : "";
 
@@ -213,65 +183,51 @@ const Reports: React.FC<ReportsProps> = ({
     return gname ? `Grupo ${gname}` : "Grupo";
   }, [target, groups, stageSuffix]);
 
+  /** Ni informe ni mes bloqueado. Era el mismo trío de líneas en cinco sitios. */
+  const sinInforme = () => {
+    setReportRow(null);
+    setReport(null);
+    setIsLocked(false);
+  };
+
   // --- Cargar informe existente del mes (si existe, bloquear generación) ---
   const loadExisting = async () => {
     setLoadingExisting(true);
     setAiError(null);
+
     if (!isOnline) {
-      setReportRow(null);
-      setReport(null);
-      setIsLocked(false);
+      sinInforme();
       setLoadingExisting(false);
       return;
     }
+
     try {
-      const scope = target.scope;
-      const scopeId = target.scope === "group" ? target.scopeId : null;
+      const leido = await leerInformeDelMes(queInforme, currentUser);
 
-      let q = supabase
-        .from("monthly_reports")
-        .select("*")
-        .eq("month", month)
-        .eq("scope", scope)
-        .eq("stage", reportStage)
-        .eq("report_type", reportType);
-
-      if (scopeId) q = q.eq("scope_id", scopeId);
-      else q = q.is("scope_id", null);
-
-      const { data, error } = await q.maybeSingle();
-
-      if (error) {
-        console.error(error);
+      if (!leido.ok) {
+        console.error(leido.error);
         // no hacemos alert: puede ser RLS (catequista intentando scope no permitido)
-        setReportRow(null);
-        setReport(null);
-        setIsLocked(false);
+        sinInforme();
         return;
       }
 
-      if (data) {
-        const row = data as MonthlyReportRow;
+      if (leido.valor!.eraUnFallo) {
+        sinInforme();
+        setAiError(
+          "El intento de este mes guardó un error de la IA en lugar del informe, por eso aparecía " +
+            "como generado. Vuelve a pulsar «Generar Informe IA»: cuando salga bien, sustituirá a ese registro."
+        );
+        return;
+      }
 
-        // Lo guardado es un fallo de la IA, no un informe: no bloquea el mes.
-        if (isFailedReportPayload(row.payload)) {
-          setReportRow(null);
-          setReport(null);
-          setIsLocked(false);
-          setAiError(
-            "El intento de este mes guardó un error de la IA en lugar del informe, por eso aparecía " +
-              "como generado. Vuelve a pulsar «Generar Informe IA»: cuando salga bien, sustituirá a ese registro."
-          );
-          return;
-        }
+      const fila = leido.valor!.fila;
 
-        setReportRow(row);
-        setReport(row.payload);
+      if (fila) {
+        setReportRow(fila);
+        setReport(fila.payload);
         setIsLocked(true);
       } else {
-        setReportRow(null);
-        setReport(null);
-        setIsLocked(false);
+        sinInforme();
       }
     } finally {
       setLoadingExisting(false);
@@ -280,16 +236,12 @@ const Reports: React.FC<ReportsProps> = ({
 
   useEffect(() => {
     if (target.scope === "group" && !target.scopeId) {
-      setReportRow(null);
-      setReport(null);
-      setIsLocked(false);
+      sinInforme();
       return;
     }
 
     if (!isOnline) {
-      setReportRow(null);
-      setReport(null);
-      setIsLocked(false);
+      sinInforme();
       return;
     }
 
@@ -421,37 +373,20 @@ const Reports: React.FC<ReportsProps> = ({
     setIsGenerating(true);
     setAiError(null);
     try {
-      const body = {
-        reportType,
-        scope: target.scope,
-        scopeId: target.scope === "group" ? target.scopeId : null,
-      };
+      // El módulo trae un solo motivo para los dos modos de fallar: que la
+      // función diga que no, y que conteste un error disfrazado de informe.
+      // Aquí se hacía lo mismo en los dos casos, con dos ramas.
+      const hecho = await generarInforme(queInforme);
 
-      const res = await supabase.functions.invoke("generate-monthly-report", { body });
-
-      if (res.error) {
-        const message = await readInvokeErrorMessage(res.error);
+      if (!hecho.ok) {
         // Refresca por si realmente se generó pero el cliente no lo sabe.
         // Va antes del mensaje porque loadExisting limpia aiError.
         await loadExisting();
-        setAiError(message);
+        setAiError(hecho.error!);
         return;
       }
 
-      // La Edge Function debería devolver { payload, ... } o directamente payload
-      const payload = (res.data as any)?.payload ?? res.data;
-
-      // Cinturón y tirantes: si llegara un error disfrazado de informe, no se
-      // muestra como si fuera el informe del mes.
-      if (isFailedReportPayload(payload)) {
-        await loadExisting();
-        setAiError(
-          "La IA no ha devuelto un informe válido. Vuelve a intentarlo en unos minutos."
-        );
-        return;
-      }
-
-      setReport(payload);
+      setReport(hecho.valor);
 
       // Refresca desde BD para bloquear botón y mostrar metadatos
       await loadExisting();
