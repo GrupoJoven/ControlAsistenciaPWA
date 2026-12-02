@@ -6,11 +6,20 @@
  *
  * ## Qué son B, L y P
  *
- * **No se sabe desde el código.** La tabla guarda una letra, la pantalla
- * pinta la letra y un color (B marrón, L amarillo, P verde), y no hay ni un
- * rótulo que las desarrolle en ningún sitio del repo. Están aquí con su
- * nombre corto porque es lo único que se puede afirmar; cuando alguien diga
- * qué significan, van al GLOSSARY.md y a este comentario.
+ * - **B**: Bandejas
+ * - **L**: Lecturas
+ * - **P**: Peticiones
+ *
+ * La tabla guarda la letra y **la pantalla pinta la letra**, que es lo que se
+ * quiere: los nombres enteros no salen en la app. Están aquí y en el
+ * GLOSSARY.md porque hasta el 2 de diciembre de 2026 no estaban escritos en
+ * ningún sitio del repo -- la tabla guardaba la letra, la pantalla pintaba la
+ * letra, y no había más --, y eso dejaba el código ilegible para cualquiera
+ * que no supiera ya la respuesta.
+ *
+ * No hay un `NOMBRES` exportado a propósito: nadie lo usaría, porque lo que
+ * se pinta es la inicial. El día que haga falta decir el nombre (un informe,
+ * un correo), sale de aquí.
  *
  * ## Una fila es "lo ha hecho", sin fecha
  *
