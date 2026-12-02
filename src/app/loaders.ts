@@ -1,8 +1,8 @@
 import { supabase } from "../lib/supabaseClient";
 import { signMediaUrl } from "../lib/media";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
-import { SchoolName, GroupCatechistLink } from "../types/app";
-import { Group, User, ParishEvent, Student } from "../../types";
+import { SchoolName } from "../types/app";
+import { User, ParishEvent, Student } from "../../types";
 import {
   CATECHESIS_STAGES,
   CatechesisStage,
@@ -10,7 +10,6 @@ import {
   MONITOR_STAGES,
   MonitorStage,
   Stage,
-  getGroupStage,
   isCatechesisStage,
   isMonitorStage,
   toCountsForAttendance,
@@ -43,60 +42,8 @@ export const loadSchoolNames = async (): Promise<SchoolName[]> => {
   }
 };
 
-export const loadGroupsAndLinks = async (): Promise<{
-  groups: Group[];
-  links: GroupCatechistLink[];
-}> => {
-  let groupsMapped: Group[] = [];
-  let links: GroupCatechistLink[] = [];
-
-  try {
-    const { data: groupsData, error: groupsErr } = await supabase
-      .from("groups")
-      .select("id, name, stage")
-      .order("name", { ascending: true });
-
-    if (groupsErr) throw groupsErr;
-
-    const { data: linksData, error: linksErr } = await supabase
-      .from("group_catechist")
-      .select("group_id, profile_id");
-
-    if (linksErr) throw linksErr;
-
-    groupsMapped = (groupsData ?? []).map((group) => ({
-      id: group.id,
-      name: group.name,
-      // Columna generada en la BD; el fallback cubre cachés antiguas sin ella.
-      stage: (group.stage as Stage | null) ?? getGroupStage(group.name),
-      catechistIds: [],
-    }));
-
-    links = (linksData ?? []) as GroupCatechistLink[];
-
-    await saveOfflineData("groups", groupsMapped);
-    await saveOfflineData("groupCatechistLinks", links);
-  } catch (error) {
-    console.warn(
-      "No se pudieron cargar groups/group_catechist desde Supabase, intentando offline",
-      error
-    );
-
-    const cachedGroups = await getOfflineData<Group[]>("groups");
-    const cachedLinks = await getOfflineData<GroupCatechistLink[]>("groupCatechistLinks");
-
-    groupsMapped = (cachedGroups?.data ?? []).map((g) => ({
-      ...g,
-      stage: g.stage ?? getGroupStage(g.name),
-    }));
-    links = cachedLinks?.data ?? [];
-  }
-
-  return {
-    groups: groupsMapped,
-    links,
-  };
-};
+// `loadGroupsAndLinks` vivía aquí. Ahora es `leerGruposYVinculos` en
+// src/app/grupos.ts, junto a las escrituras de las mismas dos tablas.
 
 export const loadProfiles = async (): Promise<User[]> => {
   let usersMapped: User[] = [];

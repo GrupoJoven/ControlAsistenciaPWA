@@ -35,6 +35,22 @@ const DUENOS: Record<string, string> = {
   catechist_attendance_events: "src/app/libroDeAsistencia.ts",
   monitor_attendance: "src/app/libroDeAsistencia.ts",
   monitor_attendance_events: "src/app/libroDeAsistencia.ts",
+  groups: "src/app/grupos.ts",
+  group_catechist: "src/app/grupos.ts",
+};
+
+/**
+ * RPC -> el único fichero del cliente que puede llamarla.
+ *
+ * Esto es el agujero que tenía la primera versión de esta prueba, y que salió
+ * al dar su módulo a los grupos: mirar las llamadas a `.from()` no ve una RPC
+ * que escriba la misma tabla desde SQL. `create_group_with_students` escribe
+ * `groups`, `group_catechist` **y `students`** en una transacción, que es por
+ * lo que está en SQL y no aquí; lo que se puede vigilar es desde dónde se
+ * llama.
+ */
+const DUENOS_DE_RPC: Record<string, string> = {
+  create_group_with_students: "src/app/grupos.ts",
 };
 
 /**
@@ -52,7 +68,10 @@ const NOMBRES_RESERVADOS = [
 ];
 
 /** Donde el nombre de una tabla puede estar escrito aunque no sea el dueño. */
-const DESCRIPTORES = ["src/app/libroDeAsistenciaMapeo.ts"];
+const DESCRIPTORES = [
+  "src/app/libroDeAsistenciaMapeo.ts",
+  "src/app/gruposMapeo.ts",
+];
 
 const ficherosDelCliente = (): string[] => {
   const encontrados: string[] = [];
@@ -107,6 +126,23 @@ describe("una tabla, un dueño", () => {
         if (fichero === dueno) continue;
         if (codigo.includes(`.from("${tabla}")`)) {
           intrusos.push(`${fichero} toca ${tabla} (es de ${dueno})`);
+        }
+      }
+    }
+
+    expect(intrusos).toEqual([]);
+  });
+
+  it("solo el dueño llama a la RPC que escribe su tabla", () => {
+    const intrusos: string[] = [];
+
+    for (const fichero of FICHEROS) {
+      const codigo = leer(fichero);
+
+      for (const [rpc, dueno] of Object.entries(DUENOS_DE_RPC)) {
+        if (fichero === dueno) continue;
+        if (codigo.includes(`.rpc("${rpc}"`) || codigo.includes(`.rpc('${rpc}'`)) {
+          intrusos.push(`${fichero} llama a ${rpc} (es de ${dueno})`);
         }
       }
     }

@@ -18,7 +18,6 @@ import {
 } from "./src/app/selectors";
 
 import {
-  loadGroupsAndLinks,
   loadProfiles,
   loadSchoolNames,
   loadEvents,
@@ -32,7 +31,6 @@ import { signMediaUrl } from "./src/lib/media";
 import {
   actualizarAlumno,
   borrarAlumno,
-  contarAlumnosDeGrupo,
   crearAlumno,
   leerCenso,
 } from "./src/app/censo";
@@ -48,6 +46,14 @@ import {
   marcarCasilla,
   marcarOcasion,
 } from "./src/app/libroDeAsistencia";
+import {
+  conGrupoMarcado,
+  crearGrupoConAlumnos,
+  fijarGruposDeCatequista,
+  leerGruposYVinculos,
+  renombrarGrupo,
+  vinculosTrasElCambio,
+} from "./src/app/grupos";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -558,7 +564,7 @@ const App: React.FC = () => {
     // curso seleccionado se encarga de pedir el que toque.
     const cursoInicial = getCurrentAcademicYear();
 
-    const pGruposYEnlaces = loadGroupsAndLinks();
+    const pGruposYEnlaces = leerGruposYVinculos();
     const pPerfiles = loadProfiles();
     const pAlumnos = leerCenso();
     const pAsistenciaAlumnos = leerAsistenciaDeAlumnos(cursoInicial);
@@ -1151,51 +1157,28 @@ const App: React.FC = () => {
   };
 
 
+  /**
+   * Los grupos de un catequista. Es el único camino: marcar un grupo suelto
+   * desde la pantalla de grupos también pasa por aquí (ver
+   * `setCatechistInGroup`), así que la tabla tiene un solo escritor y una sola
+   * manera de ponerse al día.
+   */
   const setUserGroups = async (userId: string, groupIds: string[]) => {
-    if (blockIfOffline("actualizar los grupos del catequista")) return;
-    const current = getUserGroupIdsFromLinks(userId, groupCatechistLinks);
-    const next = Array.from(new Set(groupIds)); // dedup
+    const actuales = getUserGroupIdsFromLinks(userId, groupCatechistLinks);
 
-    const toAdd = next.filter(gid => !current.includes(gid));
-    const toRemove = current.filter(gid => !next.includes(gid));
+    const cambio = await escribir("actualizar los grupos del catequista", () =>
+      fijarGruposDeCatequista(userId, actuales, groupIds)
+    );
 
-    // 1) borrar
-    if (toRemove.length > 0) {
-      const { error } = await supabase
-        .from("group_catechist")
-        .delete()
-        .eq("profile_id", userId)
-        .in("group_id", toRemove);
+    if (!cambio) return;
 
-      if (error) {
-        alert("Error actualizando grupos (delete): " + error.message);
-        return;
-      }
-    }
+    setGroupCatechistLinks(prev => vinculosTrasElCambio(prev, userId, cambio));
 
-    // 2) insertar
-    if (toAdd.length > 0) {
-      const rows = toAdd.map(gid => ({ profile_id: userId, group_id: gid }));
-      const { error } = await supabase
-        .from("group_catechist")
-        .insert(rows);
-
-      if (error) {
-        alert("Error actualizando grupos (insert): " + error.message);
-        return;
-      }
-    }
-
-    // 3) estado local (instantáneo)
-    setGroupCatechistLinks(prev => {
-      const kept = prev.filter(l => !(l.profile_id === userId && toRemove.includes(l.group_id)));
-      const added = toAdd.map(gid => ({ profile_id: userId, group_id: gid }));
-      return [...kept, ...added];
-    });
-
-    // 4) si el usuario editado es el currentUser y su activeGroupId ya no está, ajusta
+    // Si al editado le han quitado el grupo que tenía abierto, se le cambia.
     if (currentUser?.id === userId) {
-      setActiveGroupId(prev => (prev && next.includes(prev) ? prev : (next[0] ?? null)));
+      setActiveGroupId(prev =>
+        prev && cambio.destino.includes(prev) ? prev : (cambio.destino[0] ?? null)
+      );
     }
   };
 
@@ -1434,47 +1417,29 @@ const App: React.FC = () => {
   };
 
   const updateGroup = async (updatedGroup: Group) => {
-    if (blockIfOffline("actualizar el grupo")) return;
-    // stage es una columna generada a partir del nombre: se relee por si el
-    // cambio de nombre la ha movido de etapa.
-    const { data, error } = await supabase
-      .from("groups")
-      .update({ name: updatedGroup.name })
-      .eq("id", updatedGroup.id)
-      .select("id, name, stage")
-      .single();
+    const guardado = await escribir("actualizar el grupo", () =>
+      renombrarGrupo(updatedGroup)
+    );
 
-    if (error) {
-      alert("Error actualizando grupo: " + error.message);
-      return;
-    }
+    if (!guardado) return;
 
+    // Los catequistas no vienen en la fila: los rellena `selectors` a partir
+    // de los vínculos, así que se conservan los que ya tenía el grupo.
     setGroups(prev =>
       prev.map(g =>
-        g.id === data.id ? { ...g, name: data.name, stage: (data.stage as Stage | null) ?? null } : g
+        g.id === guardado.id
+          ? { ...guardado, catechistIds: g.catechistIds }
+          : g
       )
     );
   };
 
-  const addGroup = async (name: string) => {
-    if (blockIfOffline("crear el grupo")) return;
-    const { data, error } = await supabase
-      .from("groups")
-      .insert({ name })
-      .select("id, name, stage")
-      .single();
-
-    if (error) {
-      alert("Error creando grupo: " + error.message);
-      return;
-    }
-
-    setGroups(prev => [
-      ...prev,
-      { id: data.id, name: data.name, stage: (data.stage as Stage | null) ?? null, catechistIds: [] },
-    ]);
-  };
-
+  // Aquí había un `addGroup` que insertaba un grupo vacío, y más abajo un
+  // `removeGroup`. **No se le pasaban a nadie**: el botón "Nuevo grupo" de
+  // GroupManager abre el diálogo de importación, que va por la RPC
+  // create_group_with_students, y no hay botón de borrar. Se han quitado al
+  // dar a los grupos su módulo; con ellos se fue `contarAlumnosDeGrupo`, que
+  // era lo que preguntaba `removeGroup` y no lo preguntaba nadie más.
 
   const resetPassword = async (userId: string, newPassword: string) => {
     if (blockIfOffline("resetear la contraseña")) return;
@@ -1490,42 +1455,6 @@ const App: React.FC = () => {
     alert("Contraseña reseteada correctamente.");
   };
 
-
-  const removeGroup = async (groupId: string) => {
-    if (blockIfOffline("eliminar el grupo")) return;
-    const cuantos = await contarAlumnosDeGrupo(groupId);
-
-    if (!cuantos.ok) {
-      alert(cuantos.error);
-      return;
-    }
-
-    if ((cuantos.valor ?? 0) > 0) {
-      alert("No puedes eliminar este grupo porque tiene alumnos asignados. Muévelos antes a otro grupo.");
-      return;
-    }
-
-    // borrar links
-    const { error: linkErr } = await supabase
-      .from("group_catechist")
-      .delete()
-      .eq("group_id", groupId);
-
-    if (linkErr) {
-      alert("Error desasignando catequistas del grupo: " + linkErr.message);
-      return;
-    }
-
-    const { error } = await supabase.from("groups").delete().eq("id", groupId);
-    if (error) {
-      alert("Error eliminando grupo: " + error.message);
-      return;
-    }
-
-    setGroups(prev => prev.filter(g => g.id !== groupId));
-    setGroupCatechistLinks(prev => prev.filter(l => l.group_id !== groupId));
-    setActiveGroupId(prev => (prev === groupId ? null : prev));
-  };
 
   const myGroups = useMemo(
     () => getMyGroups(currentUser, groups, groupCatechistLinks),
@@ -1896,31 +1825,19 @@ const App: React.FC = () => {
     return true;
   };
 
+  /**
+   * Marcar o desmarcar un grupo de un catequista, desde la pantalla de grupos.
+   *
+   * Es el mismo camino que cambiarle la lista entera: el conjunto que tiene,
+   * más o menos este grupo. Antes era un insert o un delete propios y después
+   * `loadBaseData(currentUser!)`, o sea volver a traerse perfiles, alumnos,
+   * eventos, calendarios, monitores y los miles de filas de asistencia para
+   * enterarse de una fila. Lo que cambia aquí lo sabe `setUserGroups`.
+   */
   const setCatechistInGroup = async (profileId: string, groupId: string, assign: boolean) => {
-    if (blockIfOffline(assign ? "asignar el catequista al grupo" : "desasignar el catequista del grupo")) return;
-    if (assign) {
-      const { error } = await supabase
-        .from("group_catechist")
-        .insert({ profile_id: profileId, group_id: groupId });
+    const actuales = getUserGroupIdsFromLinks(profileId, groupCatechistLinks);
 
-      if (error) {
-        alert("Error asignando catequista: " + error.message);
-        return;
-      }
-    } else {
-      const { error } = await supabase
-        .from("group_catechist")
-        .delete()
-        .eq("profile_id", profileId)
-        .eq("group_id", groupId);
-
-      if (error) {
-        alert("Error desasignando catequista: " + error.message);
-        return;
-      }
-    }
-
-    await loadBaseData(currentUser!);
+    await setUserGroups(profileId, conGrupoMarcado(actuales, groupId, assign));
   };
 
   const removeEvent = async (id: string) => {
@@ -2060,20 +1977,20 @@ const App: React.FC = () => {
     if (!currentUser) throw new Error("Sesión no válida.");
     if (blockIfOffline("crear el grupo")) throw new Error("Sin conexión.");
 
-    const { data, error } = await supabase.rpc("create_group_with_students", {
-      p_name: name,
-      p_catechist_ids: catechistIds,
-      p_students: importedStudents,
-    });
+    // Este no pasa por `escribir`: lanza en vez de avisar, porque el diálogo
+    // de importación enseña el error dentro, junto al fichero.
+    const alta = await crearGrupoConAlumnos(name, catechistIds, importedStudents);
 
-    if (error) throw new Error(error.message ?? "No se pudo crear el grupo.");
+    if (!alta.ok) throw new Error(alta.error);
 
+    // Aquí sí se recarga: la RPC ha creado grupo, vínculos y alumnos de golpe,
+    // y reconstruir eso a mano sería otra copia de la carga inicial.
     await loadBaseData(currentUser);
 
     alert(
-      `Grupo "${data?.group_name ?? name}" creado.\n\n` +
-        `Alumnos dados de alta: ${data?.alumnos_creados ?? 0}\n` +
-        `Catequistas asignados: ${data?.catequistas_asignados ?? 0}`
+      `Grupo "${alta.valor?.group_name ?? name}" creado.\n\n` +
+        `Alumnos dados de alta: ${alta.valor?.alumnos_creados ?? 0}\n` +
+        `Catequistas asignados: ${alta.valor?.catequistas_asignados ?? 0}`
     );
   };
 

@@ -1,8 +1,8 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada; aplicada al censo y al libro de asistencia, pendiente en
-  las demás entidades
+- **Estado:** aceptada; aplicada al censo, al libro de asistencia y a los
+  grupos, pendiente en las demás entidades
 
 ## Contexto
 
@@ -79,10 +79,35 @@ Dos cosas que esa tanda añade a las cuatro reglas:
 
 Y una prueba nueva sostiene la regla 4, que hasta ahora era un `grep` a mano:
 `src/app/duenosDeTablas.test.ts` recorre el cliente y afirma que cada tabla con
-dueño solo la toca su módulo. **Las seis entidades que faltan añaden su línea
-ahí**: asistencia ✓, censo ✓, equipo, grupos, agenda, calendario, monitores,
-más `incidents`, `mass_services` y `monthly_reports`, que viven solo en
-componentes.
+dueño solo la toca su módulo. **Las entidades que faltan añaden su línea ahí**:
+censo ✓, asistencia ✓, grupos ✓, equipo, agenda, calendario, monitores, más
+`incidents`, `mass_services` y `monthly_reports`, que viven solo en componentes.
+
+## La tercera tanda: los grupos
+
+`src/app/grupos.ts` es dueño de `groups` y `group_catechist`. Tres cosas que
+esta tanda añade:
+
+7. **"El único" quiere decir "el único del cliente", y hay que decirlo.** La RPC
+   `create_group_with_students` escribe `groups`, `group_catechist` y
+   `students` en una transacción, que es justo lo que no se puede hacer desde
+   el navegador: por eso está en SQL y se queda ahí. Lo que es del módulo es la
+   llamada. Y las edge functions escriben lo que necesiten, porque corren en
+   otro runtime y no pueden importar estos módulos.
+   `duenosDeTablas.test.ts` tenía un agujero por esto —mirar `.from()` no ve
+   una RPC— y ahora vigila también desde dónde se llama cada RPC que escribe
+   una tabla con dueño.
+8. **Antes de traer un manejador, comprobar que lo llama alguien.** De los
+   cinco de grupos, dos estaban muertos: `addGroup` y `removeGroup` no se le
+   pasaban a nadie. Se han borrado en vez de mudarlos, y con ellos
+   `contarAlumnosDeGrupo`, que traje al censo en `381d983` justificándolo con
+   un llamante que no existía.
+9. **Dos granularidades de la misma escritura son una sola escritura.**
+   `group_catechist` la escribían un cambio en bloque y un alta/baja de uno en
+   uno, y el segundo terminaba con `loadBaseData`, o sea recargando perfiles,
+   alumnos, eventos, calendarios, monitores y los miles de filas de asistencia
+   para enterarse de una fila. Marcar un grupo suelto se expresa ahora como el
+   conjunto que tiene, más o menos ese grupo, y pasa por el mismo camino.
 
 ## Consecuencias
 
@@ -124,6 +149,19 @@ casillas distintas del mismo día se pisan. Arreglarlo es un
 `ON CONFLICT DO UPDATE` de una sola columna, o sea SQL, y cambia el
 comportamiento con concurrencia. Lo que esta tanda consigue es que esté en un
 sitio y no en tres.
+
+**`Group.catechistIds` sigue saliendo vacío del mapeo, y no es un olvido.** Los
+catequistas de un grupo no están en la fila de `groups`: la relación es
+`group_catechist`, y el campo lo rellena después
+`selectors.getGroupsWithCatechists`. Partir el tipo en dos —la fila y el grupo
+con sus catequistas— sería lo honesto, pero toca `GroupManager` y varios
+componentes más. Queda como candidato.
+
+**Al unir las dos escrituras de `group_catechist`, los avisos se unieron
+también.** Antes decían "Error asignando catequista" y "Error desasignando
+catequista" por un lado y "Error actualizando grupos (insert/delete)" por otro,
+y sin conexión decían tres cosas distintas. Ahora hay un camino y un texto. Es
+la consecuencia de la decisión, no un descuido.
 
 **Las vistas `v_catechist_attendance_norm` y
 `v_catechist_attendance_events_norm` siguen en la base de datos y la app ya no

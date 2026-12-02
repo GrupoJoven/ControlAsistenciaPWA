@@ -46,6 +46,18 @@ dirigen a una lista de perfiles invitados, nunca le aplican.
 El de etapa lleva una (`profiles.stage`); el general no tiene etapa y lleva
 todas. La diferencia decide qué ve y qué puede gestionar.
 
+**Grupo**
+Un grupo de catequesis, en la tabla `groups`. Su **etapa** y su curso no se
+guardan: se derivan del nombre ("1º PRECONFIRMACIÓN (A)"), y `groups.stage` es
+una columna generada con la misma regla que `getGroupStage`. Su dueño en el
+cliente es `src/app/grupos.ts`.
+
+**Vínculo**
+Que un **catequista** lleva un **grupo**, en la tabla `group_catechist`. Un
+catequista puede llevar varios y un grupo tener varios. De los vínculos salen
+las **etapas** efectivas de un catequista, que no están en su perfil, y el
+`catechistIds` de cada grupo, que lo rellena `selectors` y no viene en la fila.
+
 ## Asistencia
 
 **Casilla**

@@ -17,6 +17,17 @@
  *   conexión es estado de la app y no de los datos.
  * - escribir en `student_attendance`. Es otra tabla con otro dueño; quien
  *   guarda un alumno y su asistencia hace dos llamadas y se entera de las dos.
+ *
+ * ## El alcance exacto de "el único"
+ *
+ * Es el único **del cliente**. Hay dos sitios más que insertan alumnos y no
+ * pasan por aquí, los dos a propósito:
+ *
+ * - la RPC `create_group_with_students`, que da de alta un grupo entero desde
+ *   un fichero y crea grupo, asignaciones y alumnos **en una transacción**.
+ *   Está en SQL porque es una transacción, y la llama `grupos.ts`.
+ * - las edge functions, que corren con la clave de servicio en otro runtime y
+ *   no pueden importar esto.
  */
 import { supabase } from "../lib/supabaseClient";
 import { signMediaUrl } from "../lib/media";
@@ -62,26 +73,12 @@ export const leerCenso = async (): Promise<Student[]> => {
   }
 };
 
-/**
- * Cuántos alumnos tiene un grupo. Lo pregunta `removeGroup` antes de borrarlo,
- * porque un grupo con alumnos no se borra. Es una lectura del censo, así que
- * vive aquí: el módulo de grupos no tiene por qué saber cómo se llama la
- * columna que los une.
- */
-export const contarAlumnosDeGrupo = async (
-  groupId: string
-): Promise<Resultado<number>> => {
-  const { count, error } = await supabase
-    .from("students")
-    .select("*", { count: "exact", head: true })
-    .eq("group_id", groupId);
-
-  if (error) {
-    return mal("Error comprobando alumnos del grupo: " + error.message);
-  }
-
-  return bien(count ?? 0);
-};
+// Aquí había un `contarAlumnosDeGrupo`, que traje en 381d983 para que
+// `removeGroup` no tuviera que conocer la columna `group_id`. Resulta que
+// `removeGroup` no lo llamaba nadie, así que el camino que describí entonces
+// no lo podía recorrer nadie: la invariante era cierta, el ejemplo no. Los
+// dos se han ido al dar a los grupos su módulo. Si algún día se puede borrar
+// un grupo desde la app, la cuenta vuelve aquí.
 
 export const crearAlumno = async (
   alumno: Student
