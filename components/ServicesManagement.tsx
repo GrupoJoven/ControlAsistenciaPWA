@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Student } from "../types";
 import {
+  NOMBRES,
   TIPOS,
   conjuntoTrasAlternar,
   fijarServicio,
@@ -28,7 +29,14 @@ const COLOR: Record<TipoDeServicio, string> = {
   P: "bg-emerald-600 text-white border-emerald-600", // verde
 };
 
-const SERVICES = TIPOS.map((key) => ({ key, label: key, onClasses: COLOR[key] }));
+// `label` es lo que se pinta, la inicial. `nombre` es lo que se lee al pasar
+// por encima: el `title` decía «Marcar B», que no es ni una cosa ni la otra.
+const SERVICES = TIPOS.map((key) => ({
+  key,
+  label: key,
+  nombre: NOMBRES[key],
+  onClasses: COLOR[key],
+}));
 
 function offClasses() {
   return "bg-slate-100 text-slate-400 border-slate-200";
@@ -223,8 +231,8 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
                           ? "Sin conexión"
                           : clickable
                             ? on
-                              ? `Quitar ${svc.label}`
-                              : `Marcar ${svc.label}`
+                              ? `Quitar ${svc.nombre}`
+                              : `Marcar ${svc.nombre}`
                             : "Abre la tarjeta para editar"
                       }
                     >

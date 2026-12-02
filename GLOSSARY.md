@@ -145,9 +145,10 @@ Devuelve `null` cuando no hay días con datos, no 100.
 **Servicio de misa**
 Algo que un **catecúmeno** hace en la misa y que se le da por hecho, en la tabla
 `mass_services`. Hay tres: **B** de *Bandejas*, **L** de *Lecturas* y **P** de
-*Peticiones*. En la app se ven **siempre las iniciales**, y eso es deliberado:
-los nombres enteros no salen en ninguna pantalla, y están escritos aquí y en la
-cabecera de `serviciosDeMisaMapeo.ts` para que no se pierdan otra vez. Cada letra tiene su color: B marrón, L amarillo, P verde.
+*Peticiones*. Los botones pintan **siempre la inicial**, y eso es deliberado;
+el nombre entero sale solo al pasar por encima (`NOMBRES`, en
+`serviciosDeMisaMapeo.ts`), porque el `title` decía «Marcar B» y eso no era ni
+la inicial ni el nombre. Cada letra tiene su color: B marrón, L amarillo, P verde.
 Una fila `(alumno, tipo)` significa "lo ha hecho", **sin fecha**: se quita
 borrándola, y solo desaparece sola cuando el alumno se gradúa
 (`promote_academic_year`). Así que un servicio marcado en octubre sigue marcado

@@ -4,6 +4,7 @@ import { supabase } from "../src/lib/supabaseClient";
 import { signMediaUrl } from "../src/lib/media";
 import { guardarFotoDeAlumno } from "../src/app/censo";
 import {
+  NOMBRES,
   TIPOS,
   conjuntoTrasAlternar,
   fijarServicio,
@@ -120,7 +121,14 @@ const StudentList: React.FC<StudentListProps> = ({
     P: "bg-emerald-600 text-white border-emerald-600",
   };
 
-  const SERVICES = TIPOS.map((key) => ({ key, label: key, onClasses: COLOR[key] }));
+  // `label` es lo que se pinta, la inicial. `nombre` es lo que se lee al pasar
+  // por encima: el `title` decía «Marcar B», que no es ni una cosa ni la otra.
+  const SERVICES = TIPOS.map((key) => ({
+    key,
+    label: key,
+    nombre: NOMBRES[key],
+    onClasses: COLOR[key],
+  }));
 
   const offClasses = "bg-slate-100 text-slate-400 border-slate-200";
 
@@ -828,7 +836,7 @@ const StudentList: React.FC<StudentListProps> = ({
                             ].join(" ")}
                             title={
                               isEditing
-                                ? on ? `Quitar ${svc.label}` : `Marcar ${svc.label}`
+                                ? on ? `Quitar ${svc.nombre}` : `Marcar ${svc.nombre}`
                                 : "Pulsa Editar para modificar"
                             }
                           >

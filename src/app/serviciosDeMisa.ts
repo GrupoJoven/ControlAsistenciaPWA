@@ -61,6 +61,7 @@ import type {
 } from "./serviciosDeMisaMapeo";
 
 export {
+  NOMBRES,
   TIPOS,
   conjuntoTrasAlternar,
   serviciosDe,

@@ -11,15 +11,17 @@
  * - **P**: Peticiones
  *
  * La tabla guarda la letra y **la pantalla pinta la letra**, que es lo que se
- * quiere: los nombres enteros no salen en la app. Están aquí y en el
- * GLOSSARY.md porque hasta el 2 de diciembre de 2026 no estaban escritos en
- * ningún sitio del repo -- la tabla guardaba la letra, la pantalla pintaba la
- * letra, y no había más --, y eso dejaba el código ilegible para cualquiera
- * que no supiera ya la respuesta.
+ * quiere. Hasta el 2 de diciembre de 2026 los nombres enteros no estaban
+ * escritos en ningún sitio del repo -- la tabla guardaba la letra, la pantalla
+ * pintaba la letra, y no había más --, y eso dejaba el código ilegible para
+ * cualquiera que no supiera ya la respuesta.
  *
- * No hay un `NOMBRES` exportado a propósito: nadie lo usaría, porque lo que
- * se pinta es la inicial. El día que haga falta decir el nombre (un informe,
- * un correo), sale de aquí.
+ * Ese día se escribieron aquí, con la nota de que no había un `NOMBRES`
+ * exportado porque nadie lo usaría, y que saldría de aquí el día que hiciera
+ * falta decir el nombre. Es este: el `title` de los tres botones decía «Marcar
+ * B», que es la app enseñando algo que no es ni la inicial que se pinta ni el
+ * nombre. Los botones siguen pintando la letra; lo que cambia es lo que se lee
+ * al pasar por encima.
  *
  * ## Una fila es "lo ha hecho", sin fecha
  *
@@ -40,6 +42,18 @@
 export type TipoDeServicio = "B" | "L" | "P";
 
 export const TIPOS: readonly TipoDeServicio[] = ["B", "L", "P"];
+
+/**
+ * El nombre entero de cada uno.
+ *
+ * No se pinta en ningún sitio: lo usan los `title` de los botones, que es
+ * donde alguien puede necesitar saber qué es una B.
+ */
+export const NOMBRES: Record<TipoDeServicio, string> = {
+  B: "Bandejas",
+  L: "Lecturas",
+  P: "Peticiones",
+};
 
 export const COLUMNAS = "student_id, service_type";
 

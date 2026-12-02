@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COLUMNAS,
+  NOMBRES,
   TIPOS,
   conjuntoTrasAlternar,
   filaDeServicio,
@@ -222,5 +223,18 @@ describe("los tres tipos", () => {
       "student_id",
       "service_type",
     ]);
+  });
+
+  it("los tres tienen nombre entero, y es el que dice la cabecera", () => {
+    // Lo usan los `title` de los botones, que antes decían «Marcar B». Si
+    // apareciera un cuarto tipo sin nombre, el botón diría «Marcar undefined»:
+    // `tsc` lo vería, pero `tsc` no está en el build.
+    expect(NOMBRES).toEqual({ B: "Bandejas", L: "Lecturas", P: "Peticiones" });
+
+    for (const tipo of TIPOS) {
+      expect(NOMBRES[tipo], `${tipo} no tiene nombre`).toBeTruthy();
+    }
+
+    expect(Object.keys(NOMBRES).sort()).toEqual([...TIPOS].sort());
   });
 });
