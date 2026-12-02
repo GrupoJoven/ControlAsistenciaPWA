@@ -20,7 +20,6 @@ import {
 import {
   loadProfiles,
   loadSchoolNames,
-  loadEvents,
 
 } from "./src/app/loaders";
 
@@ -67,6 +66,16 @@ import {
   quitarRolDeCoordinador,
   vincularConPerfil,
 } from "./src/app/monitores";
+import {
+  actualizarEvento,
+  borrarEvento,
+  cambiarInvitados,
+  crearEvento,
+  destinatariosDelAviso,
+  invitadosDe,
+  leerAgenda,
+  ordenadaPorFecha,
+} from "./src/app/agenda";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -593,7 +602,7 @@ const App: React.FC = () => {
           .maybeSingle()
       )
     );
-    const pEventos = loadEvents();
+    const pEventos = leerAgenda();
     const pCalendarios = leerCalendarios();
     const pMonitores = leerMonitores();
     const pAsistenciaMonitores = sinRechazoSuelto(leerAsistenciaDeMonitores());
@@ -1613,6 +1622,58 @@ const App: React.FC = () => {
   );
 
 
+  /**
+   * El aviso de que un evento se ha creado o se ha borrado.
+   *
+   * Estaba escrito dos veces, en el alta y en la baja, con la misma decisión
+   * de destinatarios y dos formatos de fecha que se diferenciaban en los
+   * segundos. Se queda el del alta, sin segundos: es una fecha de agenda y
+   * los segundos no dicen nada.
+   *
+   * Mandar el push no es cosa del módulo de la agenda -- es una edge
+   * function, no la tabla --, pero a quién va sí, y eso lo dice
+   * `destinatariosDelAviso`.
+   */
+  const avisarDelEvento = async (title: string, evento: ParishEvent) => {
+    try {
+      const cuando = new Date(evento.date).toLocaleString("es-ES", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      const res = await supabase.functions.invoke("send-push-notifications", {
+        body: {
+          title,
+          body: `${evento.title} · ${cuando}`,
+          url: "/",
+          ...destinatariosDelAviso(evento),
+        },
+      });
+
+      if (res.error) {
+        console.error("Error enviando notificación push:", res.error);
+
+        const detalle: any = res.error;
+
+        if (detalle?.context instanceof Response) {
+          try {
+            console.error(
+              "[avisarDelEvento] Body error edge function:",
+              await detalle.context.text()
+            );
+          } catch (e) {
+            console.error("[avisarDelEvento] No pude leer el body del error:", e);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Error inesperado enviando push:", e);
+    }
+  };
+
   const addEvent = async (event: {
     title: string;
     date: string;
@@ -1622,97 +1683,15 @@ const App: React.FC = () => {
     countsForAttendance: boolean;
     inviteeIds: string[];
   }): Promise<boolean> => {
-  if (blockIfOffline("añadir evento a la agenda")) return false;
-
-    const inviteeIds = event.inviteOnly ? [...new Set(event.inviteeIds)] : [];
-
-    // Un evento específico sin invitados no le saldría a nadie en la agenda.
-    if (event.inviteOnly && inviteeIds.length === 0) {
-      alert("Un evento específico necesita al menos un invitado.");
-      return false;
-    }
-
-    const { data, error } = await supabase
-      .from("parish_events")
-      .insert({
-        title: event.title,
-        date: event.date,
-        stage: event.stage,
-        grade: event.grade,
-        invite_only: event.inviteOnly,
-        counts_for_attendance: event.countsForAttendance,
-      })
-      .select("id, title, date, stage, grade, invite_only, counts_for_attendance")
-      .single();
-
-    if (error) {
-      alert("Error al añadir evento: " + error.message);
-      return false;
-    }
-
-    if (inviteeIds.length > 0) {
-      const { error: inviteesError } = await supabase
-        .from("parish_event_invitees")
-        .insert(inviteeIds.map((profileId) => ({ event_id: data.id, profile_id: profileId })));
-
-      // Un evento específico sin su lista de invitados queda invisible para
-      // todos, así que se deshace en vez de dejarlo a medias.
-      if (inviteesError) {
-        await supabase.from("parish_events").delete().eq("id", data.id);
-        alert("Error al guardar los invitados: " + inviteesError.message);
-        return false;
-      }
-    }
-
-    const createdEvent: ParishEvent = {
-      id: data.id,
-      title: data.title,
-      date: String(data.date),
-      stage: (data.stage as EventStage) ?? event.stage,
-      grade: toEventGrade(data.grade ?? event.grade),
-      inviteOnly: (data.invite_only ?? event.inviteOnly) === true,
-      countsForAttendance: toCountsForAttendance(
-        data.counts_for_attendance ?? event.countsForAttendance
-      ),
-      inviteeIds,
-    };
-
-    setEvents(prev =>
-      [...prev, createdEvent].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-      )
+    const creado = await escribir("añadir evento a la agenda", () =>
+      crearEvento(event)
     );
 
-    try {
-      const formattedDateTime = new Date(createdEvent.date).toLocaleString("es-ES", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+    if (!creado) return false;
 
-      // Solo se avisa a quien va dirigido el evento. En uno de etapa la edge
-      // function resuelve los destinatarios en el servidor (etapa, curso y
-      // coordinadores globales); en uno específico son los invitados y nadie
-      // más, ni siquiera quien lo ha creado.
-      const res = await supabase.functions.invoke("send-push-notifications", {
-        body: {
-          title: "Nuevo evento en la agenda",
-          body: `${createdEvent.title} · ${formattedDateTime}`,
-          url: "/",
-          ...(createdEvent.inviteOnly
-            ? { userIds: inviteeIds }
-            : { stage: createdEvent.stage, grade: createdEvent.grade }),
-        },
-      });
+    setEvents(prev => ordenadaPorFecha([...prev, creado]));
 
-      if (res.error) {
-        console.error("Error enviando notificación push:", res.error);
-      }
-    } catch (e) {
-      console.error("Error inesperado enviando push:", e);
-    }
+    await avisarDelEvento("Nuevo evento en la agenda", creado);
 
     // El evento ya está creado: que falle el aviso no lo deshace.
     return true;
@@ -1734,8 +1713,6 @@ const App: React.FC = () => {
       inviteeIds: string[];
     }
   ): Promise<boolean> => {
-    if (blockIfOffline("editar el evento")) return false;
-
     const current = events.find(e => e.id === id);
 
     if (!current) {
@@ -1743,82 +1720,42 @@ const App: React.FC = () => {
       return false;
     }
 
-    const inviteeIds = current.inviteOnly ? [...new Set(changes.inviteeIds)] : [];
+    // Primero la fila y después los invitados, que es el orden que había. Los
+    // dos pasos son dos tablas y no hay transacción, así que si el segundo
+    // falla el primero se queda hecho; el estado local no se parchea, para
+    // que la pantalla no enseñe como guardado algo a medias.
+    const guardado = await escribir("editar el evento", () =>
+      actualizarEvento(id, changes)
+    );
 
-    if (current.inviteOnly && inviteeIds.length === 0) {
-      alert("Un evento específico necesita al menos un invitado.");
-      return false;
-    }
+    if (!guardado) return false;
 
-    const { data, error } = await supabase
-      .from("parish_events")
-      .update({
-        title: changes.title,
-        date: changes.date,
-        stage: changes.stage,
-        grade: changes.grade,
-        counts_for_attendance: changes.countsForAttendance,
-      })
-      .eq("id", id)
-      .select("id, title, date, stage, grade, invite_only, counts_for_attendance")
-      .single();
-
-    if (error) {
-      alert("Error al editar el evento: " + error.message);
-      return false;
-    }
-
+    // La lista de invitados es otra tabla, así que es otra llamada. Solo la
+    // tienen los eventos específicos; en los de etapa no hay nada que cambiar.
     if (current.inviteOnly) {
-      // Primero se añaden los nuevos y luego se quitan los que sobran: al
-      // revés, un fallo entre las dos consultas podría dejar el evento sin
-      // invitados, y entonces no lo vería nadie.
-      const toAdd = inviteeIds.filter(pid => !current.inviteeIds.includes(pid));
-      const toRemove = current.inviteeIds.filter(pid => !inviteeIds.includes(pid));
+      const invitados = await escribir("editar el evento", () =>
+        cambiarInvitados(id, current.inviteeIds, changes.inviteeIds)
+      );
 
-      if (toAdd.length > 0) {
-        const { error: addError } = await supabase
-          .from("parish_event_invitees")
-          .insert(toAdd.map((profileId) => ({ event_id: id, profile_id: profileId })));
-
-        if (addError) {
-          alert("Error al añadir invitados: " + addError.message);
-          return false;
-        }
-      }
-
-      if (toRemove.length > 0) {
-        // Si a alguien ya le habían pasado lista, su registro se queda: el
-        // evento deja de contarle (no está invitado) y si vuelve a entrar en
-        // la lista no hay que volver a apuntarlo.
-        const { error: removeError } = await supabase
-          .from("parish_event_invitees")
-          .delete()
-          .eq("event_id", id)
-          .in("profile_id", toRemove);
-
-        if (removeError) {
-          alert("Error al quitar invitados: " + removeError.message);
-          return false;
-        }
-      }
+      if (!invitados) return false;
     }
-
-    const updatedEvent: ParishEvent = {
-      ...current,
-      title: data.title,
-      date: String(data.date),
-      stage: (data.stage as EventStage) ?? changes.stage,
-      grade: toEventGrade(data.grade ?? changes.grade),
-      countsForAttendance: toCountsForAttendance(
-        data.counts_for_attendance ?? changes.countsForAttendance
-      ),
-      inviteeIds,
-    };
 
     setEvents(prev =>
-      prev
-        .map(e => (e.id === id ? updatedEvent : e))
-        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      ordenadaPorFecha(
+        prev.map(e =>
+          e.id === id
+            ? {
+                ...guardado,
+                // `invite_only` no se escribe nunca, así que la clase de
+                // evento es la que ya tenía.
+                inviteOnly: current.inviteOnly,
+                inviteeIds: current.inviteOnly
+                  ? invitadosDe(true, changes.inviteeIds)
+                  : [],
+              }
+            : e
+        )
+      )
     );
 
     return true;
@@ -1840,95 +1777,18 @@ const App: React.FC = () => {
   };
 
   const removeEvent = async (id: string) => {
-    if (blockIfOffline("eliminar el evento")) return;
+    // El módulo lee el evento y sus invitados ANTES de borrar y los devuelve:
+    // la tabla de invitados va en cascada, así que después no habría a quién
+    // avisar.
+    const borrado = await escribir("eliminar el evento", () =>
+      borrarEvento(id)
+    );
 
-    const { data: removedEvent, error: fetchError } = await supabase
-      .from("parish_events")
-      .select("*")
-      .eq("id", id)
-      .single();
+    if (!borrado) return;
 
-    if (fetchError) {
-      alert("Error al obtener el evento: " + fetchError.message);
-      return;
-    }
+    setEvents(prev => quitar(prev, id));
 
-    if (!removedEvent) {
-      alert("No se ha encontrado el evento.");
-      return;
-    }
-
-    // Los invitados hay que leerlos ANTES de borrar: la tabla va en cascada y
-    // después ya no habría a quién avisar.
-    let inviteeIds: string[] = [];
-
-    if (removedEvent.invite_only === true) {
-      const { data: inviteeRows, error: inviteesError } = await supabase
-        .from("parish_event_invitees")
-        .select("profile_id")
-        .eq("event_id", id);
-
-      if (inviteesError) {
-        console.error("Error leyendo los invitados del evento:", inviteesError);
-      }
-
-      inviteeIds = (inviteeRows ?? []).map((row: any) => String(row.profile_id));
-    }
-
-    const { error: deleteError } = await supabase
-      .from("parish_events")
-      .delete()
-      .eq("id", id);
-
-    if (deleteError) {
-      alert("Error al eliminar evento: " + deleteError.message);
-      return;
-    }
-
-    setEvents(prev => prev.filter(e => e.id !== id));
-
-    try {
-      const parsed = new Date(removedEvent.date);
-
-      const formattedDateTime = parsed.toLocaleString("es-ES", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      });
-
-      const res = await supabase.functions.invoke("send-push-notifications", {
-        body: {
-          title: "Evento eliminado de la agenda",
-          body: `${removedEvent.title} · ${formattedDateTime}`,
-          url: "/",
-          ...(removedEvent.invite_only === true
-            ? { userIds: inviteeIds }
-            : {
-                stage: (removedEvent.stage as EventStage | null) ?? "all",
-                grade: toEventGrade(removedEvent.grade),
-              }),
-        },
-      });
-
-      if (res.error) {
-        console.error("Error enviando notificación push:", res.error);
-
-        const anyErr: any = res.error;
-        if (anyErr?.context instanceof Response) {
-          try {
-            const txt = await anyErr.context.text();
-            console.error("[removeEvent] Body error edge function:", txt);
-          } catch (e) {
-            console.error("[removeEvent] No pude leer el body del error:", e);
-          }
-        }
-      }
-    } catch (e) {
-      console.error("Error inesperado enviando push:", e);
-    }
+    await avisarDelEvento("Evento eliminado de la agenda", borrado);
   };
 
   /**

@@ -120,6 +120,11 @@ Devuelve `null` cuando no hay días con datos, no 100.
 Una cita de la agenda (`parish_events`), dirigida a una etapa y un curso, a
 todos, o a una lista de invitados (*evento específico*). Una **reunión** es un
 evento cuya etapa es de monitores.
+Su dueño en el cliente es `src/app/agenda.ts`, que es también el único que toca
+`parish_event_invitees`. La **clase** de evento (de etapa o específico) no se
+puede cambiar después de crearlo: cambiaría a quién le cuenta la asistencia ya
+pasada. Y un evento específico **sin invitados no lo ve nadie**, ni quien lo
+creó, así que no se guarda.
 
 **Cuenta para la asistencia**
 `parish_events.counts_for_attendance`. Si es `false`, el evento queda fuera del

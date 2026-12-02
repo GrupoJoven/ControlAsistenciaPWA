@@ -56,6 +56,8 @@ const DUENOS: Record<string, string> = {
   class_days: "src/app/calendarios.ts",
   monitor_activity_days: "src/app/calendarios.ts",
   monitors: "src/app/monitores.ts",
+  parish_events: "src/app/agenda.ts",
+  parish_event_invitees: "src/app/agenda.ts",
 };
 
 /**
@@ -105,6 +107,7 @@ const NOMBRES_RESERVADOS = [
 const DESCRIPTORES = [
   "src/app/libroDeAsistenciaMapeo.ts",
   "src/app/gruposMapeo.ts",
+  "src/app/agendaMapeo.ts",
 ];
 
 const ficherosDelCliente = (): string[] => {

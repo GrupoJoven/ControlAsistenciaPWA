@@ -1,0 +1,228 @@
+/**
+ * La agenda, la mitad que no habla con la base de datos.
+ *
+ * Aparte de `agenda.ts` por lo de siempre: `src/lib/supabaseClient.ts` lanza al
+ * importarse si faltan las variables de entorno.
+ *
+ * ## Qué concentra
+ *
+ * El mapeo de la fila del evento estaba **tres veces** -- `loaders.mapEventRow`,
+ * `addEvent` y `updateEvent` -- y la lista de columnas también. Y las reservas
+ * de las tres no coincidían:
+ *
+ * | columna nula      | el lector        | las dos escrituras            |
+ * |-------------------|------------------|-------------------------------|
+ * | `stage`           | `?? "all"`       | `?? lo que pidió el usuario`  |
+ * | `grade`           | `toEventGrade(e.grade)` | coerce también la reserva |
+ * | `invite_only`     | `=== true`       | `(data ?? entrada) === true`  |
+ *
+ * Ninguna puede dispararse: las cuatro columnas son `NOT NULL DEFAULT`
+ * (stages.sql, event_grades.sql, event_invitees.sql). Pero "para todo el
+ * mundo" y "para lo que pidió el usuario" no son lo mismo, y de una fila sin
+ * etapa solo puede haber una respuesta. Gana la del lector, que es por donde
+ * entran todos los eventos al abrir la app.
+ *
+ * ## Lo que NO está aquí
+ *
+ * A quién **le aplica** un evento, que es la regla de la audiencia: vive en
+ * SQL (`profile_sees_event_row()`), que es la que aplica la RLS, y está
+ * contado en el ADR-0001. Aquí solo está a quién se **avisa** al crear o
+ * borrar uno, que es otra cosa y la decide quien manda el aviso.
+ */
+
+import type { ParishEvent } from "../../types";
+import type { EventGrade, EventStage } from "../utils/stages";
+import { toCountsForAttendance, toEventGrade } from "../utils/stages";
+
+
+/** Las columnas de `parish_events` que pide la app. */
+export const COLUMNAS =
+  "id, title, date, stage, grade, invite_only, counts_for_attendance";
+
+/**
+ * Las columnas de antes de `event_invitees.sql`, para el reintento del lector:
+ * entre los dos despliegues no existen ni las columnas nuevas ni la tabla de
+ * invitados, y la agenda no debe quedarse vacía mientras tanto.
+ */
+export const COLUMNAS_ANTIGUAS = "id, title, date, stage, grade";
+
+/** Con los invitados anidados, que es como se leen de una vez. */
+export const COLUMNAS_CON_INVITADOS = `${COLUMNAS}, parish_event_invitees(profile_id)`;
+
+export const COLUMNAS_DE_INVITADO = "profile_id";
+
+
+export interface FilaDeEvento {
+  id?: unknown;
+  title?: unknown;
+  date?: unknown;
+  stage?: unknown;
+  grade?: unknown;
+  invite_only?: unknown;
+  counts_for_attendance?: unknown;
+  parish_event_invitees?: unknown;
+}
+
+/**
+ * Una fila sin etapa es un evento para todo el mundo, que es el valor por
+ * omisión de la columna. De un evento específico, la RLS devuelve solo las
+ * invitaciones que el usuario puede leer: la suya, o todas si gestiona el
+ * evento.
+ */
+export const filaAEvento = (fila: FilaDeEvento): ParishEvent => ({
+  id: String(fila.id ?? ""),
+  title: (fila.title as string) ?? "",
+  date: String(fila.date ?? ""),
+  stage: ((fila.stage as EventStage | null) ?? "all") as EventStage,
+  grade: toEventGrade(fila.grade),
+  inviteOnly: fila.invite_only === true,
+  countsForAttendance: toCountsForAttendance(fila.counts_for_attendance),
+  inviteeIds: Array.isArray(fila.parish_event_invitees)
+    ? fila.parish_event_invitees.map((row: any) => String(row.profile_id))
+    : [],
+});
+
+/**
+ * Una copia offline de antes de `event_invitees.sql` no trae etapa, curso ni
+ * invitados: eran eventos de etapa, para todos los cursos, y todos contaban
+ * para la asistencia.
+ */
+export const deCacheAntigua = (evento: ParishEvent): ParishEvent => ({
+  ...evento,
+  stage: evento.stage ?? "all",
+  grade: toEventGrade(evento.grade),
+  inviteOnly: evento.inviteOnly === true,
+  countsForAttendance: toCountsForAttendance(evento.countsForAttendance),
+  inviteeIds: evento.inviteeIds ?? [],
+});
+
+
+// ---------------------------------------------------------------------------
+// Lo que se escribe
+// ---------------------------------------------------------------------------
+
+export interface DatosDeEvento {
+  title: string;
+  date: string;
+  stage: EventStage;
+  grade: EventGrade;
+  countsForAttendance: boolean;
+}
+
+export const filaDeEvento = (
+  datos: DatosDeEvento
+): Record<string, unknown> => ({
+  title: datos.title,
+  date: datos.date,
+  stage: datos.stage,
+  grade: datos.grade,
+  counts_for_attendance: datos.countsForAttendance,
+});
+
+/**
+ * El alta añade `invite_only`, que **no se puede cambiar después**: cambiar la
+ * clase de un evento cambiaría a quién le cuenta la asistencia ya pasada.
+ */
+export const filaDeAlta = (
+  datos: DatosDeEvento & { inviteOnly: boolean }
+): Record<string, unknown> => ({
+  ...filaDeEvento(datos),
+  invite_only: datos.inviteOnly,
+});
+
+export const filaDeInvitado = (
+  eventId: string,
+  profileId: string
+): { event_id: string; profile_id: string } => ({
+  event_id: eventId,
+  profile_id: profileId,
+});
+
+
+// ---------------------------------------------------------------------------
+// Los invitados
+// ---------------------------------------------------------------------------
+
+/**
+ * Los invitados que valen para un evento: ninguno si no es específico, y sin
+ * repetidos si lo es.
+ */
+export const invitadosDe = (
+  inviteOnly: boolean,
+  inviteeIds: readonly string[]
+): string[] => (inviteOnly ? Array.from(new Set(inviteeIds)) : []);
+
+/**
+ * Un evento específico sin invitados no le sale a nadie en la agenda, así que
+ * no se guarda. Es la única validación que hace la app y no la base de datos.
+ */
+export const faltanInvitados = (
+  inviteOnly: boolean,
+  invitados: readonly string[]
+): boolean => inviteOnly && invitados.length === 0;
+
+export interface CambioDeInvitados {
+  anadir: string[];
+  quitar: string[];
+}
+
+/**
+ * Qué invitaciones hay que añadir y cuáles quitar.
+ *
+ * **El orden importa y no es una preferencia:** quien escriba esto tiene que
+ * añadir primero y quitar después. Al revés, un fallo entre las dos consultas
+ * dejaría el evento sin invitados, y un evento específico sin invitados no lo
+ * ve nadie -- queda invisible para siempre, incluso para quien lo creó.
+ *
+ * Al quitar a alguien no se le borra su registro de asistencia: el evento deja
+ * de contarle porque ya no está invitado, y si vuelve a entrar en la lista no
+ * hay que volver a apuntarlo.
+ */
+export const cambioDeInvitados = (
+  actuales: readonly string[],
+  deseados: readonly string[]
+): CambioDeInvitados => ({
+  anadir: deseados.filter((id) => !actuales.includes(id)),
+  quitar: actuales.filter((id) => !deseados.includes(id)),
+});
+
+
+// ---------------------------------------------------------------------------
+// A quién se avisa
+//
+// No confundir con la AUDIENCIA, que es a quién le aplica un evento y vive en
+// SQL. Esto es a quién se le manda el push al crear o borrar uno, y estaba
+// escrito dos veces, igual en las dos.
+// ---------------------------------------------------------------------------
+
+export type DestinatariosDelAviso =
+  | { userIds: string[] }
+  | { stage: EventStage; grade: EventGrade };
+
+/**
+ * De un evento de etapa, los destinatarios los resuelve la edge function en el
+ * servidor (etapa, curso y coordinadores globales). De uno específico son los
+ * invitados y nadie más, ni siquiera quien lo ha creado.
+ */
+export const destinatariosDelAviso = (evento: {
+  inviteOnly: boolean;
+  stage: EventStage;
+  grade: EventGrade;
+  inviteeIds: readonly string[];
+}): DestinatariosDelAviso =>
+  evento.inviteOnly
+    ? { userIds: [...evento.inviteeIds] }
+    : { stage: evento.stage, grade: evento.grade };
+
+
+/**
+ * La agenda ordenada por fecha. El lector la pide ya ordenada a la base de
+ * datos; esto es para después de escribir, que estaba a mano en el alta y en
+ * la edición.
+ */
+export const ordenadaPorFecha = (
+  eventos: readonly ParishEvent[]
+): ParishEvent[] =>
+  [...eventos].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  );

@@ -258,9 +258,10 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Seis commits han movido todas las escrituras de la app a módulos con dueño. Las 197 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que falta por comprobar, en orden: primero lo que rompería la app entera.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 231 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el 8 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El bloque 7, la agenda, es nuevo. Cada tanda añade aquí sus comprobaciones.</p>
     <ul class="commits">
-      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li>
+      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>la agenda</li>
     </ul>
     <div class="total">
       <strong id="hecho">0</strong>
@@ -487,7 +488,57 @@
   </section>
 
   <section data-sec>
-    <div class="sec-head"><h2>7 · Los bordes</h2><span class="count" data-count></span></div>
+    <div class="sec-head"><h2>7 · La agenda</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Dos tablas sin transacción entre ellas, y un evento específico sin invitados queda invisible para todos, incluso para quien lo creó. De ahí vienen las dos reglas de esta tanda: deshacer a mano si los invitados no entran, y añadir antes de quitar al cambiar la lista.</p>
+    <ol class="items">
+      <li class="item">
+        <input type="checkbox" id="c38">
+        <label for="c38">Crea un evento de etapa, con su curso</label>
+        <p class="expect">Aparece en la agenda <b>en su sitio por fecha</b>, y les llega el aviso a los de esa etapa y curso.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c39">
+        <label for="c39">Crea un evento <em>específico</em> con dos invitados</label>
+        <p class="expect">Se guarda, y el aviso les llega <b>solo a los dos invitados</b>, ni siquiera a ti si no estás en la lista.</p>
+        <p class="risk">Son dos tablas y dos consultas. Si la segunda falla, el módulo borra el evento que acaba de crear, porque un evento específico sin invitados no lo ve nadie. Eso no se puede provocar a mano, pero sí comprobar que el camino bueno funciona.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c40">
+        <label for="c40">Intenta crear uno específico <em>sin</em> invitados</label>
+        <p class="expect">Debe <b>negarse</b> con «Un evento específico necesita al menos un invitado». Es la única validación que hace la app y no la base de datos.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c41">
+        <label for="c41">Edita la lista de invitados: quita uno y añade otro</label>
+        <p class="expect">Los dos cambios se guardan. Recarga y comprueba la lista.</p>
+        <p class="risk">Aquí el orden importa: se añade primero y se quita después, para que en ningún momento el evento se quede sin invitados. Si al que quitaste ya le habías pasado lista, su registro se queda y el evento deja de contarle.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c42">
+        <label for="c42">Edita el título, la fecha y el curso de un evento de etapa</label>
+        <p class="expect">Se guarda y <b>se recoloca por fecha</b> en la lista. La clase de evento no se puede cambiar, y eso es a propósito.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c43">
+        <label for="c43">Desmarca «cuenta para la asistencia» de un evento pasado</label>
+        <p class="expect">El porcentaje de quien lo tenía debe <b>cambiar</b>, porque el evento sale del denominador. Vuelve a marcarlo y debe volver.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c44">
+        <label for="c44">Borra un evento <em>específico</em></label>
+        <p class="expect">Desaparece, y el aviso de borrado les llega <b>a los que estaban invitados</b>.</p>
+        <p class="risk">Los invitados hay que leerlos antes de borrar, porque la tabla va en cascada y después no habría a quién avisar. Si el aviso llega a nadie o a todos, es esto.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c45">
+        <label for="c45">Marca la asistencia a un evento y mira la agenda de otro usuario</label>
+        <p class="expect">Cada uno ve solo los eventos que le tocan. Eso lo decide la base de datos, no la app.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>8 · Los bordes</h2><span class="count" data-count></span></div>
     <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
     <ol class="items">
       <li class="item">

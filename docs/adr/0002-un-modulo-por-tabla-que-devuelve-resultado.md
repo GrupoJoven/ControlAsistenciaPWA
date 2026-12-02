@@ -2,7 +2,8 @@
 
 - **Fecha:** 1 de diciembre de 2026
 - **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
-  a los calendarios y a los monitores, pendiente en las demás entidades
+  a los calendarios, a los monitores y a la agenda; queda el equipo
+  (`profiles`) y lo que vive solo en componentes
 - **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
   cinco tandas ya en producción: las 37 comprobaciones de
   `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
@@ -88,8 +89,9 @@ Dos cosas que esa tanda añade a las cuatro reglas:
 Y una prueba nueva sostiene la regla 4, que hasta ahora era un `grep` a mano:
 `src/app/duenosDeTablas.test.ts` recorre el cliente y afirma que cada tabla con
 dueño solo la toca su módulo. **Las entidades que faltan añaden su línea ahí**:
-censo ✓, asistencia ✓, grupos ✓, calendarios ✓, monitores ✓, equipo, agenda, más
-`incidents`, `mass_services` y `monthly_reports`, que viven solo en componentes.
+censo ✓, asistencia ✓, grupos ✓, calendarios ✓, monitores ✓, agenda ✓, equipo,
+más `incidents`, `mass_services` y `monthly_reports`, que viven solo en
+componentes.
 
 ## La tercera tanda: los grupos
 
@@ -162,6 +164,27 @@ el mapeo tres veces y la lista de columnas tres veces. Dos cosas que añade:
     que ahí es redundante. Por eso la escritura devuelve el nombre que ha
     escrito, en vez de dejar que quien llama lo recalcule.
 
+## La sexta tanda: la agenda
+
+`src/app/agenda.ts` es dueño de `parish_events` y `parish_event_invitees`. El
+mapeo de la fila estaba tres veces, y por primera vez las reservas de las tres
+**no coincidían**: ante una fila sin etapa, el lector decía "para todo el
+mundo" y las dos escrituras decían "lo que pidió el usuario". Ninguna puede
+dispararse, porque las cuatro columnas son `NOT NULL DEFAULT` (comprobado en
+`stages.sql`, `event_grades.sql` y `event_invitees.sql`), pero de una fila sin
+etapa solo puede haber una respuesta. Gana la del lector.
+
+14. **Un orden de escritura puede ser una invariante, y entonces se prueba.**
+    `cambiarInvitados` añade antes de quitar: al revés, un fallo entre las dos
+    consultas dejaría el evento sin invitados, y un evento específico sin
+    invitados no lo ve nadie, ni quien lo creó. Antes eso era un comentario
+    dentro del manejador; ahora es una prueba que simula las dos órdenes y
+    comprueba el estado intermedio.
+15. **Cuando una escritura compensa a mano, la compensación va con ella.**
+    `crearEvento` borra el evento que acaba de crear si los invitados no
+    entran. Estaba en App, lejos de las dos consultas que compensa; ahora está
+    en el módulo, donde se entiende lo que compensa y por qué.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -215,6 +238,15 @@ también.** Antes decían "Error asignando catequista" y "Error desasignando
 catequista" por un lado y "Error actualizando grupos (insert/delete)" por otro,
 y sin conexión decían tres cosas distintas. Ahora hay un camino y un texto. Es
 la consecuencia de la decisión, no un descuido.
+
+**El alta de un evento con invitados debería ser una RPC, y no lo es todavía.**
+Son dos consultas sin transacción, y por eso `crearEvento` deshace a mano. Lo
+correcto es lo que ya se hace con `create_group_with_students`: una función de
+Postgres que cree el evento y sus invitados de golpe. No se ha hecho en la
+tanda de la agenda porque sería SQL que hay que ejecutar en Supabase, y esa
+tanda tenía que poder comprobarse sin tocar la base de datos. Lo mismo vale
+para la edición, que escribe la fila y después los invitados: si lo segundo
+falla, lo primero se queda hecho.
 
 **Subir una foto al Storage sigue copiado en tres sitios, y no se arregla
 aquí.** Validar el tipo y el tamaño, construir la ruta y subir al bucket está
