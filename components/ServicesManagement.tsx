@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { supabase } from "../src/lib/supabaseClient";
 import { Student } from "../types";
-
-type ServiceType = "B" | "L" | "P";
+import {
+  TIPOS,
+  conjuntoTrasAlternar,
+  fijarServicio,
+  leerServicios,
+  serviciosDe,
+  type ServiciosPorAlumno,
+  type TipoDeServicio,
+} from "../src/app/serviciosDeMisa";
 
 type Props = {
   currentUser: { id: string; role: string; name?: string } | null;
@@ -12,16 +18,17 @@ type Props = {
   isOnline: boolean;
 };
 
-type MassServiceRow = {
-  student_id: string;
-  service_type: ServiceType;
+/**
+ * El color de cada tipo. Los tipos y su orden son del dominio y viven en
+ * `serviciosDeMisaMapeo`; esto es solo cómo se pintan, que es de la pantalla.
+ */
+const COLOR: Record<TipoDeServicio, string> = {
+  B: "bg-amber-700 text-white border-amber-700", // marrón
+  L: "bg-yellow-400 text-slate-900 border-yellow-500", // amarillo
+  P: "bg-emerald-600 text-white border-emerald-600", // verde
 };
 
-const SERVICES: { key: ServiceType; label: ServiceType; onClasses: string }[] = [
-  { key: "B", label: "B", onClasses: "bg-amber-700 text-white border-amber-700" }, // marrón
-  { key: "L", label: "L", onClasses: "bg-yellow-400 text-slate-900 border-yellow-500" }, // amarillo
-  { key: "P", label: "P", onClasses: "bg-emerald-600 text-white border-emerald-600" }, // verde
-];
+const SERVICES = TIPOS.map((key) => ({ key, label: key, onClasses: COLOR[key] }));
 
 function offClasses() {
   return "bg-slate-100 text-slate-400 border-slate-200";
@@ -29,8 +36,8 @@ function offClasses() {
 
 const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMessage, warningType, isOnline }) => {
 
-  // studentId -> Set("B"|"L"|"P")
-  const [doneByStudent, setDoneByStudent] = useState<Map<string, Set<ServiceType>>>(new Map());
+  // Lo que tiene cada alumno; los tipos, en serviciosDeMisaMapeo.
+  const [doneByStudent, setDoneByStudent] = useState<ServiciosPorAlumno>(new Map());
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -51,25 +58,11 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
       }
       setLoading(true);
       try {
-        const ids = students.map(s => s.id);
+        const leidos = await leerServicios(students.map(s => s.id));
 
-        const { data, error } = await supabase
-          .from("mass_services")
-          .select("student_id, service_type")
-          .in("student_id", ids);
+        if (!leidos.ok) throw new Error(leidos.error);
 
-        if (error) throw error;
-
-        const map = new Map<string, Set<ServiceType>>();
-        for (const s of students) map.set(s.id, new Set<ServiceType>());
-
-        for (const r of (data ?? []) as MassServiceRow[]) {
-          const set = map.get(r.student_id) ?? new Set<ServiceType>();
-          set.add(r.service_type);
-          map.set(r.student_id, set);
-        }
-
-        setDoneByStudent(map);
+        setDoneByStudent(leidos.valor!);
       } catch (e: any) {
         console.error(e);
         alert(e?.message ?? "Error cargando servicios");
@@ -82,12 +75,10 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
     void run();
   }, [students]);
 
-  const isOn = (studentId: string, serviceType: ServiceType) => {
-    const set = doneByStudent.get(studentId);
-    return !!set?.has(serviceType);
-  };
+  const isOn = (studentId: string, serviceType: TipoDeServicio) =>
+    serviciosDe(doneByStudent, studentId).has(serviceType);
 
-  const toggleService = async (studentId: string, serviceType: ServiceType) => {
+  const toggleService = async (studentId: string, serviceType: TipoDeServicio) => {
     if (!isOnline) {
       alert("No hay conexión. No se pueden modificar los servicios hasta que vuelva internet.");
       return;
@@ -98,35 +89,23 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
     if (togglingKey) return; // evita dobles clicks
     setTogglingKey(key);
 
-    const prev = new Map(doneByStudent);
-    const prevSet = new Set(prev.get(studentId) ?? []);
-    const nextSet = new Set(prevSet);
+    const prev: ServiciosPorAlumno = new Map(doneByStudent);
+    const prevSet = serviciosDe(prev, studentId);
+    const nextSet = conjuntoTrasAlternar(prevSet, serviceType);
 
-    const currentlyOn = nextSet.has(serviceType);
-
-    // Optimista
-    if (currentlyOn) nextSet.delete(serviceType);
-    else nextSet.add(serviceType);
-
+    // Optimista: se pinta antes de guardar y se devuelve si falla.
     const optimistic = new Map(prev);
     optimistic.set(studentId, nextSet);
     setDoneByStudent(optimistic);
 
     try {
-      if (!currentlyOn) {
-        const { error } = await supabase.from("mass_services").insert({
-          student_id: studentId,
-          service_type: serviceType,
-        });
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("mass_services")
-          .delete()
-          .eq("student_id", studentId)
-          .eq("service_type", serviceType);
-        if (error) throw error;
-      }
+      const guardado = await fijarServicio(
+        studentId,
+        serviceType,
+        nextSet.has(serviceType)
+      );
+
+      if (!guardado.ok) throw new Error(guardado.error);
     } catch (e: any) {
       console.error(e);
       // Rollback

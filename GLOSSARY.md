@@ -127,6 +127,22 @@ denominador los días en que nadie del grupo tiene registro, y los cuenta aparte
 como días sospechosos. Responde a "¿se pasó lista?", no a "¿vino el niño?".
 Devuelve `null` cuando no hay días con datos, no 100.
 
+## Servicios
+
+**Servicio de misa**
+Algo que un **catecúmeno** hace en la misa y que se le da por hecho, en la tabla
+`mass_services`. Hay tres, y en el código son tres letras: **B**, **L** y **P**.
+**Qué significan no está escrito en ninguna parte del repo**: la tabla guarda la
+letra y la pantalla pinta la letra y un color (B marrón, L amarillo, P verde).
+Cuando se sepa, se escribe aquí.
+Una fila `(alumno, tipo)` significa "lo ha hecho", **sin fecha**: se quita
+borrándola, y solo desaparece sola cuando el alumno se gradúa
+(`promote_academic_year`). Así que un servicio marcado en octubre sigue marcado
+en junio, y el curso siguiente también.
+Su dueño en el cliente es `src/app/serviciosDeMisa.ts`. Se marcan desde dos
+pantallas, la rejilla del grupo y la ficha del alumno, y las dos preguntan lo
+mismo al mismo sitio.
+
 ## Eventos
 
 **Evento**

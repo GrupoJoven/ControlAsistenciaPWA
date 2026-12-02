@@ -3,6 +3,14 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { supabase } from "../src/lib/supabaseClient";
 import { signMediaUrl } from "../src/lib/media";
 import { guardarFotoDeAlumno } from "../src/app/censo";
+import {
+  TIPOS,
+  conjuntoTrasAlternar,
+  fijarServicio,
+  leerServicios,
+  serviciosDe,
+  type TipoDeServicio,
+} from "../src/app/serviciosDeMisa";
 import { 
   Plus, 
   ChevronRight,
@@ -21,7 +29,7 @@ import {
   Clock,
   Mail
 } from 'lucide-react';
-import { Student, AttendanceRecord, Group, getTodayStr, AttendanceStatus } from '../types';
+import { Student, AttendanceRecord, Group, AttendanceStatus } from '../types';
 import { tasaDeAlumno } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, getAcademicYearState } from '../src/utils/academicYear';
 import AttendanceDownloadButton from './AttendanceDownloadButton';
@@ -104,19 +112,23 @@ const StudentList: React.FC<StudentListProps> = ({
   const [newGroup, setNewGroup] = useState(groups[0]?.id || '');
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
 
-  type ServiceType = "B" | "L" | "P";
+  // Los tipos y su orden son del dominio y viven en serviciosDeMisaMapeo;
+  // aquí solo está cómo se pintan.
+  const COLOR: Record<TipoDeServicio, string> = {
+    B: "bg-amber-700 text-white border-amber-700",
+    L: "bg-yellow-400 text-slate-900 border-yellow-500",
+    P: "bg-emerald-600 text-white border-emerald-600",
+  };
 
-  const SERVICES: { key: ServiceType; label: ServiceType; onClasses: string }[] = [
-    { key: "B", label: "B", onClasses: "bg-amber-700 text-white border-amber-700" },
-    { key: "L", label: "L", onClasses: "bg-yellow-400 text-slate-900 border-yellow-500" },
-    { key: "P", label: "P", onClasses: "bg-emerald-600 text-white border-emerald-600" },
-  ];
+  const SERVICES = TIPOS.map((key) => ({ key, label: key, onClasses: COLOR[key] }));
 
   const offClasses = "bg-slate-100 text-slate-400 border-slate-200";
 
-  const [servicesToday, setServicesToday] = useState<Set<ServiceType>>(new Set());
+  // Sin fecha: la tabla guarda "lo ha hecho", no "lo hizo hoy". Antes esto se
+  // llamaba `servicesToday` y había un `getTodayStr()` que no se usaba.
+  const [servicios, setServicios] = useState<Set<TipoDeServicio>>(new Set());
   const [servicesLoading, setServicesLoading] = useState(false);
-  const [servicesToggling, setServicesToggling] = useState<ServiceType | null>(null);
+  const [servicesToggling, setServicesToggling] = useState<TipoDeServicio | null>(null);
 
 
   const filteredStudents = useMemo(() => {
@@ -139,28 +151,22 @@ const StudentList: React.FC<StudentListProps> = ({
     return fullHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   };
 
-  const loadStudentServicesToday = async (studentId: string) => {
+  const cargarServiciosDelAlumno = async (studentId: string) => {
     if (!isOnline) {
-      setServicesToday(new Set());
+      setServicios(new Set());
       return;
     }
-    const today = getTodayStr();
     setServicesLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("mass_services")
-        .select("service_type")
-        .eq("student_id", studentId)
+      const leidos = await leerServicios([studentId]);
 
-      if (error) throw error;
+      if (!leidos.ok) throw new Error(leidos.error);
 
-      const set = new Set<ServiceType>();
-      for (const r of (data ?? []) as any[]) set.add(r.service_type as ServiceType);
-      setServicesToday(set);
+      setServicios(serviciosDe(leidos.valor!, studentId));
     } catch (e: any) {
       console.error(e);
       alert(e?.message ?? "Error cargando servicios");
-      setServicesToday(new Set());
+      setServicios(new Set());
     } finally {
       setServicesLoading(false);
     }
@@ -187,9 +193,9 @@ const StudentList: React.FC<StudentListProps> = ({
     setTempHistory(getFullHistory(student));
     setIsEditing(false);
     if (enableMassServices && isOnline) {
-      void loadStudentServicesToday(student.id);
+      void cargarServiciosDelAlumno(student.id);
     } else {
-      setServicesToday(new Set());
+      setServicios(new Set());
     }
   };
 
@@ -345,7 +351,7 @@ const StudentList: React.FC<StudentListProps> = ({
     }
   };
 
-  const toggleServiceToday = async (serviceType: ServiceType) => {
+  const alternarServicio = async (serviceType: TipoDeServicio) => {
     if (!isOnline) {
       alert("No hay conexión. No se pueden modificar los servicios hasta que vuelva internet.");
       return;
@@ -358,35 +364,23 @@ const StudentList: React.FC<StudentListProps> = ({
     if (servicesToggling) return;
     setServicesToggling(serviceType);
 
-    const today = getTodayStr();
-
-    // optimista
-    const prev = new Set(servicesToday);
-    const next = new Set(prev);
-    const isOn = next.has(serviceType);
-    if (isOn) next.delete(serviceType);
-    else next.add(serviceType);
-    setServicesToday(next);
+    // optimista: se pinta antes de guardar y se devuelve si falla
+    const prev: Set<TipoDeServicio> = new Set(servicios);
+    const next = conjuntoTrasAlternar(prev, serviceType);
+    setServicios(next);
 
     try {
-      if (!isOn) {
-        const { error } = await supabase.from("mass_services").insert({
-          student_id: selectedStudent.id,
-          service_type: serviceType,
-        });
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("mass_services")
-          .delete()
-          .eq("student_id", selectedStudent.id)
-          .eq("service_type", serviceType);
-        if (error) throw error;
-      }
+      const guardado = await fijarServicio(
+        selectedStudent.id,
+        serviceType,
+        next.has(serviceType)
+      );
+
+      if (!guardado.ok) throw new Error(guardado.error);
     } catch (e: any) {
       console.error(e);
       // rollback
-      setServicesToday(prev);
+      setServicios(prev);
       alert(e?.message ?? "Error guardando servicio");
     } finally {
       setServicesToggling(null);
@@ -818,14 +812,14 @@ const StudentList: React.FC<StudentListProps> = ({
                   </div>
                     <div className="flex gap-3">
                       {SERVICES.map((svc) => {
-                        const on = servicesToday.has(svc.key);
+                        const on = servicios.has(svc.key);
                         const disabled = !isEditing || !!servicesToggling;
                         return (
                           <button
                             key={svc.key}
                             type="button"
                             disabled={disabled}
-                            onClick={() => void toggleServiceToday(svc.key)}
+                            onClick={() => void alternarServicio(svc.key)}
                             className={[
                               "w-11 h-11 rounded-xl border font-bold flex items-center justify-center transition-all select-none",
                               on ? svc.onClasses : offClasses,

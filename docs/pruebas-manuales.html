@@ -258,10 +258,10 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 274 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el 9 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Quedan por comprobar el <b>7, la agenda</b> (ocho) y el <b>8, el equipo</b> (diez). Cada tanda añade aquí sus comprobaciones.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 291 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el 10 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez) y el <b>9, los servicios de misa</b> (cinco). Cada tanda añade aquí sus comprobaciones.</p>
     <ul class="commits">
-      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>el equipo</li>
+      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
     <div class="total">
       <strong id="hecho">0</strong>
@@ -601,7 +601,41 @@
   </section>
 
   <section data-sec>
-    <div class="sec-head"><h2>9 · Los bordes</h2><span class="count" data-count></span></div>
+    <div class="sec-head"><h2>9 · Servicios de misa</h2><span class="count" data-count></span></div>
+    <p class="sec-why">La misma tabla se marcaba desde dos pantallas que no sabían la una de la otra, con el mismo código escrito dos veces. Lo que hay que comprobar es justo eso: que las dos ven lo mismo, y que lo que marcas en una aparece en la otra.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c56">
+        <label for="c56">Marca un servicio en la <em>rejilla del grupo</em> y ábrele la ficha a ese alumno</label>
+        <p class="expect">La ficha lo enseña marcado. Y al contrario: marca otro en la ficha, vuelve a la rejilla y <b>tiene que estar</b>.</p>
+        <p class="risk">Las dos pantallas tenían su propia lectura y su propia escritura. Si una ve algo que la otra no, es aquí. Es lo único que esta tanda puede haber roto.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c57">
+        <label for="c57">Quítale uno y recarga la página</label>
+        <p class="expect">Sigue quitado en las dos pantallas. Quitar es borrar la fila, no marcarla de otra manera.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c58">
+        <label for="c58">Mira un alumno que no tenga ninguno</label>
+        <p class="expect">Las tres casillas en gris, sin que falle nada. Un alumno sin filas sale con la lista vacía, no ausente.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c59">
+        <label for="c59">Como <em>catequista</em> (no coordinador), mira un alumno de otro grupo</label>
+        <p class="expect">No deberías poder marcarle nada. Eso lo decide la base de datos (<code>can_access_student</code>), no la app.</p>
+        <p class="risk">La app no filtra: si la RLS dejara pasar algo, aquí se vería. La política viva es la de <code>stages.sql</code>, no la del volcado del repo.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c60">
+        <label for="c60">Marca uno, cierra la app, ábrela mañana (o cambia de curso)</label>
+        <p class="expect">Sigue marcado. <b>No es por día</b>: la tabla no guarda fechas, y un servicio hecho se queda hasta que el alumno se gradúa.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>10 · Los bordes</h2><span class="count" data-count></span></div>
     <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
     <ol class="items">
       <li class="item">

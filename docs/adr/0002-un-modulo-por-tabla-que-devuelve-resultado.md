@@ -2,11 +2,11 @@
 
 - **Fecha:** 1 de diciembre de 2026
 - **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
-  a los calendarios, a los monitores, a la agenda y al equipo. Con el equipo se
-  acaban las tablas que `App.tsx` tocaba: solo le queda
-  `academic_year_promotions`, de la promoción de curso, y el bucket `media`,
-  que no es una tabla. Lo que vive solo en componentes (`incidents`,
-  `mass_services`, `monthly_reports`) sigue sin módulo
+  a los calendarios, a los monitores, a la agenda, al equipo y a los servicios
+  de misa. De las tablas que `App.tsx` tocaba solo queda
+  `academic_year_promotions`, de la promoción de curso, más el bucket `media`,
+  que no es una tabla. De las que viven solo en componentes quedan `incidents`
+  (IncidentsManager) y `monthly_reports` (Reports, que solo la lee)
 - **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
   cinco tandas ya en producción: las 37 comprobaciones de
   `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
@@ -267,6 +267,54 @@ llamaban a una leían el error de tres maneras, y dos (`delete-user`,
 nada. Ahora los cinco enseñan la razón que da la función. Es la única cosa de
 esta tanda que un usuario puede notar, y se nota para bien.
 
+## La octava tanda: los servicios de misa
+
+`src/app/serviciosDeMisa.ts` es dueño de `mass_services`. Es la primera tabla
+de esta serie que `App.tsx` **no tocaba nunca**: vivía entera en dos pantallas,
+`ServicesManagement` (la rejilla del grupo) y `StudentList` (la ficha del
+alumno), con tres consultas cada una.
+
+Y es el caso que abrió este ADR, repetido: **dos escritores de una tabla que no
+saben el uno del otro**. No era parecido, era el mismo código dos veces --
+misma lectura, mismo alternar optimista con vuelta atrás, mismo texto de aviso
+("Error guardando servicio") -- más `type ServiceType = "B" | "L" | "P"`
+declarado dos veces y la tabla de los tres tipos con sus clases de Tailwind
+copiada otras dos.
+
+20. **Lo que no pasa por App también puede tener dos escritores.** Las seis
+    tandas anteriores salieron de mirar `App.tsx`, y por eso esta tabla no
+    apareció hasta el final: no estaba allí. El criterio no es "lo que App
+    toca", es "lo que una tabla tiene de dueños".
+21. **El dominio y el aspecto se separan, pero no en el mismo sitio.** Los tres
+    tipos y su orden son de la columna y viven en el mapeo; los colores con que
+    se pintan son de cada pantalla y se quedan allí, leyendo la lista. Así la
+    lista tiene un solo sitio sin meter Tailwind en un módulo de datos.
+22. **Un comentario que repite una lista se queda viejo.** La regla nueva de
+    `duenosDeTablas.test.ts` -- que las tres letras solo estén escritas en su
+    mapeo -- saltó la primera vez que se usó, y lo que pilló no fue código:
+    fue un `// studentId -> Set("B"|"L"|"P")` que ya no decía la verdad. Se
+    deja saltando con los comentarios a propósito.
+
+**Los nombres decían "hoy" y la tabla no sabe qué día es.** En la ficha del
+alumno el estado se llamaba `servicesToday`, la carga
+`loadStudentServicesToday`, y había **dos `const today = getTodayStr()` que no
+se usaban para nada**: ni se filtraba por fecha ni se escribía ninguna.
+`mass_services` no tiene columna de fecha, y las filas solo se borran cuando el
+alumno se gradúa (`promote_academic_year.sql`), así que un servicio marcado en
+octubre sigue marcado en junio y el curso siguiente también. Confirmado que eso
+es lo que se quiere; los nombres se han cambiado para que lo digan y los dos
+`today` se han ido. El comportamiento no cambia.
+
+**Lo que no se sabe: qué son B, L y P.** La tabla guarda la letra, la pantalla
+pinta la letra y un color, y no hay un rótulo que las desarrolle en ningún
+sitio del repo. Está dicho así en el GLOSSARY.md y en la cabecera del mapeo, en
+vez de inventar un significado.
+
+**Un error de tipos que ya estaba se ha ido solo.** `tsc` pasa de 169 errores
+previos a 168: el `insert` a mano de `ServicesManagement` (línea 102) no
+resolvía su sobrecarga, y ahora la fila la construye `filaDeServicio`, que está
+tipada. Nadie lo veía porque `tsc --noEmit` no está en el build.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -290,6 +338,13 @@ compila con `strict` y sin él.
 **`censoMapeo.ts` separado de `censo.ts` no es ceremonia.** Juntarlos deja el
 mapeo otra vez sin pruebas, porque arrastra el cliente de Supabase, que lanza
 al importarse.
+
+**Que poner y quitar un servicio se decida con el estado local tampoco.** Las
+dos pantallas miran su propio conjunto para saber si insertan o borran, así que
+dos pestañas abiertas pueden pelearse: la que va detrás inserta lo que ya está
+o borra lo que ya no está. Era así antes y sigue igual, y es el mismo filo que
+`marcarCasilla`. Arreglarlo es un `upsert`, o mirar cuántas filas se borraron,
+y es otra decisión.
 
 **La foto de un catequista sigue siendo dos escrituras.** Subirla escribe la
 ruta en `profiles` y después `updateUser` escribe el nombre y la fecha de la

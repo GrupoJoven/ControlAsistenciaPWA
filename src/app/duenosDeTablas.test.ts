@@ -63,6 +63,7 @@ const DUENOS: Record<string, string> = {
   parish_events: "src/app/agenda.ts",
   parish_event_invitees: "src/app/agenda.ts",
   profiles: "src/app/equipo.ts",
+  mass_services: "src/app/serviciosDeMisa.ts",
 };
 
 /**
@@ -137,6 +138,7 @@ const DESCRIPTORES = [
   "src/app/gruposMapeo.ts",
   "src/app/agendaMapeo.ts",
   "src/app/equipoMapeo.ts",
+  "src/app/serviciosDeMisaMapeo.ts",
 ];
 
 const ficherosDelCliente = (): string[] => {
@@ -254,6 +256,25 @@ describe("una tabla, un dueño", () => {
         }
       }
     }
+
+    expect(intrusos).toEqual([]);
+  });
+
+  it("los tres tipos de servicio solo están escritos en su mapeo", () => {
+    // `type ServiceType = "B" | "L" | "P"` estaba declarado dos veces, y la
+    // tabla de los tres con sus colores otras dos. Los colores se quedan en
+    // las pantallas; la lista y su orden son del dominio y viven en un sitio.
+    //
+    // Esto salta también con un comentario que los repita, y es a propósito:
+    // la primera vez que se usó, lo que pilló fue un
+    // `// studentId -> Set("B"|"L"|"P")` que ya no decía la verdad.
+    const DECLARACION = /"B"\s*\|\s*"L"\s*\|\s*"P"/;
+
+    const intrusos = FICHEROS.filter(
+      (fichero) =>
+        fichero !== "src/app/serviciosDeMisaMapeo.ts" &&
+        DECLARACION.test(leer(fichero))
+    );
 
     expect(intrusos).toEqual([]);
   });
