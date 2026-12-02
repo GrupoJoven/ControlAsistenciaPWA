@@ -2,8 +2,11 @@
 
 - **Fecha:** 1 de diciembre de 2026
 - **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
-  a los calendarios, a los monitores y a la agenda; queda el equipo
-  (`profiles`) y lo que vive solo en componentes
+  a los calendarios, a los monitores, a la agenda y al equipo. Con el equipo se
+  acaban las tablas que `App.tsx` tocaba: solo le queda
+  `academic_year_promotions`, de la promoción de curso, y el bucket `media`,
+  que no es una tabla. Lo que vive solo en componentes (`incidents`,
+  `mass_services`, `monthly_reports`) sigue sin módulo
 - **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
   cinco tandas ya en producción: las 37 comprobaciones de
   `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
@@ -185,6 +188,74 @@ etapa solo puede haber una respuesta. Gana la del lector.
     entran. Estaba en App, lejos de las dos consultas que compensa; ahora está
     en el módulo, donde se entiende lo que compensa y por qué.
 
+## La séptima tanda: el equipo
+
+`src/app/equipo.ts` es dueño de `profiles`, **y además** el único sitio del
+cliente que invoca `create-catechist`, `delete-user` y `reset-password`. Eso es
+nuevo: hasta aquí un dueño lo era de una tabla, y esta tabla tiene dos puntas
+que el cliente no puede tocar.
+
+16. **Una tabla que el cliente no puede insertar ni borrar sigue necesitando
+    dueño.** `profiles` no tiene política de INSERT ni de DELETE: la fila nace
+    con `handle_new_user`, un trigger de `auth.users`, y muere en
+    `delete-user`, con la clave de servicio. Lo que el cliente puede hacerle es
+    leerla y actualizarla, y eso es lo que el módulo tiene. El alta y la baja
+    son peticiones a una edge function, no filas, y el módulo las lleva porque
+    desde quien llama son escrituras de la misma persona.
+17. **Lo que se le pide a una edge function es una petición, no una orden.**
+    `create-catechist` decide el papel y la etapa leyendo el perfil de quien
+    llama: a un coordinador de etapa le crea un catequista de SU etapa pida lo
+    que pida. El módulo no repite ese criterio (ADR-0001: la regla va donde se
+    hace cumplir); manda la petición y cuenta la respuesta.
+18. **Una regla de dueños que solo mira `.from()` no ve una edge function.**
+    Es el tercer agujero que se le encuentra a `duenosDeTablas.test.ts`, y el
+    mismo de antes con otra puerta: primero fue `.rpc()`, luego
+    `.from(variable)`, ahora `functions.invoke()`. La prueba afirma ya cuatro
+    cosas, y cada una salió de usar la anterior.
+19. **`escribir` no vale para una lectura cuyo valor bueno puede ser `null`.**
+    `buscarPerfilPorCorreo` devuelve `null` cuando el correo está libre, que es
+    el caso normal, y `escribir` devuelve `null` cuando algo falla: los dos se
+    confundirían. Queda dicho en la cabecera de esa función, porque es un filo
+    de `escribir` y no de ella.
+
+El mapeo de la fila estaba tres veces -- el arranque, el login y la lista del
+equipo -- y las tres diferían en tres cosas, todas sin consecuencia visible: de
+dónde sale el correo (gana la sesión de auth, que es con lo que se entra), si
+se pone `attendanceHistory: []` (ahora sí, como en los otros dos mapeos; nadie
+lo lee del usuario actual) y un `.slice(0, 10)` que en una columna `date` no
+hace nada.
+
+### Lo que esta tanda encontró y no arregló
+
+**El volcado de seguridad no tiene lo que define `supabase/sql/stages.sql`.**
+`supabase/dump/db_dump.json` es una exportación real de la base de datos, y
+sigue mostrando el estado anterior a ese fichero: están las políticas que
+`stages.sql` borra (`profiles_read_all_authenticated`, `coordinator can update
+any profile`), no están las que crea (`profiles_select_visible`,
+`profiles_coordinator_update`), y no existen ni la función
+`can_manage_profile()` ni el trigger `trg_guard_profile_role_stage`. El volcado
+y las edge functions que usan esa función entraron en el **mismo commit**
+(`31fe575`), así que lo más probable es que el volcado se exportara antes de
+ejecutar el SQL. Pero si ese fichero no se ha ejecutado:
+
+- `delete-user` y `reset-password` **fallan siempre**, porque llaman a
+  `can_manage_profile` y tratan el error de la RPC como un "prohibido";
+- sin el trigger, `profiles_self_update_limited` deja a cualquiera cambiar
+  **cualquier** columna de su propia fila, el `role` incluido. La RLS no
+  distingue columnas, y el comentario que lo dice está en `stages.sql:417`.
+
+No se toca aquí porque es SQL que hay que ejecutar en Supabase, y porque no es
+un problema de esta tanda: existía antes y existe igual después. Las
+comprobaciones `c52` y `c53` de `docs/pruebas-manuales.html` son el canario, y
+el arreglo, si hace falta, es ejecutar `stages.sql` y volver a exportar el
+volcado con `supabase/sql/dump_security_objects.sql`.
+
+**El aviso de las edge functions sí ha cambiado.** Los cinco sitios que
+llamaban a una leían el error de tres maneras, y dos (`delete-user`,
+`reset-password`) no lo leían: enseñaban "non-2xx status code", que no dice
+nada. Ahora los cinco enseñan la razón que da la función. Es la única cosa de
+esta tanda que un usuario puede notar, y se nota para bien.
+
 ## Consecuencias
 
 - Una tabla, un sitio donde buscar. El mapeo no puede volver a separarse porque
@@ -208,6 +279,18 @@ compila con `strict` y sin él.
 **`censoMapeo.ts` separado de `censo.ts` no es ceremonia.** Juntarlos deja el
 mapeo otra vez sin pruebas, porque arrastra el cliente de Supabase, que lanza
 al importarse.
+
+**La foto de un catequista sigue siendo dos escrituras.** Subirla escribe la
+ruta en `profiles` y después `updateUser` escribe el nombre y la fecha de la
+misma fila, y acaba recargando todo. Las dos están ahora en el módulo, pero
+siguen siendo dos: juntarlas cambia lo que ya está probado a mano, y la
+recarga es lo que refresca la URL firmada de la foto en el resto de la app.
+
+**Que un usuario no pueda cambiarse su propia foto no es un olvido de esta
+tanda.** `MyAccount` y `AppSidebar` tenían un `handleProfilePhotoChange` que no
+llamaba nadie, y con él se ha ido el prop `onUpdateUser` de las dos. Nunca hubo
+control para usarlo; cambiar una foto se hace desde la ficha del catequista.
+Añadirlo es una función nueva, no un arreglo.
 
 **Que el módulo no avise es el punto.** Un `alert` dentro lo vuelve a atar al
 navegador. Si hace falta un aviso distinto en un sitio, el texto va en el

@@ -12,7 +12,6 @@ interface MyAccountProps {
   isOnline: boolean;
   pushEnabled: boolean;
   setPushEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-  onUpdateUser: (u: User) => void;
 }
 
 const MyAccount: React.FC<MyAccountProps> = ({
@@ -22,7 +21,6 @@ const MyAccount: React.FC<MyAccountProps> = ({
   isOnline,
   pushEnabled,
   setPushEnabled,
-  onUpdateUser,
 }) => {
   const groupName =
     groups.find((g) => g.id === activeGroupId)?.name ||
@@ -84,9 +82,11 @@ const MyAccount: React.FC<MyAccountProps> = ({
   }, []);
 
 
-  const handleProfilePhotoChange = (newPhoto: string) => {
-    onUpdateUser({ ...user, photo: newPhoto });
-  };
+// Aquí había un `handleProfilePhotoChange` que llamaba a `onUpdateUser` con la
+// foto nueva. **No lo llamaba nadie**: no hay ningún control de foto en esta
+// pantalla, así que `onUpdateUser` era un prop muerto y se ha quitado con él.
+// Cambiar la foto de un catequista se hace desde su ficha (CatechistManager),
+// y hoy un usuario no puede cambiar la suya.
 
 
   const handleEnablePush = async () => {

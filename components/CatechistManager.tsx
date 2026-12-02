@@ -1,6 +1,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { supabase } from "../src/lib/supabaseClient";
+import { guardarFotoDeCatequista } from "../src/app/equipo";
 import { 
   Users, 
   UserPlus, 
@@ -276,14 +277,12 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
         return;
       }
 
-      // 2) Guardar ruta en BD
-      const { error: dbErr } = await supabase
-        .from("profiles")
-        .update({ photo_path: path })
-        .eq("id", selectedUser.id);
+      // 2) Guardar ruta en BD. La tabla es de src/app/equipo.ts; el fichero
+      //    del Storage es de aquí, que es quien lo tiene.
+      const guardada = await guardarFotoDeCatequista(selectedUser.id, path);
 
-      if (dbErr) {
-        alert("Imagen subida, pero no se pudo guardar en perfil: " + dbErr.message);
+      if (!guardada.ok) {
+        alert(guardada.error);
         return;
       }
 
@@ -359,14 +358,9 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
       await deleteStorageFolder(prefix);
 
       // 2) Limpiar photo_path en la base de datos
-      const { error: dbErr } = await supabase
-        .from("profiles")
-        .update({ photo_path: null })
-        .eq("id", selectedUser.id);
+      const limpiada = await guardarFotoDeCatequista(selectedUser.id, null);
 
-      if (dbErr) {
-        alert("Foto borrada del Storage, pero no se pudo actualizar el perfil: " + dbErr.message);
-      }
+      if (!limpiada.ok) alert(limpiada.error);
 
       // 3) Reflejo en UI y actualización global
       setPhoto(undefined);  // Actualiza el estado local para que la foto se elimine de la UI.

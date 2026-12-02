@@ -44,6 +44,19 @@ Quien da la catequesis. Es un perfil de la app (`profiles`), con cuenta propia.
 El **equipo** son los catequistas, y "asistencia del equipo" es la suya, no la de
 los niños.
 
+**Equipo**
+Los perfiles de la app, en la tabla `profiles`. Su dueño en el cliente es
+`src/app/equipo.ts`, que es también el único que invoca las tres edge functions
+que dan de alta, borran o cambian la contraseña de un usuario.
+Al cliente solo le dejan **leer y actualizar** un perfil: la fila nace con un
+trigger de `auth.users` (`handle_new_user`) y se borra en `delete-user`, con la
+clave de servicio. El nombre se guarda **en mayúsculas**, de eso se encarga un
+trigger (`trg_profiles_uppercase`), y `enMayusculas` es la copia del cliente,
+que existe para que el estado local coincida sin volver a leer la fila.
+Quién puede crear, borrar o editar a quién lo decide `can_manage_profile()` en
+SQL, y el papel y la etapa los reserva al coordinador general el trigger
+`trg_guard_profile_role_stage`, porque la RLS no distingue columnas.
+
 **Monitor**
 Quien lleva comunión o postcomunión. **No es un perfil de la app**: vive en la
 tabla `monitors` y puede no tener cuenta. Por eso los eventos específicos, que se

@@ -12,8 +12,8 @@
  *
  * ## Qué afirma esto exactamente
  *
- * No "cada tabla la toca un solo módulo", que es lo que parece. Afirma tres
- * cosas concretas, y las tres salieron de encontrarle un agujero a la
+ * No "cada tabla la toca un solo módulo", que es lo que parece. Afirma cuatro
+ * cosas concretas, y las cuatro salieron de encontrarle un agujero a la
  * anterior mientras se usaba:
  *
  * 1. Ningún fichero que no sea el dueño llama a `.from("<tabla>")` con el
@@ -26,6 +26,10 @@
  *    calendarios: `toggleCalendarDay` elegía la tabla con un ternario, así
  *    que `class_days` no aparecía entrecomillado en ningún sitio del cliente
  *    y las reglas 1 y 2 no lo veían.)
+ * 4. Ninguno invoca una edge function que escriba una tabla con dueño. (Salió
+ *    con el equipo: `create-catechist` y `delete-user` escriben `profiles` con
+ *    la clave de servicio, y eso no se ve desde el cliente de ninguna de las
+ *    tres maneras anteriores.)
  *
  * Lo que sigue sin ver: una tabla que no esté en el mapa, porque su entidad
  * todavía no tiene módulo. No es una lista de todo, es una lista de lo que ya
@@ -58,6 +62,7 @@ const DUENOS: Record<string, string> = {
   monitors: "src/app/monitores.ts",
   parish_events: "src/app/agenda.ts",
   parish_event_invitees: "src/app/agenda.ts",
+  profiles: "src/app/equipo.ts",
 };
 
 /**
@@ -90,6 +95,29 @@ const DUENOS_DE_RPC: Record<string, string> = {
 };
 
 /**
+ * Edge function -> el único fichero del cliente que puede invocarla.
+ *
+ * Es el mismo agujero que el de las RPC, con otra puerta: una edge function
+ * corre con la clave de servicio y escribe la tabla sin pasar por `.from()`
+ * en el cliente, así que las tres reglas de arriba no la ven.
+ *
+ * `create-catechist` y `delete-user` escriben `profiles` (comprobado: son las
+ * dos únicas de las veintiuna que lo hacen). `reset-password` no la escribe
+ * -- cambia la contraseña en `auth.users` y solo lee `profiles` para el
+ * permiso --, pero es la misma operación sobre la misma persona y comparte la
+ * rutina de leerle el error a la respuesta, así que se vigila igual.
+ *
+ * Las demás funciones no están aquí a propósito: las de Drive, los correos y
+ * los push no escriben ninguna tabla con dueño, y `promote-academic-year` y
+ * `generate-monthly-report` leen `profiles` pero no la tocan.
+ */
+const DUENOS_DE_FUNCION: Record<string, string> = {
+  "create-catechist": "src/app/equipo.ts",
+  "delete-user": "src/app/equipo.ts",
+  "reset-password": "src/app/equipo.ts",
+};
+
+/**
  * Las tablas cuyo nombre, además, no debe aparecer ni escrito en ningún otro
  * sitio del cliente. No están todas: "students" es también el nombre de una
  * vista de la app, de un tipo de informe y de una clave de la caché offline,
@@ -108,6 +136,7 @@ const DESCRIPTORES = [
   "src/app/libroDeAsistenciaMapeo.ts",
   "src/app/gruposMapeo.ts",
   "src/app/agendaMapeo.ts",
+  "src/app/equipoMapeo.ts",
 ];
 
 const ficherosDelCliente = (): string[] => {
@@ -202,6 +231,26 @@ describe("una tabla, un dueño", () => {
         if (fichero === dueno) continue;
         if (codigo.includes(`.rpc("${rpc}"`) || codigo.includes(`.rpc('${rpc}'`)) {
           intrusos.push(`${fichero} llama a ${rpc} (es de ${dueno})`);
+        }
+      }
+    }
+
+    expect(intrusos).toEqual([]);
+  });
+
+  it("solo el dueño invoca la edge function que escribe su tabla", () => {
+    const intrusos: string[] = [];
+
+    for (const fichero of FICHEROS) {
+      const codigo = leer(fichero);
+
+      for (const [funcion, dueno] of Object.entries(DUENOS_DE_FUNCION)) {
+        if (fichero === dueno) continue;
+        if (
+          codigo.includes(`invoke("${funcion}"`) ||
+          codigo.includes(`invoke('${funcion}'`)
+        ) {
+          intrusos.push(`${fichero} invoca ${funcion} (es de ${dueno})`);
         }
       }
     }

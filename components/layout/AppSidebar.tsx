@@ -12,7 +12,6 @@ interface AppSidebarProps {
   onCloseSidebar: () => void;
   onNavigate: (view: View) => void;
   onLogout: () => void;
-  onUpdateUser: (u: User) => void;
 }
 
 const AppSidebar: React.FC<AppSidebarProps> = ({
@@ -22,13 +21,12 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
   onCloseSidebar,
   onNavigate,
   onLogout,
-  onUpdateUser,
 }) => {
-  const handleProfilePhotoChange = (newPhoto: string) => {
-      if (currentUser) {
-        onUpdateUser({ ...currentUser, photo: newPhoto });
-      }
-  };
+// Aquí había un `handleProfilePhotoChange` que llamaba a `onUpdateUser` con la
+// foto nueva. **No lo llamaba nadie**: no hay ningún control de foto en esta
+// pantalla, así que `onUpdateUser` era un prop muerto y se ha quitado con él.
+// Cambiar la foto de un catequista se hace desde su ficha (CatechistManager),
+// y hoy un usuario no puede cambiar la suya.
   return (
     <>
       {isSidebarOpen && (

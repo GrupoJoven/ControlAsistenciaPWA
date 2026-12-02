@@ -258,10 +258,10 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 231 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el 8 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El bloque 7, la agenda, es nuevo. Cada tanda añade aquí sus comprobaciones.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 274 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el 9 se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. Quedan por comprobar el <b>7, la agenda</b> (ocho) y el <b>8, el equipo</b> (diez). Cada tanda añade aquí sus comprobaciones.</p>
     <ul class="commits">
-      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>la agenda</li>
+      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>el equipo</li>
     </ul>
     <div class="total">
       <strong id="hecho">0</strong>
@@ -538,7 +538,70 @@
   </section>
 
   <section data-sec>
-    <div class="sec-head"><h2>8 · Los bordes</h2><span class="count" data-count></span></div>
+    <div class="sec-head"><h2>8 · El equipo</h2><span class="count" data-count></span></div>
+    <p class="sec-why">La última tanda, y la que más cuesta probar sola: el perfil es con lo que arranca la app, y tres de las cinco escrituras pasan por una edge function que corre con la clave de servicio y decide ella quién puede qué. El mapeo de la fila estaba tres veces y no coincidía, así que lo primero que hay que mirar es si entras y te reconoce.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c46">
+        <label for="c46">Sal de la app y vuelve a entrar con tu usuario</label>
+        <p class="expect">Entra, y arriba salen <b>tu nombre, tu papel y tu foto</b>. El menú es el tuyo y la primera pantalla es la que te toca.</p>
+        <p class="risk">Aquí estaba una de las tres copias del mapeo, y es la que más duele si falla: sin perfil no hay app. La copia del login y la del arranque pedían la fila <em>sin</em> la columna del correo y ahora la piden con ella.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c47">
+        <label for="c47">Con la sesión abierta, recarga la página (F5)</label>
+        <p class="expect">Sigue dentro, con el mismo nombre y la misma foto, <b>sin volver a escribir la contraseña</b>.</p>
+        <p class="risk">Este es el otro camino, el del arranque, y no es el mismo código que el del login. Si uno va y el otro no, es que el correo o la foto se cogen de distinto sitio.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c48">
+        <label for="c48">Edita el nombre de un catequista y guárdalo</label>
+        <p class="expect">Se guarda <b>en mayúsculas</b>, lo escribas como lo escribas. Lo hace un trigger de la base de datos; la app ahora dice lo mismo sin esperar a recargar.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c49">
+        <label for="c49">Súbele una foto, y después bórrala</label>
+        <p class="expect">Se ve al momento, y <b>sigue igual al recargar</b>. Al borrarla desaparece y tampoco vuelve.</p>
+        <p class="risk">Son dos cosas en dos sitios: el fichero al Storage y la ruta a la tabla. El fichero lo sigue subiendo la pantalla; la ruta la guarda ahora el módulo. Si se ve pero se pierde al recargar, es la ruta.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c50">
+        <label for="c50">Crea un catequista y mete dos grupos</label>
+        <p class="expect">Aparece en la lista y <b>sale en sus dos grupos</b>. Los vínculos los escribe la edge function, no la app.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c51">
+        <label for="c51">Intenta crear otro con un correo que ya esté usado</label>
+        <p class="expect">Debe <b>negarse diciendo por qué</b>, con el motivo que da el servidor y no un «non-2xx status code».</p>
+        <p class="risk">Es la comprobación del aviso: los cinco sitios que llaman a una edge function leían el error de tres maneras distintas, y dos no lo leían. Ahora lo lee uno solo. Si sale un mensaje sin motivo, es esto.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c52">
+        <label for="c52">Borra un catequista. Y después intenta borrarte a <em>ti</em></label>
+        <p class="expect">El primero desaparece con sus vínculos. El segundo debe negarse con <b>«No puedes eliminar tu propio usuario»</b>.</p>
+        <p class="risk">Esta es la importante. Si el borrado falla con «Prohibido: ese usuario no es un catequista de tu etapa» <b>siendo tú el coordinador general</b>, entonces <code>supabase/sql/stages.sql</code> no está ejecutado, porque la función <code>can_manage_profile</code> no existe y su error se trata como un no. Ver el ADR-0002.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c53">
+        <label for="c53">Resetea la contraseña de alguien y entra con ella</label>
+        <p class="expect">Dice «Contraseña reseteada correctamente» y <b>esa persona entra con la nueva</b>.</p>
+        <p class="risk">El otro canario de lo mismo: <code>reset-password</code> pregunta por la misma función. Si estas dos fallan juntas y nada más falla, es el SQL sin ejecutar y no esta tanda.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c54">
+        <label for="c54">Supercoordinación: nombra un coordinador de comunión y quítalo</label>
+        <p class="expect">Al nombrarlo le <b>aparece su ficha de monitor</b> (se le pasa lista como a los demás). Al quitarlo la ficha se queda, con su historial, pero ya como monitor.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c55">
+        <label for="c55">Mira «Mi cuenta» y la barra lateral</label>
+        <p class="expect">Las dos siguen enseñando tu nombre y tu foto. <b>No hay botón para cambiarte la foto</b>, y no lo había antes: se hace desde la ficha del catequista.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>9 · Los bordes</h2><span class="count" data-count></span></div>
     <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
     <ol class="items">
       <li class="item">

@@ -1,9 +1,6 @@
 import { supabase } from "../lib/supabaseClient";
-import { signMediaUrl } from "../lib/media";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import { SchoolName } from "../types/app";
-import { User } from "../../types";
-import type { Stage } from "../utils/stages";
 
 
 export const loadSchoolNames = async (): Promise<SchoolName[]> => {
@@ -33,38 +30,13 @@ export const loadSchoolNames = async (): Promise<SchoolName[]> => {
 // `loadGroupsAndLinks` vivía aquí. Ahora es `leerGruposYVinculos` en
 // src/app/grupos.ts, junto a las escrituras de las mismas dos tablas.
 
-export const loadProfiles = async (): Promise<User[]> => {
-  let usersMapped: User[] = [];
-
-  try {
-    const { data: profData, error: profErr } = await supabase
-      .from("profiles")
-      .select("id, name, email, role, stage, birth_date, photo_path")
-      .order("name", { ascending: true });
-
-    if (profErr) throw profErr;
-
-    usersMapped = await Promise.all(
-      (profData ?? []).map(async (profile: any) => ({
-        id: profile.id,
-        name: profile.name ?? "",
-        email: profile.email ?? "",
-        role: profile.role,
-        stage: (profile.stage as Stage | null) ?? null,
-        birthDate: profile.birth_date ? String(profile.birth_date).slice(0, 10) : "",
-        photo: await signMediaUrl(profile.photo_path),
-        attendanceHistory: [],
-      }))
-    );
-  } catch (error) {
-    console.warn("No se pudieron cargar profiles desde Supabase, intentando offline", error);
-
-    const cached = await getOfflineData<User[]>("users");
-    usersMapped = cached?.data ?? [];
-  }
-
-  return usersMapped;
-};
+// ---------------------------------------------------------------------------
+// El equipo ya no está aquí
+//
+// `loadProfiles` es ahora `leerEquipo` en src/app/equipo.ts, junto a las
+// escrituras de la misma tabla y al mapeo de la fila, que estaba tres veces
+// (aquí, en el arranque y en el login) y no coincidía.
+// ---------------------------------------------------------------------------
 
 
 // ---------------------------------------------------------------------------

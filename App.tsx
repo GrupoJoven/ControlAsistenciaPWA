@@ -17,13 +17,21 @@ import {
   getWarningMessage,
 } from "./src/app/selectors";
 
+import { loadSchoolNames } from "./src/app/loaders";
+
 import {
-  loadProfiles,
-  loadSchoolNames,
+  borrarUsuarioDelEquipo,
+  buscarPerfilPorCorreo,
+  actualizarPerfil,
+  cambiarContrasena,
+  crearUsuarioDelEquipo,
+  enMayusculas,
+  fijarCoordinadorDeEtapa,
+  leerEquipo,
+  leerPerfil,
+  perfilParaMonitor,
+} from "./src/app/equipo";
 
-} from "./src/app/loaders";
-
-import { signMediaUrl } from "./src/lib/media";
 import {
   actualizarAlumno,
   borrarAlumno,
@@ -326,25 +334,11 @@ const App: React.FC = () => {
       let appUser: User | null = null;
 
       try {
-        const { data: profile, error } = await supabase
-          .from("profiles")
-          .select("id, name, role, stage, birth_date, photo_path")
-          .eq("id", sessionUser.id)
-          .single();
+        const perfil = await leerPerfil(sessionUser.id, sessionUser.email);
 
-        if (error || !profile) {
-          throw error ?? new Error("Perfil no encontrado");
-        }
+        if (!perfil.ok) throw new Error(perfil.error);
 
-        appUser = {
-          id: profile.id,
-          name: profile.name ?? "",
-          email: sessionUser.email ?? "",
-          role: profile.role,
-          stage: (profile.stage as Stage | null) ?? null,
-          birthDate: profile.birth_date ? String(profile.birth_date) : "",
-          photo: await signMediaUrl(profile.photo_path),
-        };
+        appUser = perfil.valor!;
 
         await saveOfflineData("currentUser", appUser);
 
@@ -521,29 +515,14 @@ const App: React.FC = () => {
       return;
     }
   
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, name, role, stage, birth_date, photo_path")
-      .eq("id", userId)
-      .single();
+    const perfil = await leerPerfil(userId, data.user?.email ?? email);
 
-    if (profileError) {
-      alert(
-        "Login correcto, pero no se pudo cargar el perfil: " +
-          profileError.message
-      );
+    if (!perfil.ok) {
+      alert("Login correcto, pero no se pudo cargar el perfil: " + perfil.error);
       return;
     }
 
-    const appUser: User = {
-      id: profile.id,
-      name: profile.name ?? "",
-      email: data.user?.email ?? email,
-      role: profile.role,
-      stage: (profile.stage as Stage | null) ?? null,
-      birthDate: profile.birth_date ? String(profile.birth_date) : "",
-      photo: await signMediaUrl(profile.photo_path),
-    };
+    const appUser: User = perfil.valor!;
   
     try {
       await saveOfflineData("currentUser", appUser);
@@ -589,7 +568,7 @@ const App: React.FC = () => {
     const cursoInicial = getCurrentAcademicYear();
 
     const pGruposYEnlaces = leerGruposYVinculos();
-    const pPerfiles = loadProfiles();
+    const pPerfiles = leerEquipo();
     const pAlumnos = leerCenso();
     const pAsistenciaAlumnos = leerAsistenciaDeAlumnos(cursoInicial);
     const pRangoAsistencia = leerRangoDeFechas();
@@ -1255,67 +1234,30 @@ const App: React.FC = () => {
   };
 
   const updateUser = async (updatedUser: User) => {
-    if (blockIfOffline("actualizar el perfil")) return;
-    const birth = updatedUser.birthDate?.slice(0, 10) || null;
+    const guardado = await escribir("actualizar el perfil", () =>
+      actualizarPerfil(updatedUser)
+    );
 
-    const payload = {
-      name: updatedUser.name,
-      birth_date: birth,
-    };
+    if (!guardado) return;
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .update(payload)
-      .eq("id", updatedUser.id)
-      .select("id, birth_date");
-
-    console.log("error", error);
-    console.log("data", data);
-
-    if (error) {
-      alert("Error actualizando perfil: " + error.message);
-      return;
-    }
-
-    console.log("update ok, retorno:", data); // puede ser null si RLS impide el select
-
+    // Se recarga todo en vez de tocar el estado local, y no por comodidad: el
+    // `select` de vuelta puede venir vacío aunque la escritura haya ido bien,
+    // porque la RLS de leer y la de escribir no son la misma política.
     await loadBaseData(currentUser!);
   };
 
 
-  // Supercoordinación → Coordinadores. Solo el coordinador general puede
-  // cambiar role y stage (RLS + trg_guard_profile_role_stage). Al quitar a un
-  // coordinador se le deja la etapa para que la siga viendo como catequista.
-  // Los filtros evitan tocar a un coordinador general o a alguien que ya no
-  // coordina esa etapa si la lista estaba desactualizada.
+  // Supercoordinación → Coordinadores. Quién puede cambiar el papel y la
+  // etapa lo decide la base de datos, no esto: ver la cabecera de
+  // src/app/equipo.ts.
   const setStageCoordinator = async (userId: string, stage: Stage, assign: boolean): Promise<boolean> => {
-    if (blockIfOffline(assign ? "asignar el coordinador" : "quitar el coordinador")) return false;
+    const updated = await escribir(
+      assign ? "asignar el coordinador" : "quitar el coordinador",
+      () => fijarCoordinadorDeEtapa(userId, stage, assign)
+    );
 
-    const query = assign
-      ? supabase
-          .from("profiles")
-          .update({ role: "coordinator", stage })
-          .eq("id", userId)
-          .or("role.eq.catechist,stage.not.is.null")
-      : supabase
-          .from("profiles")
-          .update({ role: "catechist" })
-          .eq("id", userId)
-          .eq("role", "coordinator")
-          .eq("stage", stage);
+    if (!updated) return false;
 
-    const { data, error } = await query.select("id, role, stage");
-
-    if (error) {
-      alert("Error cambiando el coordinador: " + error.message);
-      return false;
-    }
-    if (!data?.length) {
-      alert("No se ha podido cambiar: puede que ese perfil ya haya cambiado. Recarga la app y vuelve a intentarlo.");
-      return false;
-    }
-
-    const updated = data[0];
     const apply = (list: User[]) =>
       list.map(u =>
         u.id === updated.id
@@ -1364,45 +1306,27 @@ const App: React.FC = () => {
   };
 
   const addUser = async (input: { name: string; email: string; password: string; birthDate?: string; groupIds: string[] }) => {
-    if (blockIfOffline("crear el catequista")) return;
-    const payload = {
-      email: input.email,
-      password: input.password,
-      name: input.name,
-      birth_date: input.birthDate ?? null,
-      group_ids: input.groupIds ?? [],   // <-- CLAVE
-    };
+    const alta = await escribir("crear el catequista", () =>
+      crearUsuarioDelEquipo("Error creando catequista", {
+        email: input.email,
+        password: input.password,
+        name: input.name,
+        birthDate: input.birthDate,
+        groupIds: input.groupIds,
+      })
+    );
 
-    const res = await supabase.functions.invoke("create-catechist", { body: payload });
+    if (!alta) return;
 
-    if (res.error) {
-      let extra = "";
-      const anyErr: any = res.error;
-
-      if (anyErr?.context instanceof Response) {
-        try {
-          const txt = await anyErr.context.text();
-          extra = txt ? ` | body: ${txt}` : "";
-        } catch (e) {
-          extra = ` | (no pude leer body: ${String(e)})`;
-        }
-      }
-
-      alert(`Error creando catequista: ${res.error.name} - ${res.error.message}${extra}`);
-      return;
-    }
-
-    const newUserId = (res.data as any)?.userId || (res.data as any)?.id;
-    if (!newUserId) {
+    // Los vínculos con los grupos los escribe la edge function, no esto.
+    //
+    // Si falta el id o viene un aviso, el usuario existe igual: lo uno y lo
+    // otro pasan DESPUÉS de crearlo, así que en los dos casos se recarga.
+    if (!alta.userId) {
       alert("Usuario creado, pero no recibí su id desde create-catechist.");
-      await loadBaseData(currentUser!);
-      return;
+    } else if (alta.aviso) {
+      alert("Usuario creado con aviso: " + alta.aviso);
     }
-
-    // Ya no insertamos en group_catechist aquí: lo hace la Edge Function
-    // Si la Edge devuelve warn, lo mostramos:
-    const warn = (res.data as any)?.warn;
-    if (warn) alert("Usuario creado con aviso: " + warn);
 
     await loadBaseData(currentUser!);
   };
@@ -1411,15 +1335,11 @@ const App: React.FC = () => {
 
 
   const removeUser = async (id: string) => {
-    if (blockIfOffline("eliminar el catequista")) return;
-    const { data, error } = await supabase.functions.invoke("delete-user", {
-      body: { userId: id },
-    });
+    const borrado = await escribir("eliminar el catequista", () =>
+      borrarUsuarioDelEquipo(id)
+    );
 
-    if (error) {
-      alert("Error eliminando catequista: " + (error.message ?? "unknown"));
-      return;
-    }
+    if (!borrado) return;
 
     await loadBaseData(currentUser!);
   };
@@ -1450,15 +1370,11 @@ const App: React.FC = () => {
   // era lo que preguntaba `removeGroup` y no lo preguntaba nadie más.
 
   const resetPassword = async (userId: string, newPassword: string) => {
-    if (blockIfOffline("resetear la contraseña")) return;
-    const { error } = await supabase.functions.invoke("reset-password", {
-      body: { userId, newPassword },
-    });
+    const cambiada = await escribir("resetear la contraseña", () =>
+      cambiarContrasena(userId, newPassword)
+    );
 
-    if (error) {
-      alert("Error reseteando contraseña: " + (error.message ?? "unknown"));
-      return;
-    }
+    if (!cambiada) return;
 
     alert("Contraseña reseteada correctamente.");
   };
@@ -2107,36 +2023,36 @@ const App: React.FC = () => {
     }
 
     // ¿Hay ya un perfil con ese correo? Pasa si un intento anterior creó el
-    // usuario y se quedó sin vincular. Se reutiliza solo si es de la misma
-    // etapa y no es de otro monitor: así un correo escrito por error no
-    // vincula la ficha con otra persona.
-    const { data: existingRows, error: existingErr } = await supabase
-      .from("profiles")
-      .select("id, name, role, stage")
-      .eq("email", email)
-      .limit(1);
+    // usuario y se quedó sin vincular. Qué hacer con él lo decide
+    // `perfilParaMonitor`, que es puro y tiene sus cuatro casos probados.
+    const encontrado = await buscarPerfilPorCorreo(email);
 
-    if (existingErr) {
-      alert("Error comprobando si el correo ya está en uso: " + existingErr.message);
+    if (!encontrado.ok) {
+      alert(encontrado.error);
       return false;
     }
 
-    const existing = existingRows?.[0];
+    const queHacer = perfilParaMonitor(
+      encontrado.valor ?? null,
+      monitor.stage,
+      monitors.map(m => m.profileId),
+      email
+    );
 
-    if (existing) {
-      if (monitors.some(m => m.profileId === existing.id)) {
-        alert("Ese correo ya es el de otro monitor con acceso a la app.");
-        return false;
-      }
+    if (queHacer.clase === "de-otro-monitor") {
+      alert("Ese correo ya es el de otro monitor con acceso a la app.");
+      return false;
+    }
 
-      if (existing.stage !== monitor.stage) {
-        alert(
-          `Ese correo ya lo usa otro usuario de la app (${existing.name || email}). Usa otro correo.`
-        );
-        return false;
-      }
+    if (queHacer.clase === "de-otra-etapa") {
+      alert(
+        `Ese correo ya lo usa otro usuario de la app (${queHacer.nombre}). Usa otro correo.`
+      );
+      return false;
+    }
 
-      const linked = await linkMonitorProfile(monitorId, existing.id, email);
+    if (queHacer.clase === "reutilizable") {
+      const linked = await linkMonitorProfile(monitorId, queHacer.id, email);
 
       if (linked) {
         alert(
@@ -2147,46 +2063,36 @@ const App: React.FC = () => {
       return linked;
     }
 
-    const res = await supabase.functions.invoke("create-catechist", {
-      body: {
+    // Sin `escribir`: la puerta de offline ya está arriba, y este manejador
+    // devuelve `boolean` en vez de avisar y callarse.
+    const alta = await crearUsuarioDelEquipo(
+      "Error creando el usuario del monitor",
+      {
         email,
         password: input.password,
         name: monitor.name,
-        birth_date: monitor.birthDate || null,
-        group_ids: [],
+        birthDate: monitor.birthDate,
         // El coordinador general tiene que decir la etapa; al de la etapa se
         // le aplica la suya, que es la del monitor.
         stage: monitor.stage,
-      },
-    });
-
-    if (res.error) {
-      let extra = "";
-      const anyErr: any = res.error;
-
-      if (anyErr?.context instanceof Response) {
-        try {
-          const body = await anyErr.context.clone().json();
-          extra = body?.error ? `: ${body.error}` : "";
-        } catch {
-          extra = "";
-        }
       }
+    );
 
-      alert("Error creando el usuario del monitor" + extra);
+    if (!alta.ok) {
+      alert(alta.error);
       return false;
     }
 
-    const newUserId = (res.data as any)?.userId as string | undefined;
-
-    if (!newUserId) {
+    if (!alta.valor!.userId) {
       alert("Usuario creado, pero no se ha recibido su id. Vuelve a intentarlo con el mismo correo.");
       return false;
     }
 
+    const newUserId = alta.valor!.userId;
+
     const created: User = {
       id: newUserId,
-      name: monitor.name,
+      name: enMayusculas(monitor.name),
       email,
       role: "catechist",
       stage: monitor.stage,
@@ -2245,41 +2151,31 @@ const App: React.FC = () => {
   const createStageCoordinator = async (input: NewCoordinatorInput): Promise<boolean> => {
     if (blockIfOffline("crear el coordinador")) return false;
 
-    const res = await supabase.functions.invoke("create-catechist", {
-      body: {
-        email: input.email,
-        password: input.password,
-        name: input.name,
-        birth_date: input.birthDate || null,
-        role: "coordinator",
-        stage: input.stage,
-        group_ids: [],
-      },
+    // Sin `escribir`: la puerta de offline ya está arriba, y este manejador
+    // devuelve `boolean` en vez de avisar y callarse.
+    const alta = await crearUsuarioDelEquipo("Error al crear el coordinador", {
+      email: input.email,
+      password: input.password,
+      name: input.name,
+      birthDate: input.birthDate,
+      role: "coordinator",
+      stage: input.stage,
+      groupIds: [],
     });
 
-    if (res.error) {
-      let extra = "";
-      const anyErr: any = res.error;
-
-      if (anyErr?.context instanceof Response) {
-        try {
-          const body = await anyErr.context.clone().json();
-          extra = body?.error ? `: ${body.error}` : "";
-        } catch {
-          extra = "";
-        }
-      }
-
-      alert("Error al crear el coordinador" + extra);
+    if (!alta.ok) {
+      alert(alta.error);
       return false;
     }
 
-    const newUserId = (res.data as any)?.userId as string | undefined;
+    const newUserId = alta.valor!.userId;
 
     if (newUserId) {
       const created: User = {
         id: newUserId,
-        name: input.name,
+        // La base de datos lo va a poner en mayúsculas (trigger
+        // `trg_profiles_uppercase`), así que el estado local ya lo dice.
+        name: enMayusculas(input.name),
         email: input.email,
         role: "coordinator",
         stage: input.stage,
@@ -2420,7 +2316,6 @@ const App: React.FC = () => {
         onLogout={() => {
           void handleLogout();
         }}
-        onUpdateUser={updateUser}
       />
       <main className="flex-1 overflow-y-auto w-full">
         <AppHeader
@@ -2928,7 +2823,6 @@ const App: React.FC = () => {
               isOnline={isOnline}
               pushEnabled={pushEnabled}
               setPushEnabled={setPushEnabled}
-              onUpdateUser={updateUser}
             />
           )}
           </div>
