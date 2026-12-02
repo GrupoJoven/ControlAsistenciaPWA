@@ -8,7 +8,7 @@
  * pero el mapeo que hacían es el que se conserva.
  *
  * Esto es una prueba y no un chequeo de tipos a propósito: `tsc --noEmit` no
- * está en el build y tiene 169 errores previos. `npm test` sí corre.
+ * está en el build y tiene 168 errores previos. `npm test` sí corre.
  */
 
 import { describe, expect, it } from "vitest";

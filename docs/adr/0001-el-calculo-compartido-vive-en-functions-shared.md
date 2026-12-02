@@ -1,7 +1,10 @@
 # ADR 0001 — El cálculo compartido vive en `supabase/functions/_shared/`
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada (implementación pendiente)
+- **Estado:** aceptada y aplicada tres veces: `_shared/asistencia.ts`,
+  `_shared/curso.ts` y `_shared/informe.ts`, que la app importa desde
+  `src/domain/asistencia.ts`, `src/utils/academicYear.ts` y
+  `src/domain/informe.ts`
 
 ## Contexto
 

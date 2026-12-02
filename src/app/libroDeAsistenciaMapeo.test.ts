@@ -8,7 +8,7 @@
  * `loaders.ts`, y están aquí para eso.
  *
  * Esto es una prueba y no un chequeo de tipos a propósito: `tsc --noEmit` no
- * está en el build y tiene 169 errores previos, así que un error de tipos aquí
+ * está en el build y tiene 168 errores previos, así que un error de tipos aquí
  * no lo vería nadie. `npm test` sí corre.
  */
 

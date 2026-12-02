@@ -7,7 +7,7 @@
  * `supabase.from("students")` en un componente no se lo va a decir nadie.
  *
  * Un chequeo de tipos no sirve de puerta en este proyecto: `tsc --noEmit` no
- * está en el build y arrastra 169 errores previos, así que un error más no lo
+ * está en el build y arrastra 168 errores previos, así que un error más no lo
  * vería nadie. `npm test` sí corre.
  *
  * ## Qué afirma esto exactamente
