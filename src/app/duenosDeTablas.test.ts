@@ -55,6 +55,7 @@ const DUENOS: Record<string, string> = {
   group_catechist: "src/app/grupos.ts",
   class_days: "src/app/calendarios.ts",
   monitor_activity_days: "src/app/calendarios.ts",
+  monitors: "src/app/monitores.ts",
 };
 
 /**

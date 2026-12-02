@@ -1,8 +1,8 @@
 # ADR 0002 — Un módulo por tabla, que devuelve `Resultado` y no avisa
 
 - **Fecha:** 1 de diciembre de 2026
-- **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos
-  y a los calendarios, pendiente en las demás entidades
+- **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
+  a los calendarios y a los monitores, pendiente en las demás entidades
 
 ## Contexto
 
@@ -80,7 +80,7 @@ Dos cosas que esa tanda añade a las cuatro reglas:
 Y una prueba nueva sostiene la regla 4, que hasta ahora era un `grep` a mano:
 `src/app/duenosDeTablas.test.ts` recorre el cliente y afirma que cada tabla con
 dueño solo la toca su módulo. **Las entidades que faltan añaden su línea ahí**:
-censo ✓, asistencia ✓, grupos ✓, calendarios ✓, equipo, agenda, monitores, más
+censo ✓, asistencia ✓, grupos ✓, calendarios ✓, monitores ✓, equipo, agenda, más
 `incidents`, `mass_services` y `monthly_reports`, que viven solo en componentes.
 
 ## La tercera tanda: los grupos
@@ -131,6 +131,28 @@ Dos cosas más:
     `toggleCalendarDay` pasa de 55 líneas a 8. Las dos consultas siguen siendo
     dos, cada una con su propio fallo, porque la RLS le da a un catequista cero
     días de actividad y eso no puede llevarse sus días lectivos.
+
+## La quinta tanda: los monitores
+
+`src/app/monitores.ts` es dueño de `monitors`. Nueve escrituras en `App.tsx`,
+el mapeo tres veces y la lista de columnas tres veces. Dos cosas que añade:
+
+12. **Que el módulo no avise no es una regla de estilo, es lo que permite esto.**
+    Dos de las nueve escrituras avisan con `console.warn` y no con `alert`,
+    porque pasan de refilón al nombrar o quitar un coordinador y no deben
+    interrumpir esa operación. Con el módulo devolviendo `Resultado`, quien
+    llama decide si eso se grita o se susurra, y las dos conviven sin un
+    parámetro que diga "esta vez no avises". Lo mismo con `linkMonitorProfile`,
+    que no pasa por `escribir` porque va dentro de una operación que ya cruzó
+    la puerta de la conexión.
+13. **Una regla que SQL hace cumplir puede tener copia en el cliente, si se
+    dice por qué.** El nombre en mayúsculas lo pone un trigger
+    (`monitors_name_upper.sql`), que es el sitio canónico por el criterio del
+    ADR-0001. La copia del cliente (`toMonitorName`) se conserva porque en la
+    edición **no se relee la fila**: sin ella, el estado local mostraría el
+    nombre sin convertir hasta la siguiente carga. En el alta sí se relee, así
+    que ahí es redundante. Por eso la escritura devuelve el nombre que ha
+    escrito, en vez de dejar que quien llama lo recalcule.
 
 ## Consecuencias
 
@@ -185,6 +207,14 @@ también.** Antes decían "Error asignando catequista" y "Error desasignando
 catequista" por un lado y "Error actualizando grupos (insert/delete)" por otro,
 y sin conexión decían tres cosas distintas. Ahora hay un camino y un texto. Es
 la consecuencia de la decisión, no un descuido.
+
+**Subir una foto al Storage sigue copiado en tres sitios, y no se arregla
+aquí.** Validar el tipo y el tamaño, construir la ruta y subir al bucket está
+en `changeMonitorPhoto`, en `CatechistManager` y en `StudentList`. Es el bucket
+`media`, no una tabla: otro eje, otro criterio, y meterlo en una de estas
+tandas la haría imposible de comprobar con "los números no cambian". Lo que sí
+es de cada módulo es guardar la **ruta** (`guardarFotoDeAlumno`,
+`guardarFotoDeMonitor`).
 
 **Las vistas `v_catechist_attendance_norm` y
 `v_catechist_attendance_events_norm` siguen en la base de datos y la app ya no

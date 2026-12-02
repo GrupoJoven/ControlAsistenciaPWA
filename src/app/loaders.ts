@@ -2,16 +2,13 @@ import { supabase } from "../lib/supabaseClient";
 import { signMediaUrl } from "../lib/media";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import { SchoolName } from "../types/app";
-import { User, ParishEvent, Student } from "../../types";
+import { User, ParishEvent } from "../../types";
 import {
   EventStage,
-  MonitorStage,
   Stage,
-  isMonitorStage,
   toCountsForAttendance,
   toEventGrade,
 } from "../utils/stages";
-import type { Monitor, MonitorRole } from "../utils/monitors";
 
 
 export const loadSchoolNames = async (): Promise<SchoolName[]> => {
@@ -173,58 +170,8 @@ export const loadEvents = async (): Promise<ParishEvent[]> => {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Monitores de comunión y postcomunión
+// Los monitores ya no están aquí
 //
-// RLS ya filtra por etapa: un coordinador de comunión solo recibe lo de
-// comunión y el general, las dos. Un catequista no recibe nada, así que estas
-// cargas devuelven listas vacías y no estorban.
+// `loadMonitors` es ahora `leerMonitores` en src/app/monitores.ts, junto a las
+// nueve escrituras de la misma tabla y al mapeo que las tres compartían.
 // ---------------------------------------------------------------------------
-
-const MONITOR_COLUMNS =
-  "id, stage, name, email, phone, birth_date, photo_path, role, active, profile_id, notes";
-
-export const loadMonitors = async (): Promise<Monitor[]> => {
-  let monitors: Monitor[] = [];
-
-  try {
-    const { data, error } = await supabase
-      .from("monitors")
-      .select(MONITOR_COLUMNS)
-      .order("name", { ascending: true });
-
-    if (error) throw error;
-
-    monitors = await Promise.all(
-      (data ?? []).map(async (row: any): Promise<Monitor> => ({
-        id: row.id,
-        stage: row.stage as MonitorStage,
-        name: row.name ?? "",
-        email: row.email ?? "",
-        phone: row.phone ?? "",
-        birthDate: row.birth_date ? String(row.birth_date).slice(0, 10) : "",
-        photoPath: row.photo_path ?? null,
-        photo: await signMediaUrl(row.photo_path),
-        role: (row.role as MonitorRole) ?? "monitor",
-        active: row.active !== false,
-        profileId: row.profile_id ?? null,
-        notes: row.notes ?? "",
-        attendanceHistory: [],
-      }))
-    );
-
-    // La foto firmada caduca, así que la caché guarda la ruta y no la URL.
-    await saveOfflineData(
-      "monitors",
-      monitors.map((monitor) => ({ ...monitor, photo: "" }))
-    );
-  } catch (error) {
-    console.warn("No se pudieron cargar los monitores desde Supabase, intentando offline", error);
-
-    const cached = await getOfflineData<Monitor[]>("monitors");
-
-    monitors = (cached?.data ?? []).filter((monitor) => isMonitorStage(monitor.stage));
-  }
-
-  return monitors;
-};
-

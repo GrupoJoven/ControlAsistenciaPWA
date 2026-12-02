@@ -48,6 +48,11 @@ los niños.
 Quien lleva comunión o postcomunión. **No es un perfil de la app**: vive en la
 tabla `monitors` y puede no tener cuenta. Por eso los eventos específicos, que se
 dirigen a una lista de perfiles invitados, nunca le aplican.
+Si llega a tener cuenta, `monitors.profile_id` la señala, y es lo que le permite
+conservar su historial. Su dueño en el cliente es `src/app/monitores.ts`.
+El nombre se guarda **en mayúsculas**, y de eso se encarga un trigger
+(`monitors_name_upper.sql`); `toMonitorName` es la copia del cliente, que existe
+para que el estado local coincida sin volver a leer la fila.
 
 **Coordinador de etapa / coordinador general**
 El de etapa lleva una (`profiles.stage`); el general no tiene etapa y lleva

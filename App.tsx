@@ -21,7 +21,6 @@ import {
   loadProfiles,
   loadSchoolNames,
   loadEvents,
-  loadMonitors,
 
 } from "./src/app/loaders";
 
@@ -57,6 +56,17 @@ import {
   calendarioDe,
   leerCalendarios,
 } from "./src/app/calendarios";
+import {
+  actualizarMonitor,
+  borrarMonitor,
+  crearFichaDeCoordinador,
+  crearMonitor,
+  guardarFotoDeMonitor,
+  leerMonitores,
+  marcarFichaDeCoordinador,
+  quitarRolDeCoordinador,
+  vincularConPerfil,
+} from "./src/app/monitores";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
 
@@ -97,7 +107,6 @@ import {
   MonitorSlot,
   getMeetingsForStage,
   getMonitorStageConfig,
-  toMonitorName,
 } from './src/utils/monitors';
 import { CASILLAS_CATEQUESIS } from './src/domain/asistencia';
 import {
@@ -586,7 +595,7 @@ const App: React.FC = () => {
     );
     const pEventos = loadEvents();
     const pCalendarios = leerCalendarios();
-    const pMonitores = loadMonitors();
+    const pMonitores = leerMonitores();
     const pAsistenciaMonitores = sinRechazoSuelto(leerAsistenciaDeMonitores());
     // Se carga el histórico ENTERO, no solo el de hoy: el pase de lista de un
     // evento de la agenda (y el % de asistencia) necesita los de cualquier
@@ -1327,13 +1336,12 @@ const App: React.FC = () => {
         const own = monitors.find(m => m.profileId === userId);
 
         if (own) {
-          const { error: roleErr } = await supabase
-            .from("monitors")
-            .update({ role: "monitor" })
-            .eq("id", own.id);
+          // También con `console.warn`: pasa de refilón al quitarle la
+          // coordinación a alguien y no debe interrumpir.
+          const quitado = await quitarRolDeCoordinador(own.id);
 
-          if (roleErr) {
-            console.warn("No se pudo quitar el rol de coordinador de la ficha de monitor", roleErr);
+          if (!quitado.ok) {
+            console.warn(quitado.error);
           } else {
             setMonitors(prev =>
               prev.map(m => (m.id === own.id ? { ...m, role: "monitor" } : m))
@@ -2090,91 +2098,40 @@ const App: React.FC = () => {
   };
 
   const addMonitor = async (input: NewMonitorInput): Promise<boolean> => {
-    if (blockIfOffline("añadir el monitor")) return false;
+    const creado = await escribir("añadir el monitor", () => crearMonitor(input));
 
-    const { data, error } = await supabase
-      .from("monitors")
-      .insert({
-        stage: input.stage,
-        // El nombre va en mayúsculas. Lo impone también un trigger de la BD
-        // (monitors_name_upper.sql); aquí se hace para que lo que se guarda en
-        // el estado local sea ya lo mismo que hay en la tabla.
-        name: toMonitorName(input.name),
-        email: input.email || null,
-        phone: input.phone || null,
-        birth_date: input.birthDate || null,
-        notes: input.notes || null,
-      })
-      .select("id, stage, name, email, phone, birth_date, photo_path, role, active, profile_id, notes")
-      .single();
+    if (!creado) return false;
 
-    if (error) {
-      alert("Error al añadir el monitor: " + error.message);
-      return false;
-    }
-
-    setMonitors(prev => [
-      ...prev,
-      {
-        id: data.id,
-        stage: data.stage as MonitorStage,
-        name: data.name ?? "",
-        email: data.email ?? "",
-        phone: data.phone ?? "",
-        birthDate: data.birth_date ? String(data.birth_date).slice(0, 10) : "",
-        photoPath: data.photo_path ?? null,
-        photo: "",
-        role: (data.role as Monitor["role"]) ?? "monitor",
-        active: data.active !== false,
-        profileId: data.profile_id ?? null,
-        notes: data.notes ?? "",
-        attendanceHistory: [],
-      },
-    ]);
+    setMonitors(prev => [...prev, creado]);
 
     return true;
   };
 
   const updateMonitor = async (monitor: Monitor): Promise<boolean> => {
-    if (blockIfOffline("guardar el monitor")) return false;
+    // Se parchea con el nombre que ha escrito el módulo, no recalculándolo:
+    // aquí no se relee la fila (ver monitoresMapeo.ts).
+    const guardado = await escribir("guardar el monitor", () =>
+      actualizarMonitor(monitor)
+    );
 
-    const { error } = await supabase
-      .from("monitors")
-      .update({
-        stage: monitor.stage,
-        name: toMonitorName(monitor.name),
-        email: monitor.email || null,
-        phone: monitor.phone || null,
-        birth_date: monitor.birthDate || null,
-        notes: monitor.notes || null,
-        active: monitor.active,
-      })
-      .eq("id", monitor.id);
-
-    if (error) {
-      alert("Error al guardar el monitor: " + error.message);
-      return false;
-    }
+    if (!guardado) return false;
 
     setMonitors(prev =>
-      prev.map(m =>
-        m.id === monitor.id ? { ...m, ...monitor, name: toMonitorName(monitor.name) } : m
-      )
+      prev.map(m => (m.id === monitor.id ? { ...m, ...monitor, name: guardado.name } : m))
     );
+
     return true;
   };
 
   const removeMonitor = async (monitorId: string): Promise<boolean> => {
-    if (blockIfOffline("eliminar el monitor")) return false;
+    const borrado = await escribir("eliminar el monitor", () =>
+      borrarMonitor(monitorId)
+    );
 
-    const { error } = await supabase.from("monitors").delete().eq("id", monitorId);
+    if (!borrado) return false;
 
-    if (error) {
-      alert("Error al eliminar el monitor: " + error.message);
-      return false;
-    }
+    setMonitors(prev => quitar(prev, monitorId));
 
-    setMonitors(prev => prev.filter(m => m.id !== monitorId));
     return true;
   };
 
@@ -2182,15 +2139,11 @@ const App: React.FC = () => {
     if (blockIfOffline("cambiar la foto del monitor")) return;
 
     if (!file) {
-      const { error } = await supabase
-        .from("monitors")
-        .update({ photo_path: null })
-        .eq("id", monitorId);
+      const quitada = await escribir("cambiar la foto del monitor", () =>
+        guardarFotoDeMonitor(monitorId, null)
+      );
 
-      if (error) {
-        alert("Error al quitar la foto: " + error.message);
-        return;
-      }
+      if (quitada === null) return;
 
       setMonitors(prev =>
         prev.map(m => (m.id === monitorId ? { ...m, photo: "", photoPath: null } : m))
@@ -2208,6 +2161,9 @@ const App: React.FC = () => {
       return;
     }
 
+    // La subida al bucket se queda aquí: es del Storage, no de la tabla. El
+    // mismo trozo está en StudentList y en CatechistManager -- tres copias,
+    // anotadas en el ADR-0002 como candidata propia.
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
     const path = `monitors/${monitorId}/avatar.${ext}`;
 
@@ -2220,15 +2176,11 @@ const App: React.FC = () => {
       return;
     }
 
-    const { error: dbErr } = await supabase
-      .from("monitors")
-      .update({ photo_path: path })
-      .eq("id", monitorId);
+    const guardada = await escribir("cambiar la foto del monitor", () =>
+      guardarFotoDeMonitor(monitorId, path)
+    );
 
-    if (dbErr) {
-      alert("Imagen subida, pero no se pudo guardar en la ficha: " + dbErr.message);
-      return;
-    }
+    if (!guardada) return;
 
     const preview = URL.createObjectURL(file);
 
@@ -2243,17 +2195,13 @@ const App: React.FC = () => {
     profileId: string,
     email: string
   ): Promise<boolean> => {
-    const { error } = await supabase
-      .from("monitors")
-      .update({ profile_id: profileId, email })
-      .eq("id", monitorId);
+    // Sin `escribir`: esto va dentro de `promoteMonitorToUser`, que ya ha
+    // pasado por la puerta de la conexión y ya ha creado el usuario. Avisa
+    // igual, porque el aviso explica cómo reintentarlo.
+    const vinculado = await vincularConPerfil(monitorId, profileId, email);
 
-    if (error) {
-      alert(
-        "El usuario existe, pero no se ha podido vincular con la ficha del monitor: " +
-          error.message +
-          "\n\nVuelve a intentarlo con el mismo correo: se reconocerá el usuario ya creado."
-      );
+    if (!vinculado.ok) {
+      alert(vinculado.error);
       return false;
     }
 
@@ -2400,14 +2348,15 @@ const App: React.FC = () => {
   const ensureCoordinatorMonitorRow = async (user: Pick<User, "id" | "name" | "email" | "birthDate">, stage: MonitorStage) => {
     const existing = monitors.find(m => m.profileId === user.id);
 
+    // Las dos escrituras avisan con `console.warn` y no con `alert`, y por eso
+    // no pasan por `escribir`: esto ocurre de refilón al nombrar o quitar un
+    // coordinador, y no debe interrumpir esa operación. Es lo que había, y es
+    // la razón de que el módulo devuelva `Resultado` en vez de avisar él.
     if (existing) {
-      const { error } = await supabase
-        .from("monitors")
-        .update({ role: "coordinator", stage, active: true })
-        .eq("id", existing.id);
+      const marcada = await marcarFichaDeCoordinador(existing.id, stage);
 
-      if (error) {
-        console.warn("No se pudo marcar la ficha de monitor del coordinador", error);
+      if (!marcada.ok) {
+        console.warn(marcada.error);
         return;
       }
 
@@ -2419,42 +2368,14 @@ const App: React.FC = () => {
       return;
     }
 
-    const { data, error } = await supabase
-      .from("monitors")
-      .insert({
-        stage,
-        name: toMonitorName(user.name),
-        email: user.email || null,
-        birth_date: user.birthDate || null,
-        role: "coordinator",
-        profile_id: user.id,
-      })
-      .select("id, stage, name, email, phone, birth_date, photo_path, role, active, profile_id, notes")
-      .single();
+    const creada = await crearFichaDeCoordinador(user, stage);
 
-    if (error) {
-      console.warn("No se pudo crear la ficha de monitor del coordinador", error);
+    if (!creada.ok) {
+      console.warn(creada.error);
       return;
     }
 
-    setMonitors(prev => [
-      ...prev,
-      {
-        id: data.id,
-        stage: data.stage as MonitorStage,
-        name: data.name ?? "",
-        email: data.email ?? "",
-        phone: data.phone ?? "",
-        birthDate: data.birth_date ? String(data.birth_date).slice(0, 10) : "",
-        photoPath: data.photo_path ?? null,
-        photo: "",
-        role: "coordinator",
-        active: data.active !== false,
-        profileId: data.profile_id ?? null,
-        notes: data.notes ?? "",
-        attendanceHistory: [],
-      },
-    ]);
+    setMonitors(prev => [...prev, creada.valor!]);
   };
 
   /**
