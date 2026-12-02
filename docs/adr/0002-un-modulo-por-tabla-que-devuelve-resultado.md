@@ -3,6 +3,14 @@
 - **Fecha:** 1 de diciembre de 2026
 - **Estado:** aceptada; aplicada al censo, al libro de asistencia, a los grupos,
   a los calendarios y a los monitores, pendiente en las demás entidades
+- **Comprobado a mano el 2 de diciembre de 2026**, con la app corriendo y las
+  cinco tandas ya en producción: las 37 comprobaciones de
+  `docs/pruebas-manuales.html`, todas en verde. Entre ellas las tres que
+  ninguna prueba automática alcanza: que la puerta única del render no deja
+  ninguna vista en blanco en ninguno de los cuatro perfiles, que leer las
+  tablas de asistencia en vez de las vistas `*_norm` no cambia qué filas se
+  ven (`security_invoker`), y que una copia offline de antes del refactor
+  sigue sirviendo porque las claves de caché no cambiaron.
 
 ## Contexto
 

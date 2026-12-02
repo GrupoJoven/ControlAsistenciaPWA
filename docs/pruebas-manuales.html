@@ -1,0 +1,590 @@
+<title>Repaso manual del refactor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Lista de comprobación: una columna de bloques, cada bloque con su cabecera
+     pegajosa de progreso. Paleta tomada de la propia app: índigo para lo que
+     cuenta, ámbar para lo que avisa, pizarra para el fondo. */
+  :root {
+    --bg: #f7f8fa;
+    --panel: #ffffff;
+    --fg: #1a1d26;
+    --fg-soft: #5b6273;
+    --fg-faint: #8a91a3;
+    --line: #e2e5ec;
+    --accent: #4f46e5;
+    --accent-soft: #eef0fe;
+    --warn: #b45309;
+    --warn-soft: #fef5e6;
+    --ok: #15803d;
+    --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-head: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #13151c;
+      --panel: #1b1e28;
+      --fg: #e9ebf2;
+      --fg-soft: #a3aabc;
+      --fg-faint: #767d90;
+      --line: #2c3140;
+      --accent: #8b85f5;
+      --accent-soft: #23243a;
+      --warn: #e0a955;
+      --warn-soft: #2e2617;
+      --ok: #5fc98a;
+      color-scheme: dark;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #13151c;
+    --panel: #1b1e28;
+    --fg: #e9ebf2;
+    --fg-soft: #a3aabc;
+    --fg-faint: #767d90;
+    --line: #2c3140;
+    --accent: #8b85f5;
+    --accent-soft: #23243a;
+    --warn: #e0a955;
+    --warn-soft: #2e2617;
+    --ok: #5fc98a;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 50rem;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 2.5rem 4rem;
+  }
+
+  header h1 {
+    font-family: var(--font-head);
+    font-size: clamp(1.6rem, 5vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-wrap: balance;
+    margin: 0 0 0.6rem;
+  }
+
+  header p {
+    margin: 0 0 0.9rem;
+    color: var(--fg-soft);
+    max-width: 62ch;
+  }
+
+  .commits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-block: 1rem 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .commits li {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 3px;
+    padding: 0.2rem 0.45rem;
+    font-weight: 600;
+  }
+
+  .total {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-block: 1.6rem 0;
+    padding-block: 0.9rem;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total strong {
+    font-family: var(--font-head);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .total span { color: var(--fg-soft); font-size: 0.88rem; }
+
+  .total button {
+    margin-left: auto;
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--fg-soft);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+  }
+
+  .total button:hover { color: var(--fg); border-color: var(--fg-faint); }
+
+  section {
+    margin-block: 2.2rem 0;
+  }
+
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.3rem;
+  }
+
+  .sec-head h2 {
+    font-family: var(--font-head);
+    font-size: 1.12rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  .count {
+    font-size: 0.78rem;
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sec-why {
+    color: var(--fg-soft);
+    font-size: 0.9rem;
+    margin: 0 0 0.85rem;
+    max-width: 62ch;
+  }
+
+  ol.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+
+  .item {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 0.7rem 0.85rem;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.7rem;
+    align-items: start;
+  }
+
+  .item.flag { border-left: 3px solid var(--warn); }
+
+  .item input[type="checkbox"] {
+    grid-row: 1 / span 3;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0.22rem 0 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex: none;
+  }
+
+  .item label { cursor: pointer; font-weight: 500; }
+
+  .item.done label { color: var(--fg-faint); text-decoration: line-through; }
+
+  .expect, .risk {
+    font-size: 0.86rem;
+    color: var(--fg-soft);
+    min-width: 0;
+  }
+
+  .expect b { font-weight: 600; color: var(--fg); }
+
+  .risk {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-radius: 5px;
+    padding: 0.35rem 0.5rem;
+    margin-top: 0.35rem;
+  }
+
+  .risk b { font-weight: 700; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 3px;
+    padding: 0.05em 0.3em;
+  }
+
+  .risk code { background: rgba(0, 0, 0, 0.07); color: inherit; }
+
+  footer {
+    margin-block: 2.8rem 0;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+    color: var(--fg-soft);
+    font-size: 0.88rem;
+    max-width: 62ch;
+  }
+
+  footer h3 {
+    font-family: var(--font-head);
+    font-size: 0.95rem;
+    margin: 0 0 0.4rem;
+    color: var(--fg);
+  }
+
+  input:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .item { transition: border-color 0.15s ease; }
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Repaso manual del refactor</h1>
+    <p>Seis commits han movido todas las escrituras de la app a módulos con dueño. Las 197 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que falta por comprobar, en orden: primero lo que rompería la app entera.</p>
+    <ul class="commits">
+      <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li>
+    </ul>
+    <div class="total">
+      <strong id="hecho">0</strong>
+      <span>de <span id="totales">0</span> comprobadas</span>
+      <button type="button" id="limpiar">Empezar de nuevo</button>
+    </div>
+  </header>
+
+  <section data-sec>
+    <div class="sec-head"><h2>1 · La puerta del render</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Antes, cada bloque de vista comprobaba los permisos a mano, y en nueve vistas no los comprobaba nadie. Ahora hay una sola puerta que envuelve el render entero. Si dijera «no» a una vista que el menú sí ofrece, saldría una <b>pantalla en blanco</b>. Es lo único de todo el refactor que puede dejar la app inservible, así que va primero.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c1">
+        <label for="c1">Entra como catequista y abre <em>todas</em> las entradas de su menú</label>
+        <p class="expect">Deben ser <b>11</b> y las once deben pintar algo.</p>
+        <p class="risk"><b>Lo más probable que falle.</b> Las pruebas fijan lo que contesta <code>canSeeView</code>, no lo que monta React. Si una sale en blanco, dime cuál.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c2">
+        <label for="c2">Lo mismo como coordinador de comunión o postcomunión</label>
+        <p class="expect">Deben ser <b>10</b>.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c3">
+        <label for="c3">Lo mismo como coordinador de preconfirmación o confirmación</label>
+        <p class="expect">Deben ser <b>20</b>.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c4">
+        <label for="c4">Lo mismo como coordinador general</label>
+        <p class="expect">Deben ser <b>25</b>. Es quien más vistas tiene y quien antes podía entrar en las nueve sin comprobar.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c5">
+        <label for="c5">Al iniciar sesión, mira en qué pantalla cae cada perfil</label>
+        <p class="expect">La <b>primera entrada de su propio menú</b>, no siempre el resumen. Antes era siempre el resumen, incluso para quien no lo tiene.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>2 · Pasar lista</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Es lo que más se usa al día y donde más código se ha movido: la regla de «no pisar la otra casilla» estaba escrita tres veces y ahora está una. Después de cada marca, <b>recarga</b>: lo que importa es que persista, no que se pinte.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c6">
+        <label for="c6">A un alumno, marca catequesis y luego misa</label>
+        <p class="expect">La primera <b>no se borra</b> al marcar la segunda. Recarga y comprueba que siguen las dos.</p>
+        <p class="risk">Es la regla que concentra el commit <code>3b20e71</code>. Si esto falla, falla para alumnos, catequistas y monitores a la vez.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c7">
+        <label for="c7">Corrige un día pasado desde el histórico del alumno</label>
+        <p class="expect">Se guarda en la fecha que elegiste, no en hoy.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c8">
+        <label for="c8">A un catequista, marca catequesis y misa de un día</label>
+        <p class="expect">Igual que con el alumno: una no pisa la otra.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c9">
+        <label for="c9">A un monitor de <em>comunión</em>, marca la actividad</label>
+        <p class="expect">Solo hay una casilla. Debe guardarse y la misa queda vacía.</p>
+        <p class="risk">Comunión no tiene misa, y eso ya no es un caso especial en el código: sale de la configuración de casillas de la etapa. Si algo se derivó mal, es aquí.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c10">
+        <label for="c10">A un monitor de <em>postcomunión</em>, marca actividad y misa</label>
+        <p class="expect">Las dos casillas, y una no pisa la otra.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c11">
+        <label for="c11">Marca la asistencia a un evento de la agenda</label>
+        <p class="expect">Se guarda con la fecha <b>del evento</b>, no la de hoy. Recarga y comprueba que sigue marcado.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c12">
+        <label for="c12">Marca la asistencia a una reunión de monitores</label>
+        <p class="expect">Lo mismo.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c13">
+        <label for="c13">Abre la ficha de un catequista en la pantalla del equipo</label>
+        <p class="expect">Debe cargar su histórico completo, con las ausencias rellenadas en los días lectivos sin registro. Guarda y vuelve a abrirla.</p>
+        <p class="risk">Esta pantalla leía una vista de la base de datos (<code>v_catechist_attendance_norm</code>) y ahora lee la tabla. Las políticas son las mismas por <code>security_invoker</code>, pero eso lo he leído en el SQL, no lo he visto funcionar.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c14">
+        <label for="c14">Mira un porcentaje que te suene y compáralo con lo que recordabas</label>
+        <p class="expect">Los números <b>no deben cambiar</b>. Es el criterio de todo el refactor.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>3 · Catecúmenos</h2><span class="count" data-count></span></div>
+    <p class="sec-why">El mapeo de la tabla <code>students</code> estaba en tres sitios y ya era distinto en cada uno. Y la foto la escribían dos sitios a la vez.</p>
+    <ol class="items">
+      <li class="item">
+        <input type="checkbox" id="c15">
+        <label for="c15">Da de alta un alumno, con su DNI</label>
+        <p class="expect">Aparece en la lista con todos sus datos.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c16">
+        <label for="c16">Edítalo: cambia nombre, correo y grupo</label>
+        <p class="expect">Se guarda. El <b>DNI no se puede editar</b>, y eso es a propósito.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c17">
+        <label for="c17">Guarda uno <em>sin colegio</em></label>
+        <p class="expect">Ni falla ni aparece «null» en ninguna pantalla.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c18">
+        <label for="c18">Súbele una foto, recarga, y quítasela</label>
+        <p class="expect">Se ve después de recargar (la URL va firmada) y al quitarla desaparece.</p>
+        <p class="risk">Es el camino donde había dos escritores de la misma fila que solo no se pisaban por suerte.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c19">
+        <label for="c19">Dale de baja</label>
+        <p class="expect">Desaparece de la lista.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>4 · Grupos</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Aquí está el único cambio de comportamiento buscado de todo el refactor: asignar un catequista a un grupo ya <b>no recarga la aplicación entera</b>. Antes se volvía a traer todo, incluidos los miles de registros de asistencia, para enterarse de una fila.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c20">
+        <label for="c20">En la pantalla de grupos, marca y desmarca un catequista</label>
+        <p class="expect">El contador «<b>N catequistas asignados</b>» cambia al instante, y sin el parpadeo de la recarga. Recarga tú y comprueba que quedó guardado.</p>
+        <p class="risk">Seguí a mano la cadena de memos que recalcula los catequistas de cada grupo y las etapas del catequista. Una cadena de memos seguida a mano es justo lo que conviene ver funcionando.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c21">
+        <label for="c21">Cambia los grupos de un catequista desde la pantalla del equipo</label>
+        <p class="expect">Es la otra vía al mismo sitio, y ahora las dos pasan por el mismo camino.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c22">
+        <label for="c22">Asígnate a ti mismo un grupo, y después quítatelo</label>
+        <p class="expect">El grupo que tienes abierto se ajusta en vez de quedarse señalando a uno que ya no llevas.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c23">
+        <label for="c23">Renombra un grupo de «1º PRECONFIRMACIÓN» a «1º CONFIRMACIÓN»</label>
+        <p class="expect">Debe <b>cambiar de etapa</b>: aparecer con los de confirmación y seguir su calendario. Déjalo luego como estaba.</p>
+        <p class="risk">La etapa es una columna que genera la base de datos a partir del nombre, y el cliente tenía tres reservas distintas para ese valor. Ahora tiene una.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c24">
+        <label for="c24">Importa un grupo desde fichero</label>
+        <p class="expect">Crea grupo, catequistas y alumnos de golpe, y <b>sí recarga</b>, eso es a propósito. El resumen del final debe dar los números correctos.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>5 · Calendarios</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Las cuatro etapas llevan su calendario y antes eran dos estados separados con un apaño que los unía. Ahora es uno.</p>
+    <ol class="items">
+      <li class="item">
+        <input type="checkbox" id="c25">
+        <label for="c25">Marca y desmarca un día lectivo de preconfirmación</label>
+        <p class="expect">El de <b>confirmación no se mueve</b>. Recarga y comprueba.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c26">
+        <label for="c26">Como coordinador general, toca los cuatro calendarios</label>
+        <p class="expect">Cada etapa escribe en el suyo. Los dos de monitores van a otra tabla que los de catequesis, y de eso ya no se entera la pantalla.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c27">
+        <label for="c27">Añade un día lectivo pasado y mira un porcentaje</label>
+        <p class="expect">Debe <b>bajar</b>, porque un día lectivo sin registro cuenta como ausencia. Quítalo después y debe volver.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>6 · Monitores</h2><span class="count" data-count></span></div>
+    <p class="sec-why">Nueve escrituras, y el mapeo estaba tres veces con dos diferencias reales entre las copias. Un monitor no es un usuario de la app, salvo que se le dé acceso.</p>
+    <ol class="items">
+      <li class="item flag">
+        <input type="checkbox" id="c28">
+        <label for="c28">Da de alta un monitor escribiendo el nombre <em>en minúsculas</em></label>
+        <p class="expect">Aparece <b>EN MAYÚSCULAS</b> sin recargar.</p>
+        <p class="risk">Las mayúsculas las pone un trigger de la base de datos y también el cliente. En el alta la fila se relee, así que debería venir ya convertida.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c29">
+        <label for="c29">Edítalo y escribe el nombre otra vez en minúsculas</label>
+        <p class="expect">Igual: <b>MAYÚSCULAS sin recargar</b>.</p>
+        <p class="risk">Este es el caso distinto: al editar <em>no</em> se relee la fila, así que aquí la conversión la hace el cliente. Si falla uno de los dos, es este.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c30">
+        <label for="c30">Súbele una foto y quítasela</label>
+        <p class="expect">Se ve, y al quitarla desaparece.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c31">
+        <label for="c31">Desactívalo y vuelve a activarlo; luego dale de baja</label>
+        <p class="expect">Deja de contar como activo, y la baja lo quita.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c32">
+        <label for="c32">Nombra coordinador a alguien de comunión, y después quítaselo</label>
+        <p class="expect">Al nombrarlo se le crea (o se reutiliza) su ficha de monitor, para poder pasarle lista; al quitárselo, la ficha vuelve a ser de monitor normal. Si ya era monitor, <b>conserva su historial</b>.</p>
+        <p class="risk">Son las dos escrituras que avisan por consola y no con un aviso en pantalla, porque pasan de refilón. Si fallan, fallan en silencio: mira la consola del navegador mientras lo haces.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c33">
+        <label for="c33">Dale acceso a la app a un monitor</label>
+        <p class="expect">Se le crea el usuario y su ficha queda vinculada, así que <b>no pierde su historial</b> de asistencia.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section data-sec>
+    <div class="sec-head"><h2>7 · Los bordes</h2><span class="count" data-count></span></div>
+    <p class="sec-why">La puerta de «sin conexión» y las copias que permiten abrir la app sin internet pasaron de estar repetidas en cada manejador a estar en un sitio. Y el informe mensual es el único que comprueba de verdad que la app y el servidor cuentan igual.</p>
+    <ol class="items">
+      <li class="item">
+        <input type="checkbox" id="c34">
+        <label for="c34">Pon el modo avión e intenta guardar cualquier cosa</label>
+        <p class="expect">Avisa de que no hay conexión y <b>no guarda nada</b>. Sigue sin ser una cola de cambios pendientes, eso es otra decisión.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c35">
+        <label for="c35">Sin conexión, cierra la app y vuelve a abrirla</label>
+        <p class="expect">Debe abrir con los datos guardados: alumnos, grupos, calendarios, monitores y la asistencia del curso.</p>
+        <p class="risk">Las copias cambiaron de dueño pero conservan las mismas claves, así que una copia de antes del refactor debería seguir sirviendo. Es la comprobación de que eso es cierto.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c36">
+        <label for="c36">Genera el informe mensual del <em>equipo</em></label>
+        <p class="expect">No debe fallar, y los descuentos por eventos deben corresponder con lo que cada catequista ve en su agenda.</p>
+        <p class="risk">Si la función <code>event_audience()</code> no estuviera en la base de datos, esto falla con «Error cargando la audiencia de los eventos». Es la comprobación de que el SQL que ejecutaste llegó bien.</p>
+      </li>
+      <li class="item">
+        <input type="checkbox" id="c37">
+        <label for="c37">Compara una tasa del informe con la misma en la app</label>
+        <p class="expect">El <b>mismo número</b>. Que dejaran de coincidir fue el fallo que arrancó todo esto: el informe daba un 86 % donde la app daba un 43 %.</p>
+      </li>
+    </ol>
+  </section>
+
+  <footer>
+    <h3>Si algo falla</h3>
+    <p>Dime el número y qué viste. Los que llevan la raya ámbar son los que yo esperaría que fallen antes, y en cada uno está escrito por qué, así que si cae uno de esos ya sabemos dónde mirar. Lo que marques se guarda en este navegador.</p>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var CLAVE = "repaso-refactor-v1";
+    var cajas = Array.prototype.slice.call(document.querySelectorAll('.item input[type="checkbox"]'));
+
+    function leer() {
+      try {
+        return JSON.parse(localStorage.getItem(CLAVE) || "{}") || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function guardar(estado) {
+      try {
+        localStorage.setItem(CLAVE, JSON.stringify(estado));
+      } catch (e) {
+        /* Navegador privado o datos bloqueados: la página funciona igual. */
+      }
+    }
+
+    function pintar() {
+      var hechas = 0;
+
+      cajas.forEach(function (caja) {
+        caja.closest(".item").classList.toggle("done", caja.checked);
+        if (caja.checked) hechas++;
+      });
+
+      document.getElementById("hecho").textContent = String(hechas);
+      document.getElementById("totales").textContent = String(cajas.length);
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-sec]"), function (sec) {
+        var dentro = sec.querySelectorAll('input[type="checkbox"]');
+        var listas = sec.querySelectorAll('input[type="checkbox"]:checked');
+        sec.querySelector("[data-count]").textContent = listas.length + " / " + dentro.length;
+      });
+    }
+
+    var estado = leer();
+
+    cajas.forEach(function (caja) {
+      if (estado[caja.id]) caja.checked = true;
+
+      caja.addEventListener("change", function () {
+        var actual = leer();
+
+        if (caja.checked) {
+          actual[caja.id] = true;
+        } else {
+          delete actual[caja.id];
+        }
+
+        guardar(actual);
+        pintar();
+      });
+    });
+
+    document.getElementById("limpiar").addEventListener("click", function () {
+      cajas.forEach(function (caja) { caja.checked = false; });
+      guardar({});
+      pintar();
+    });
+
+    pintar();
+  })();
+</script>
