@@ -258,8 +258,8 @@
 <div class="wrap">
   <header>
     <h1>Repaso manual del refactor</h1>
-    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 423 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
-    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (once): <b>50 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie. Las tres últimas del 12 son de las políticas del bucket, y no se pueden comprobar hasta haber ejecutado su <code>.sql</code>.</p>
+    <p>Los commits del refactor han movido todas las escrituras de la app a módulos con dueño. Las 430 pruebas cubren el mapeo, el cálculo y la estructura, pero ninguna monta un componente ni hace una consulta de verdad. Esto es lo que hay que comprobar a mano, en orden: primero lo que rompería la app entera.</p>
+    <p><b>Los bloques 1 al 6 y el de los bordes se dieron por buenos el 2 de diciembre de 2026</b>, los 37 en verde. El de los bordes era entonces el bloque 10 y ahora es el <b>13</b>, porque las tandas siguientes se han puesto delante. Quedan por comprobar el <b>7, la agenda</b> (ocho), el <b>8, el equipo</b> (diez), el <b>9, los servicios de misa</b> (cinco), el <b>10, incidencias y avisos</b> (ocho), el <b>11, promoción de curso e informes</b> (ocho) y el <b>12, las fotos</b> (trece): <b>52 en total</b>. Con el 11 se cerró el ADR-0002 para las tablas, y el 12 es el bucket, que no es una tabla: ahí acaba la serie. El <code>.sql</code> de las políticas ya está ejecutado y <code>promote-academic-year</code> desplegada; la última del 12 pide desplegar además <code>delete-user</code>.</p>
     <ul class="commits">
       <li>f269dce</li><li>a6f0774</li><li>f04a80f</li><li>381d983</li><li>3b20e71</li><li>1408926</li><li>ab71c92</li><li>f4ada53</li><li>3b34401</li><li>238e621</li><li>los servicios</li>
     </ul>
@@ -738,7 +738,7 @@
 
   <section data-sec>
     <div class="sec-head"><h2>12 · Fotos</h2><span class="count" data-count></span></div>
-    <p class="sec-why">El bucket <code>media</code> no es una tabla, así que se quedó fuera de las diez tandas anteriores. Subir una foto estaba copiado en tres pantallas y borrar una carpeta en cuatro sitios, con las rutas montadas a mano en cada copia. Ahora las rutas se calculan en un solo sitio, y lo que no se puede comprobar con una prueba automática es que la foto siga saliendo: la ruta vive en la tabla y el fichero en el bucket, y si dejan de corresponder no hay error, hay un hueco. Y detrás van las tres últimas, que son de las políticas nuevas del bucket: hasta ahora cualquiera que hubiera entrado en la app podía leer o borrar la foto de cualquier alumno, y eso se cierra con un <code>.sql</code> que hay que ejecutar.</p>
+    <p class="sec-why">El bucket <code>media</code> no es una tabla, así que se quedó fuera de las diez tandas anteriores. Subir una foto estaba copiado en tres pantallas y borrar una carpeta en cuatro sitios, con las rutas montadas a mano en cada copia. Ahora las rutas se calculan en un solo sitio, y lo que no se puede comprobar con una prueba automática es que la foto siga saliendo: la ruta vive en la tabla y el fichero en el bucket, y si dejan de corresponder no hay error, hay un hueco. Y detrás van las últimas, que son de las políticas nuevas del bucket y de las bajas: cualquiera que hubiera entrado en la app podía leer o borrar la foto de cualquier alumno --eso lo cierran las políticas de <code>supabase/sql/media_photo_policies.sql</code>--, y dar de baja a alguien le dejaba la foto en el bucket para siempre.</p>
     <ol class="items">
       <li class="item flag">
         <input type="checkbox" id="c77">
@@ -777,7 +777,7 @@
         <input type="checkbox" id="c83">
         <label for="c83">Si promocionas el curso de verdad (o en un entorno de pruebas), mira el bucket después</label>
         <p class="expect">Las carpetas <code>students/&lt;id&gt;</code> de los alumnos dados de baja están vacías, y el aviso cuenta las fotos borradas.</p>
-        <p class="risk">Esa función es la que hay que <b>volver a desplegar</b>: comparte ahora el borrado con la app, y esta vez el código movido no es idéntico al que corría (lleva el arreglo del bucle). Hasta que se despliegue, borra bien mientras haya menos de cien ficheros por carpeta, que es siempre.</p>
+        <p class="risk">Esa función hubo que <b>volver a desplegarla</b>, a diferencia de las tandas anteriores: comparte ahora el borrado con la app, y esta vez el código movido no era idéntico al que corría (lleva el arreglo del bucle).</p>
       </li>
       <li class="item flag">
         <input type="checkbox" id="c84">
@@ -800,7 +800,19 @@
         <input type="checkbox" id="c87">
         <label for="c87">Dale de baja a un alumno que tenga foto y mira su carpeta en el bucket</label>
         <p class="expect"><code>students/&lt;id&gt;</code> queda vacía.</p>
-        <p class="risk">La app vacía la carpeta <b>antes</b> de borrar la fila, porque después la política ya no se lo permitiría: pregunta por la ficha y la ficha ya no está. Si el orden se invirtiera, la baja seguiría funcionando y el fichero se quedaría ahí para siempre, sin que nada avisara. Una prueba automática fija el orden; que la carpeta quede vacía de verdad solo se ve aquí. Dar de baja a un <em>monitor</em> todavía deja su foto: está apuntado en el ADR-0001.</p>
+        <p class="risk">La app vacía la carpeta <b>antes</b> de borrar la fila, porque después la política ya no se lo permitiría: pregunta por la ficha y la ficha ya no está. Si el orden se invirtiera, la baja seguiría funcionando y el fichero se quedaría ahí para siempre, sin que nada avisara. Una prueba automática fija el orden; que la carpeta quede vacía de verdad solo se ve aquí. Lo mismo con un monitor, en la siguiente.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c88">
+        <label for="c88">Dale de baja a un <em>monitor</em> que tenga foto y mira su carpeta en el bucket</label>
+        <p class="expect"><code>monitors/&lt;id&gt;</code> queda vacía.</p>
+        <p class="risk">Hasta este cambio la foto de un monitor se quedaba ahí para siempre, y con las políticas puestas ya no la alcanzaba nadie desde la app. El orden es el mismo que en la comprobación anterior y lo fija la misma prueba; lo que no se ve sin mirar el bucket es que la carpeta quede vacía de verdad.</p>
+      </li>
+      <li class="item flag">
+        <input type="checkbox" id="c89">
+        <label for="c89">Borra a un <em>catequista</em> al que le hayas cambiado la foto de extensión (que tenga dos ficheros) y mira <code>profiles/&lt;id&gt;</code></label>
+        <p class="expect">La carpeta queda vacía, las dos extensiones incluidas.</p>
+        <p class="risk">Antes se borraba solo la ruta apuntada en su ficha, así que la vieja se quedaba. Esta pide <b>volver a desplegar <code>delete-user</code></b>: hasta que se despliegue sigue borrando un solo fichero, y no da ningún error al hacerlo.</p>
       </li>
     </ol>
   </section>

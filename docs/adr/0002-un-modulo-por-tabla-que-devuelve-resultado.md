@@ -524,24 +524,38 @@ runtimes, y lo que es solo del navegador en `src/app/fotosMapeo.ts`.
     import apuntara a otro sitio. Una afirmación sobre un trozo de texto que la
     documentación del propio fichero contiene no afirma nada; ahora busca el
     `from "../_shared/fotos.ts"` y la llamada.
+41. **Las pruebas habían empezado a copiarse ellas.** Cerrar los dos huecos
+    que quedaban --la foto del monitor y la del catequista-- pedía una prueba
+    igual que la del alumno y otra igual que la de la promoción: las mismas
+    copias que esta tanda vino a quitar del código. En su lugar hay dos
+    tablas, una de bajas y otra de edge functions, con un `it` por fila y no
+    uno que las mire juntas, porque en una afirmación sobre varios sitios
+    romper uno solo se cuela --es lo que ya enseñó el punto 40--. Y encima va
+    la prueba que faltaba: recorrer `RETRATADOS` y exigir que los tres tengan
+    quién les vacíe la carpeta. Las demás dicen que cada sitio hace lo que
+    debe; esta dice que no falta un sitio, y es la única que se enteraría de
+    un cuarto retratado.
 
-**Lo que hay que desplegar, y esta vez sí cambia algo.** `promote-academic-year`
-importa ahora de `_shared/fotos.ts`, y el código que se ha movido **no** es
-idéntico al que corre: lleva el arreglo del punto 36. Hasta que se despliegue,
-la función sigue con el fallo, que no se alcanza con uno o dos ficheros por
-carpeta:
+**Lo que hay que desplegar, y esta vez sí cambia algo.** Las dos edge
+functions, por motivos distintos. `promote-academic-year` importa ahora de
+`_shared/fotos.ts` y el código movido **no** era idéntico al que corría: lleva
+el arreglo del punto 36. `delete-user` cambia de verdad: borraba la ruta
+apuntada en la ficha y ahora vacía la carpeta. Hasta que cada una se
+despliegue sigue corriendo la de antes, y ninguna de las dos avisa de nada:
 
 ```
 supabase functions deploy promote-academic-year
+supabase functions deploy delete-user
 ```
 
 **Las cuentas.** `CatechistManager.tsx` baja de 796 a 747 líneas y
 `StudentList.tsx` de 982 a 935; los dos pierden el cliente de Supabase, que lo
 único que usaban era el bucket. `App.tsx` baja de 2.820 a 2.807.
 `src/lib/media.ts` desaparece: existía solo porque la URL firmada la necesitaban
-los módulos de lectura y los de escritura y no había dónde ponerla. 413 pruebas
-en 19 ficheros, 31 más que antes, y las quince mutaciones de esta tanda
-pilladas. `tsc` sigue en 168 errores previos, los mismos, y ninguno en lo
+los módulos de lectura y los de escritura y no había dónde ponerla. 430 pruebas
+en 19 ficheros, 48 más que antes, y las 34 mutaciones de la tanda pilladas:
+quince al juntar el código, diez en las políticas del bucket, tres en la baja
+del alumno y seis al cerrar los dos huecos que quedaban. `tsc` sigue en 168 errores previos, los mismos, y ninguno en lo
 tocado.
 
 ## Consecuencias
@@ -687,8 +701,9 @@ es `avatar.png` las dos se quedan en el bucket y la tabla apunta a la nueva.
 El arreglo es vaciar la carpeta antes de subir, y eso convierte una subida en
 una operación destructiva: si el borrado sale bien y la subida no, la persona se
 queda sin la foto que tenía. Lo que sí vacía la carpeta entera, y con ella el
-huérfano, son las dos cosas que ya la vacían: quitar la foto a mano y dar de
-baja al alumno.
+huérfano, es todo lo que la vacía: quitar la foto a mano, y dar de baja a
+cualquiera de los tres retratados. Así que un huérfano solo vive entre dos
+subidas de distinta extensión.
 
 **Que el alumno guarde `photo` y los otros dos `avatar` tampoco.** Ya no es un
 descuido repartido por tres pantallas: está en una tabla de dos entradas, con

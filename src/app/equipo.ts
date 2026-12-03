@@ -19,8 +19,8 @@
  * - **nace** con `handle_new_user`, un trigger de `auth.users`, cuando
  *   `create-catechist` crea el usuario con la Admin API;
  * - **muere** en `delete-user`, que antes limpia `group_catechist`,
- *   `catechist_attendance` y la foto del Storage, y después borra el usuario
- *   de `auth.users`.
+ *   `catechist_attendance` y su carpeta de fotos entera, y después borra el
+ *   usuario de `auth.users`.
  *
  * ## Las reglas que NO están aquí
  *

@@ -35,9 +35,10 @@
  * de cualquier alumno. Era la segunda excepción explícita al ADR-0001, como
  * la de quién puede borrar una incidencia.
  *
- * **Es un `.sql` del repo, no un despliegue: hasta que se ejecute, el agujero
- * sigue abierto.** Juntar este código no cambió nada de eso, y de ahí que
- * estuviera dicho en tres sitios.
+ * **Es un `.sql` del repo, no un despliegue.** Juntar este código no cambió
+ * nada de eso: lo cambió el fichero, al ejecutarlo en Supabase. Y como es un
+ * paso a mano, quien levante el proyecto desde cero tiene que acordarse,
+ * porque sin él el bucket vuelve a estar abierto de par en par.
  *
  * ## Qué NO hace
  *

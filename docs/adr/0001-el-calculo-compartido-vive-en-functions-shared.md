@@ -120,19 +120,21 @@ del `.sql`, y no el fichero entero, porque la cabecera del fichero habla de
 `SECURITY DEFINER` justamente para decir que no lo son.
 
 Lo que esto deja peor, dicho a propósito: una foto cuya ficha ya no existe deja
-de poder borrarse desde la app. Las dos edge functions que ya la limpiaban
+de poder borrarse desde la app. Las dos edge functions que la limpian
 --`promote-academic-year` y `delete-user`-- siguen pudiendo, porque usan la
 clave de servicio y se saltan la RLS. Y por el lado del cliente se cierra
-invirtiendo el orden: `borrarAlumno` vacía la carpeta **antes** de borrar la
-fila. Que ese orden sea obligatorio no se ve mirando la función --al revés
-funcionaba igual de bien mientras las políticas estaban abiertas--, así que lo
-fija una prueba.
+invirtiendo el orden: `borrarAlumno` y `borrarMonitor` vacían la carpeta
+**antes** de borrar la ficha. Que ese orden sea obligatorio no se ve mirando la
+función --al revés funcionaba igual de bien mientras las políticas estaban
+abiertas--, así que lo fija una prueba.
 
-Siguen quedando huérfanas las fotos de un **monitor** que se da de baja, y las
-de un **catequista** con más de una extensión: `borrarMonitor` tiene el mismo
-hueco que tenía `borrarAlumno`, y `delete-user` borra solo la ruta apuntada en
-`photo_path`, no la carpeta. Lo primero es un renglón; lo segundo pide volver a
-desplegar la función, que es por lo que no van en este cambio.
+Con eso, **los tres retratados tienen quien les vacíe la carpeta**, que era lo
+último que faltaba: el alumno por su baja y por la promoción de curso, el
+monitor por la suya, y el catequista en `delete-user`, que antes borraba solo
+la ruta apuntada en su ficha --y por eso le dejaba atrás la foto de otra
+extensión-- y ahora borra la carpeta, sin tener que leer la columna. Lo
+comprueba una prueba que recorre los tres `RETRATADOS` y busca quién vacía la
+carpeta de cada uno: si apareciera un cuarto, diría que nadie borra la suya.
 
 ## Qué no hay que "arreglar"
 

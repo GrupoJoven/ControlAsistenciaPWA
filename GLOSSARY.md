@@ -138,11 +138,12 @@ La subida es un `upsert` sobre una ruta concreta, así que `avatar.jpg` y
 `avatar.png` conviven y la tabla apunta a la última. En la subida no se
 arregla: el arreglo sería vaciar la carpeta antes, y eso convierte una subida
 en una operación destructiva.
-Se limpia en los dos sitios que vacían la **carpeta de fotos** entera: quitar
-la foto a mano, y **dar de baja al alumno**, que la vacía *antes* de borrar la
-fila porque después la política del bucket ya no lo permitiría. Donde sigue
-quedando una huérfana es al dar de baja a un **monitor**, y al borrar a un
-**catequista**, porque `delete-user` borra solo la ruta que tenía apuntada.
+Se limpia en todo lo que vacía la **carpeta de fotos** entera, que ya es
+cualquier baja: quitar la foto a mano; dar de baja a un **catecúmeno** o a un
+**monitor**, que vacían la carpeta *antes* de borrar la ficha porque después
+la política del bucket ya no lo permitiría; borrar a un **catequista**
+(`delete-user`); y la **promoción de curso**. Así que una huérfana solo vive
+entre dos subidas de distinta extensión.
 
 ## Asistencia
 

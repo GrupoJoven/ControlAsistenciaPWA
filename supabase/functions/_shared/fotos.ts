@@ -19,6 +19,12 @@
  *   distinguiéndose en la ruta, en la redacción del error y en la vista
  *   previa.
  *
+ * Y un quinto sitio que no era copia de ninguno: `delete-user` borraba la
+ * foto de un catequista por la ruta que tuviera apuntada la ficha y no por
+ * su carpeta, así que un cambio de extensión le dejaba la vieja. Ahora llama
+ * aquí también, y con eso los tres retratados tienen quien les vacíe la
+ * carpeta.
+ *
  * ## Las rutas se quedan EXACTAMENTE como estaban
  *
  * Son tres carpetas y **dos** nombres de fichero distintos: el alumno guarda

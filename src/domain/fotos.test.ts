@@ -18,8 +18,10 @@
  *
  * Mutado: si una carpeta o un nombre de fichero cambia, si `extensionDeFoto`
  * deja de bajar a minúsculas o pierde el fallback, si el borrado vuelve a
- * avanzar el `offset`, si pierde la salida de la página sin nombres, o si la
- * edge function se queda con su propia copia, alguna de estas falla.
+ * avanzar el `offset`, si pierde la salida de la página sin nombres, si una
+ * de las dos edge functions se queda con su propia copia, o si una baja deja
+ * de vaciar la carpeta o la vacía después de borrar la ficha, alguna de estas
+ * falla.
  */
 
 import { readFileSync } from "node:fs";
@@ -288,23 +290,49 @@ describe("borrar la carpeta de alguien", () => {
 });
 
 
-describe("la edge function usa este módulo y no su copia", () => {
-  const FUNCION = readFileSync(
-    join(process.cwd(), "supabase/functions/promote-academic-year/index.ts"),
+const leerFuncion = (nombre: string): string =>
+  readFileSync(
+    join(process.cwd(), `supabase/functions/${nombre}/index.ts`),
     "utf8"
   );
 
-  it("lo importa", () => {
-    // El import, no la mención: la cabecera de la función también nombra
-    // el módulo, y con eso la prueba pasaría sin importarlo. Lo pilló una
-    // mutación, que es para lo que están.
-    expect(FUNCION).toContain('from "../_shared/fotos.ts"');
-    expect(FUNCION).toContain("borrarCarpetaDeFotos(");
-  });
+describe("las dos edge functions usan este módulo y no su copia", () => {
+  // Una fila por función, y un `it` por fila a propósito: mirando las dos
+  // juntas, perder el import en una sola se colaba.
+  const FUNCIONES = [
+    { nombre: "promote-academic-year", retratado: "alumno" },
+    { nombre: "delete-user", retratado: "catequista" },
+  ] as const;
 
-  it("y ya no lleva el bucle que avanzaba el offset", () => {
-    expect(FUNCION).not.toContain("offset += limit");
-    expect(FUNCION.includes("storage.from(" + '"media"' + ")")).toBe(false);
+  for (const { nombre, retratado } of FUNCIONES) {
+    describe(nombre, () => {
+      const FUNCION = leerFuncion(nombre);
+
+      it("lo importa", () => {
+        // El import, no la mención: la cabecera de la función también nombra
+        // el módulo, y con eso la prueba pasaría sin importarlo. Lo pilló una
+        // mutación, que es para lo que están.
+        expect(FUNCION).toContain('from "../_shared/fotos.ts"');
+        expect(FUNCION).toContain("borrarCarpetaDeFotos(");
+        expect(FUNCION).toContain(`carpetaDeFotos("${retratado}"`);
+      });
+
+      it("y no se monta el bucket ni el bucle por su cuenta", () => {
+        expect(FUNCION).not.toContain("offset += limit");
+        expect(FUNCION.includes("storage.from(" + '"media"' + ")")).toBe(false);
+      });
+    });
+  }
+
+  it("y `delete-user` borra la carpeta, no la ruta que tenía apuntada", () => {
+    // Era el último sitio que borraba un objeto suelto: leía la columna de la
+    // ficha y quitaba ese fichero, así que una foto cambiada de extensión
+    // dejaba la vieja. La carpeta sale del id, de modo que la columna ya no
+    // hace falta ni para esto.
+    const FUNCION = leerFuncion("delete-user");
+
+    expect(FUNCION).not.toContain("photo_path");
+    expect(FUNCION).not.toContain(".remove([");
   });
 });
 
@@ -411,52 +439,92 @@ describe("las políticas del bucket dicen lo mismo que este módulo", () => {
 });
 
 
-describe("dar de baja a un alumno le borra antes la carpeta", () => {
-  const CENSO = readFileSync(join(process.cwd(), "src/app/censo.ts"), "utf8");
-
+describe("dar de baja vacía antes la carpeta", () => {
   /**
-   * El cuerpo de `borrarAlumno`, sin su cabecera.
+   * El cuerpo de una función exportada, sin su cabecera.
    *
    * Sin la cabecera a propósito: ahí está contado el orden con palabras, y una
-   * prueba que leyera el comentario no afirmaría nada sobre el código. Es el
-   * tercer sitio de esta tanda donde hace falta esa precaución.
+   * prueba que leyera el comentario no afirmaría nada sobre el código. Es la
+   * precaución que hace falta en todas las pruebas de este fichero que leen
+   * código como texto.
    */
-  const cuerpo = (): string => {
-    const desde = CENSO.indexOf("export const borrarAlumno =");
+  const cuerpoDe = (fichero: string, funcion: string): string => {
+    const codigo = readFileSync(join(process.cwd(), fichero), "utf8");
+    const desde = codigo.indexOf(`export const ${funcion} =`);
 
-    expect(desde, "borrarAlumno no está donde se esperaba").toBeGreaterThan(0);
+    expect(desde, `${funcion} no está donde se esperaba`).toBeGreaterThan(0);
 
-    const hasta = CENSO.indexOf("\n};", desde);
+    const hasta = codigo.indexOf("\n};", desde);
 
-    expect(hasta, "borrarAlumno no se cierra").toBeGreaterThan(desde);
+    expect(hasta, `${funcion} no se cierra`).toBeGreaterThan(desde);
 
-    return CENSO.slice(desde, hasta);
+    return codigo.slice(desde, hasta);
   };
 
-  it("pide el borrado de la carpeta", () => {
-    expect(cuerpo()).toContain('borrarFotos("alumno", id)');
-  });
+  // Las dos bajas del cliente. Una fila cada una, y sus `it` por separado:
+  // mirando las dos juntas, perder el borrado en una sola se colaría.
+  const BAJAS = [
+    { fichero: "src/app/censo.ts", funcion: "borrarAlumno", de: "alumno" },
+    { fichero: "src/app/monitores.ts", funcion: "borrarMonitor", de: "monitor" },
+  ] as const;
 
-  it("y lo pide ANTES de borrar la fila", () => {
-    // Lo único de la función que no se ve mirándola. Al revés funcionaría
-    // igual de bien hasta el día en que se apliquen las políticas del bucket:
-    // desde entonces, borrar la fila primero deja un fichero que ya no alcanza
-    // nadie salvo la clave de servicio, porque la política pregunta por la
-    // ficha con un EXISTS y la ficha ya no está.
-    const codigo = cuerpo();
+  for (const { fichero, funcion, de } of BAJAS) {
+    describe(funcion, () => {
+      it("pide el borrado de la carpeta", () => {
+        expect(cuerpoDe(fichero, funcion)).toContain(`borrarFotos("${de}", id)`);
+      });
 
-    const fotos = codigo.indexOf("borrarFotos(");
-    const fila = codigo.indexOf(".delete()");
+      it("y lo pide ANTES de borrar la ficha", () => {
+        // Lo único de la función que no se ve mirándola. Con las políticas del
+        // bucket puestas, borrar la fila primero deja un fichero que ya no
+        // alcanza nadie salvo la clave de servicio, porque la política
+        // pregunta por la ficha con un EXISTS y la ficha ya no está.
+        const codigo = cuerpoDe(fichero, funcion);
 
-    expect(fotos).toBeGreaterThan(-1);
-    expect(fila).toBeGreaterThan(-1);
-    expect(fotos).toBeLessThan(fila);
-  });
+        const fotos = codigo.indexOf("borrarFotos(");
+        const fila = codigo.indexOf(".delete()");
 
-  it("y un fallo con las fotos no aborta la baja", () => {
-    // Si alguien pusiera un `return` en el fallo de las fotos, dar de baja a un
-    // alumno pasaría a depender de que su foto se deje borrar. Hay un solo
-    // `mal(` en la función, y es el de la fila.
-    expect((cuerpo().match(/return mal\(/g) ?? []).length).toBe(1);
+        expect(fotos).toBeGreaterThan(-1);
+        expect(fila).toBeGreaterThan(-1);
+        expect(fotos).toBeLessThan(fila);
+      });
+
+      it("y un fallo con las fotos no la aborta", () => {
+        // Si alguien pusiera un `return` en el fallo de las fotos, la baja
+        // pasaría a depender de que la foto se deje borrar. Hay un solo `mal(`
+        // en la función, y es el de la ficha.
+        expect((cuerpoDe(fichero, funcion).match(/return mal\(/g) ?? []).length).toBe(1);
+      });
+    });
+  }
+
+  it("y los tres retratados tienen quien les vacíe la carpeta", () => {
+    // Lo que cierra la tanda. El alumno la tenía vaciada desde el commit
+    // anterior; el monitor y el catequista dejaban su foto en el bucket para
+    // siempre. Si apareciera un cuarto retratado, esta prueba diría que nadie
+    // borra la suya.
+    const BORRADORES = [
+      "src/app/censo.ts",
+      "src/app/monitores.ts",
+      "supabase/functions/delete-user/index.ts",
+      "supabase/functions/promote-academic-year/index.ts",
+    ];
+
+    const vaciados = new Set<string>();
+
+    for (const fichero of BORRADORES) {
+      const codigo = readFileSync(join(process.cwd(), fichero), "utf8");
+
+      for (const de of RETRATADOS) {
+        if (
+          codigo.includes(`borrarFotos("${de}"`) ||
+          codigo.includes(`carpetaDeFotos("${de}"`)
+        ) {
+          vaciados.add(de);
+        }
+      }
+    }
+
+    expect([...vaciados].sort()).toEqual([...RETRATADOS].sort());
   });
 });

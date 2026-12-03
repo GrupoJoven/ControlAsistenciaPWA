@@ -21,7 +21,9 @@
  *   deben interrumpir. Quien llama decide si eso se grita o se susurra.
  * - mirar si hay conexión. La puerta está en App.
  * - subir la foto al Storage. Eso es del bucket `media`; aquí solo se guarda
- *   la ruta, igual que en el censo.
+ *   la ruta, igual que en el censo. Lo único que le pide a `fotos.ts` es
+ *   vaciar la carpeta **antes** de borrar la ficha, por el mismo motivo que
+ *   en el censo; está contado en `borrarMonitor`.
  * - crear el usuario de la app. Eso es una edge function; este módulo solo
  *   apunta la ficha al perfil que se haya creado.
  * - escribir en `monitor_attendance`. Esa tabla tiene su dueño, el libro de
@@ -29,7 +31,7 @@
  */
 
 import { supabase } from "../lib/supabaseClient";
-import { urlDeFoto } from "./fotos";
+import { borrarFotos, urlDeFoto } from "./fotos";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import type { Monitor } from "../utils/monitors";
 import type { MonitorStage } from "../utils/stages";
@@ -146,7 +148,25 @@ export const actualizarMonitor = async (
   return bien({ name: fila.name as string });
 };
 
+/**
+ * Dar de baja a un monitor: primero su carpeta de fotos y después su ficha.
+ *
+ * **El orden importa y no es el natural**, por lo mismo que en `borrarAlumno`,
+ * donde está contado entero: la política del bucket pregunta por la ficha con
+ * un EXISTS, así que en cuanto la fila se va, la foto solo la alcanza la clave
+ * de servicio. Y un fallo con las fotos tampoco aborta la baja. Lo fija una
+ * prueba, porque mirando la función no se ve que el orden sea obligatorio.
+ *
+ * Hasta este cambio la foto de un monitor se quedaba en el bucket para
+ * siempre: era uno de los dos huecos que quedaban apuntados en el ADR-0001.
+ */
 export const borrarMonitor = async (id: string): Promise<Resultado<string>> => {
+  const fotos = await borrarFotos("monitor", id);
+
+  if (!fotos.ok) {
+    console.error(`No se pudieron borrar las fotos de ${id}: ${fotos.error}`);
+  }
+
   const { error } = await supabase.from("monitors").delete().eq("id", id);
 
   if (error) return mal("Error al eliminar el monitor: " + error.message);

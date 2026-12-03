@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { BUCKET, borrarCarpetaDeFotos, carpetaDeFotos } from "../_shared/fotos.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -130,19 +131,24 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3.3) (Opcional) borrar avatar en storage si guardas photo_path en profiles
-    // Si no quieres tocar storage, elimina este bloque.
+    // 3.3) Su carpeta de fotos, entera.
+    // Antes se borraba solo la ruta que tuviera apuntada la ficha, así que una
+    // foto cambiada de extensión dejaba la vieja en el bucket para siempre. La
+    // carpeta se calcula del id en `_shared/fotos.ts`, el mismo sitio del que
+    // sale la ruta al subirla, de modo que ya no hay que leer la columna.
+    //
+    // Con la clave de servicio las políticas del bucket no pintan, así que aquí
+    // el orden no es obligatorio como en `borrarAlumno`: el bloque se queda
+    // donde estaba. Y un fallo no aborta el borrado del usuario, la misma
+    // decisión que en `promote-academic-year`.
     {
-      const { data: p, error: pErr } = await admin
-        .from("profiles")
-        .select("photo_path")
-        .eq("id", body.userId)
-        .single();
-
-      // si no existe o no hay photo_path, seguimos
-      if (!pErr && p?.photo_path) {
-        // remove acepta array de paths
-        await admin.storage.from("media").remove([p.photo_path]);
+      try {
+        await borrarCarpetaDeFotos(
+          admin.storage.from(BUCKET),
+          carpetaDeFotos("catequista", body.userId)
+        );
+      } catch (e) {
+        console.error(`No se pudieron borrar las fotos de ${body.userId}: ${e}`);
       }
     }
 
