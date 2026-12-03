@@ -12,9 +12,107 @@
   },
   {
     "kind": "function",
+    "name": "can_access_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_access_stage(_stage text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.is_global_coordinator()\r\n      OR (_stage IS NOT NULL AND _stage = public.coordinator_stage());\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
     "name": "can_access_student",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.can_access_student(_student_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select\r\n    public.is_coordinator()\r\n    or exists (\r\n      select 1\r\n      from public.students s\r\n      join public.group_catechist gc\r\n        on gc.group_id = s.group_id\r\n      where s.id = _student_id\r\n        and gc.profile_id = auth.uid()\r\n    );\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.can_access_student(_student_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.can_manage_student(_student_id)\r\n      OR EXISTS (\r\n        SELECT 1\r\n        FROM public.students s\r\n        JOIN public.group_catechist gc ON gc.group_id = s.group_id\r\n        WHERE s.id = _student_id\r\n          AND gc.profile_id = auth.uid()\r\n      );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_attendance_of",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_attendance_of(_profile_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT _profile_id = auth.uid()\r\n      OR public.is_global_coordinator()\r\n      OR (\r\n        public.coordinator_stage() IS NOT NULL\r\n        AND NOT public.is_global_profile(_profile_id)\r\n        AND public.profile_stages(_profile_id) && public.current_user_stages()\r\n      );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_event",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_event(_event_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.can_manage_event_stage((\r\n    SELECT e.stage FROM public.parish_events e WHERE e.id = _event_id\r\n  ));\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_event_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_event_stage(_stage text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.is_global_coordinator()\r\n      OR (_stage <> 'all' AND public.can_access_stage(_stage));\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_group",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_group(_group_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.can_access_stage((\r\n    SELECT g.stage FROM public.groups g WHERE g.id = _group_id\r\n  ));\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_monitor",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_monitor(_monitor_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.can_access_stage((\r\n    SELECT m.stage FROM public.monitors m WHERE m.id = _monitor_id\r\n  ));\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_photo",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_photo(_name text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\nAS $function$\r\n  SELECT CASE\r\n    WHEN public.photo_owner_id(_name) IS NULL THEN false\r\n    ELSE CASE public.photo_folder(_name)\r\n      -- El catequista del grupo y el coordinador de la etapa, que son los dos\r\n      -- que pueden escribir la fila de `students`.\r\n      WHEN 'students' THEN\r\n        public.can_access_student(public.photo_owner_id(_name))\r\n      -- Lo que dicen las dos políticas de UPDATE de `profiles`: el coordinador\r\n      -- que puede gestionar ese perfil, o uno mismo.\r\n      WHEN 'profiles' THEN\r\n        public.can_manage_profile(public.photo_owner_id(_name))\r\n        OR public.photo_owner_id(_name) = auth.uid()\r\n      -- Solo quien coordina su etapa. El propio monitor ve su ficha y no la\r\n      -- edita, así que su foto tampoco.\r\n      WHEN 'monitors' THEN\r\n        public.can_manage_monitor(public.photo_owner_id(_name))\r\n      ELSE false\r\n    END\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_profile",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_profile(_profile_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.is_global_coordinator()\r\n      OR (\r\n        public.coordinator_stage() IS NOT NULL\r\n        AND EXISTS (\r\n          SELECT 1 FROM public.profiles p\r\n          WHERE p.id = _profile_id AND p.role = 'catechist'\r\n        )\r\n        AND public.profile_stages(_profile_id) && public.current_user_stages()\r\n      );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_manage_student",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_manage_student(_student_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.can_manage_group((\r\n    SELECT s.group_id FROM public.students s WHERE s.id = _student_id\r\n  ));\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_see_event",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_see_event(_event_id uuid, _stage text, _grade smallint, _invite_only boolean)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.profile_sees_event_row(auth.uid(), _event_id, _stage, _grade, _invite_only);\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_see_group",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_see_group(_group_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.is_global_coordinator()\r\n      OR EXISTS (\r\n        SELECT 1\r\n        FROM public.group_catechist gc\r\n        WHERE gc.group_id = _group_id\r\n          AND gc.profile_id = auth.uid()\r\n      )\r\n      OR EXISTS (\r\n        SELECT 1\r\n        FROM public.groups g\r\n        WHERE g.id = _group_id\r\n          AND g.stage = ANY (public.current_user_stages())\r\n      );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_see_photo",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_see_photo(_name text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\nAS $function$\r\n  SELECT CASE public.photo_folder(_name)\r\n    WHEN 'students' THEN EXISTS (\r\n      SELECT 1 FROM public.students s WHERE s.id = public.photo_owner_id(_name)\r\n    )\r\n    WHEN 'profiles' THEN EXISTS (\r\n      SELECT 1 FROM public.profiles p WHERE p.id = public.photo_owner_id(_name)\r\n    )\r\n    WHEN 'monitors' THEN EXISTS (\r\n      SELECT 1 FROM public.monitors m WHERE m.id = public.photo_owner_id(_name)\r\n    )\r\n    ELSE false\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "can_see_profile",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.can_see_profile(_profile_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT _profile_id = auth.uid()\r\n      OR public.is_global_coordinator()\r\n      OR public.is_global_profile(_profile_id)\r\n      OR public.profile_stages(_profile_id) && public.current_user_stages();\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "catechesis_stages",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.catechesis_stages()\n RETURNS text[]\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE\nAS $function$\r\n  SELECT ARRAY['preconfirmation', 'confirmation']::text[];\r\n$function$\n"
     }
   },
   {
@@ -28,7 +126,7 @@
     "kind": "function",
     "name": "cleanup_dni_verification_sessions",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.cleanup_dni_verification_sessions()\n RETURNS TABLE(orphan_path text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  return query\r\n  with borradas as (\r\n    delete from public.dni_verification_sessions\r\n    where expires_at < now()\r\n    returning front_path, back_path\r\n  )\r\n  select p.path\r\n  from borradas b\r\n  cross join lateral (values (b.front_path), (b.back_path)) as p(path)\r\n  where p.path is not null;\r\nend;\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.cleanup_dni_verification_sessions()\n RETURNS TABLE(orphan_path text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  delete from public.dni_prefill_snapshots\r\n  where created_at < now() - interval '7 days';\r\n\r\n  return query\r\n  with borradas as (\r\n    delete from public.dni_verification_sessions\r\n    where expires_at < now()\r\n    returning front_path, back_path\r\n  )\r\n  select p.path\r\n  from borradas b\r\n  cross join lateral (values (b.front_path), (b.back_path)) as p(path)\r\n  where p.path is not null;\r\nend;\r\n$function$\n"
     }
   },
   {
@@ -40,9 +138,16 @@
   },
   {
     "kind": "function",
+    "name": "coordinator_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.coordinator_stage()\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT p.stage\r\n  FROM public.profiles p\r\n  WHERE p.id = auth.uid()\r\n    AND p.role = 'coordinator';\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
     "name": "create_group_with_students",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.create_group_with_students(p_name text, p_catechist_ids uuid[], p_students jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nDECLARE\r\n  v_role          text;\r\n  v_name          text;\r\n  v_group_id      uuid;\r\n  v_count         int;\r\n  v_dupes         text[];\r\n  v_bad_catechist int;\r\nBEGIN\r\n  -- --------------------------------------------------------------- permisos\r\n  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();\r\n\r\n  IF v_role IS DISTINCT FROM 'coordinator' THEN\r\n    RAISE EXCEPTION 'Solo un coordinador puede crear grupos.'\r\n      USING ERRCODE = 'insufficient_privilege';\r\n  END IF;\r\n\r\n  -- ----------------------------------------------------- nombre del grupo\r\n  v_name := btrim(coalesce(p_name, ''));\r\n\r\n  IF v_name = '' THEN\r\n    RAISE EXCEPTION 'El nombre del grupo es obligatorio.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  IF NOT (\r\n       v_name LIKE '1º PRECONFIRMACIÓN%'\r\n    OR v_name LIKE '2º PRECONFIRMACIÓN%'\r\n    OR v_name LIKE '1º CONFIRMACIÓN%'\r\n    OR v_name LIKE '2º CONFIRMACIÓN%'\r\n  ) THEN\r\n    RAISE EXCEPTION 'El nombre debe empezar por \"1º PRECONFIRMACIÓN\", \"2º PRECONFIRMACIÓN\", \"1º CONFIRMACIÓN\" o \"2º CONFIRMACIÓN\". Recibido: \"%\".', v_name\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- Comparación sin distinguir mayúsculas para no acabar con \"(A)\" y \"(a)\".\r\n  IF EXISTS (SELECT 1 FROM public.groups WHERE upper(btrim(name)) = upper(v_name)) THEN\r\n    RAISE EXCEPTION 'Ya existe un grupo llamado \"%\".', v_name\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- ------------------------------------------------------------- alumnos\r\n  SELECT count(*) INTO v_count FROM jsonb_array_elements(coalesce(p_students, '[]'::jsonb));\r\n\r\n  IF v_count = 0 THEN\r\n    RAISE EXCEPTION 'El fichero no contiene ningún alumno.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- DNIs repetidos dentro del propio fichero.\r\n  SELECT array_agg(dni) INTO v_dupes\r\n  FROM (\r\n    SELECT s->>'dni' AS dni\r\n    FROM jsonb_array_elements(p_students) s\r\n    WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n    GROUP BY s->>'dni'\r\n    HAVING count(*) > 1\r\n  ) d;\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'El fichero tiene DNIs repetidos: %.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- DNIs con letra de control incorrecta. El CHECK students_dni_valid ya lo\r\n  -- impediría, pero abortaría con un mensaje genérico sin decir cuáles fallan.\r\n  SELECT array_agg(dni) INTO v_dupes\r\n  FROM (\r\n    SELECT btrim(s->>'dni') AS dni\r\n    FROM jsonb_array_elements(p_students) s\r\n    WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n      AND NOT public.is_valid_spanish_dni_nie(btrim(s->>'dni'))\r\n  ) d;\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'Estos DNI/NIE no son válidos: %. No se ha importado nada.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- DNIs que ya existen en la base de datos. Se aborta todo, no se importa a medias.\r\n  SELECT array_agg(DISTINCT st.dni) INTO v_dupes\r\n  FROM public.students st\r\n  WHERE st.dni IS NOT NULL\r\n    AND st.dni IN (\r\n      SELECT btrim(s->>'dni')\r\n      FROM jsonb_array_elements(p_students) s\r\n      WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n    );\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'Estos DNI ya existen en la base de datos: %. No se ha importado nada.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- --------------------------------------------------------- catequistas\r\n  IF p_catechist_ids IS NULL OR array_length(p_catechist_ids, 1) IS NULL THEN\r\n    RAISE EXCEPTION 'Debes asignar al menos un catequista al grupo.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  SELECT count(*) INTO v_bad_catechist\r\n  FROM unnest(p_catechist_ids) AS cid\r\n  WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = cid);\r\n\r\n  IF v_bad_catechist > 0 THEN\r\n    RAISE EXCEPTION 'Alguno de los catequistas seleccionados no existe.'\r\n      USING ERRCODE = 'foreign_key_violation';\r\n  END IF;\r\n\r\n  -- ------------------------------------------------------------- creación\r\n  INSERT INTO public.groups (name) VALUES (v_name) RETURNING id INTO v_group_id;\r\n\r\n  INSERT INTO public.group_catechist (group_id, profile_id)\r\n  SELECT v_group_id, cid FROM unnest(p_catechist_ids) AS cid;\r\n\r\n  INSERT INTO public.students (name, dni, gender, email, parent_email, school, birth_date, group_id)\r\n  SELECT\r\n    btrim(s->>'name'),\r\n    nullif(btrim(coalesce(s->>'dni', '')), ''),\r\n    nullif(btrim(coalesce(s->>'gender', '')), ''),\r\n    nullif(btrim(coalesce(s->>'email', '')), ''),\r\n    nullif(btrim(coalesce(s->>'parent_email', '')), ''),\r\n    nullif(btrim(coalesce(s->>'school', '')), ''),\r\n    nullif(btrim(coalesce(s->>'birth_date', '')), '')::date,\r\n    v_group_id\r\n  FROM jsonb_array_elements(p_students) s;\r\n\r\n  GET DIAGNOSTICS v_count = ROW_COUNT;\r\n\r\n  RETURN jsonb_build_object(\r\n    'ok', true,\r\n    'group_id', v_group_id,\r\n    'group_name', v_name,\r\n    'alumnos_creados', v_count,\r\n    'catequistas_asignados', array_length(p_catechist_ids, 1)\r\n  );\r\nEND;\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.create_group_with_students(p_name text, p_catechist_ids uuid[], p_students jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nDECLARE\r\n  v_role          text;\r\n  v_name          text;\r\n  v_group_id      uuid;\r\n  v_count         int;\r\n  v_dupes         text[];\r\n  v_bad_catechist int;\r\nBEGIN\r\n  -- --------------------------------------------------------------- permisos\r\n  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();\r\n\r\n  IF v_role IS DISTINCT FROM 'coordinator' THEN\r\n    RAISE EXCEPTION 'Solo un coordinador puede crear grupos.'\r\n      USING ERRCODE = 'insufficient_privilege';\r\n  END IF;\r\n\r\n  -- ----------------------------------------------------- nombre del grupo\r\n  v_name := btrim(coalesce(p_name, ''));\r\n\r\n  IF v_name = '' THEN\r\n    RAISE EXCEPTION 'El nombre del grupo es obligatorio.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  IF NOT (\r\n       v_name LIKE '1º PRECONFIRMACIÓN%'\r\n    OR v_name LIKE '2º PRECONFIRMACIÓN%'\r\n    OR v_name LIKE '1º CONFIRMACIÓN%'\r\n    OR v_name LIKE '2º CONFIRMACIÓN%'\r\n  ) THEN\r\n    RAISE EXCEPTION 'El nombre debe empezar por \"1º PRECONFIRMACIÓN\", \"2º PRECONFIRMACIÓN\", \"1º CONFIRMACIÓN\" o \"2º CONFIRMACIÓN\". Recibido: \"%\".', v_name\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- Un coordinador de etapa solo crea grupos de su etapa. El global, de las dos.\r\n  IF NOT public.can_access_stage(public.group_stage(v_name)) THEN\r\n    RAISE EXCEPTION 'Solo puedes crear grupos de tu etapa. Recibido: \"%\".', v_name\r\n      USING ERRCODE = 'insufficient_privilege';\r\n  END IF;\r\n\r\n  -- Comparación sin distinguir mayúsculas para no acabar con \"(A)\" y \"(a)\".\r\n  IF EXISTS (SELECT 1 FROM public.groups WHERE upper(btrim(name)) = upper(v_name)) THEN\r\n    RAISE EXCEPTION 'Ya existe un grupo llamado \"%\".', v_name\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- ------------------------------------------------------------- alumnos\r\n  SELECT count(*) INTO v_count FROM jsonb_array_elements(coalesce(p_students, '[]'::jsonb));\r\n\r\n  IF v_count = 0 THEN\r\n    RAISE EXCEPTION 'El fichero no contiene ningún alumno.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- DNIs repetidos dentro del propio fichero.\r\n  SELECT array_agg(dni) INTO v_dupes\r\n  FROM (\r\n    SELECT s->>'dni' AS dni\r\n    FROM jsonb_array_elements(p_students) s\r\n    WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n    GROUP BY s->>'dni'\r\n    HAVING count(*) > 1\r\n  ) d;\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'El fichero tiene DNIs repetidos: %.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- DNIs con letra de control incorrecta. El CHECK students_dni_valid ya lo\r\n  -- impediría, pero abortaría con un mensaje genérico sin decir cuáles fallan.\r\n  SELECT array_agg(dni) INTO v_dupes\r\n  FROM (\r\n    SELECT btrim(s->>'dni') AS dni\r\n    FROM jsonb_array_elements(p_students) s\r\n    WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n      AND NOT public.is_valid_spanish_dni_nie(btrim(s->>'dni'))\r\n  ) d;\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'Estos DNI/NIE no son válidos: %. No se ha importado nada.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  -- DNIs que ya existen en la base de datos. Se aborta todo, no se importa a medias.\r\n  SELECT array_agg(DISTINCT st.dni) INTO v_dupes\r\n  FROM public.students st\r\n  WHERE st.dni IS NOT NULL\r\n    AND st.dni IN (\r\n      SELECT btrim(s->>'dni')\r\n      FROM jsonb_array_elements(p_students) s\r\n      WHERE nullif(btrim(coalesce(s->>'dni', '')), '') IS NOT NULL\r\n    );\r\n\r\n  IF v_dupes IS NOT NULL THEN\r\n    RAISE EXCEPTION 'Estos DNI ya existen en la base de datos: %. No se ha importado nada.', array_to_string(v_dupes, ', ')\r\n      USING ERRCODE = 'unique_violation';\r\n  END IF;\r\n\r\n  -- --------------------------------------------------------- catequistas\r\n  IF p_catechist_ids IS NULL OR array_length(p_catechist_ids, 1) IS NULL THEN\r\n    RAISE EXCEPTION 'Debes asignar al menos un catequista al grupo.'\r\n      USING ERRCODE = 'check_violation';\r\n  END IF;\r\n\r\n  SELECT count(*) INTO v_bad_catechist\r\n  FROM unnest(p_catechist_ids) AS cid\r\n  WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = cid);\r\n\r\n  IF v_bad_catechist > 0 THEN\r\n    RAISE EXCEPTION 'Alguno de los catequistas seleccionados no existe.'\r\n      USING ERRCODE = 'foreign_key_violation';\r\n  END IF;\r\n\r\n  -- Y tienen que ser gente que el coordinador pueda ver (los de su etapa o los\r\n  -- globales). Un coordinador de etapa no puede colar a alguien de la otra.\r\n  SELECT count(*) INTO v_bad_catechist\r\n  FROM unnest(p_catechist_ids) AS cid\r\n  WHERE NOT public.can_see_profile(cid);\r\n\r\n  IF v_bad_catechist > 0 THEN\r\n    RAISE EXCEPTION 'Alguno de los catequistas seleccionados no es de tu etapa.'\r\n      USING ERRCODE = 'insufficient_privilege';\r\n  END IF;\r\n\r\n  -- ------------------------------------------------------------- creación\r\n  INSERT INTO public.groups (name) VALUES (v_name) RETURNING id INTO v_group_id;\r\n\r\n  INSERT INTO public.group_catechist (group_id, profile_id)\r\n  SELECT v_group_id, cid FROM unnest(p_catechist_ids) AS cid;\r\n\r\n  INSERT INTO public.students (name, dni, gender, email, parent_email, school, birth_date, group_id)\r\n  SELECT\r\n    btrim(s->>'name'),\r\n    nullif(btrim(coalesce(s->>'dni', '')), ''),\r\n    nullif(btrim(coalesce(s->>'gender', '')), ''),\r\n    nullif(btrim(coalesce(s->>'email', '')), ''),\r\n    nullif(btrim(coalesce(s->>'parent_email', '')), ''),\r\n    nullif(btrim(coalesce(s->>'school', '')), ''),\r\n    nullif(btrim(coalesce(s->>'birth_date', '')), '')::date,\r\n    v_group_id\r\n  FROM jsonb_array_elements(p_students) s;\r\n\r\n  GET DIAGNOSTICS v_count = ROW_COUNT;\r\n\r\n  RETURN jsonb_build_object(\r\n    'ok', true,\r\n    'group_id', v_group_id,\r\n    'group_name', v_name,\r\n    'alumnos_creados', v_count,\r\n    'catequistas_asignados', array_length(p_catechist_ids, 1)\r\n  );\r\nEND;\r\n$function$\n"
     }
   },
   {
@@ -50,6 +155,20 @@
     "name": "create_student_public_access",
     "data": {
       "def": "CREATE OR REPLACE FUNCTION public.create_student_public_access()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  insert into public.student_public_access (student_id, public_id)\r\n  values (\r\n    new.id,\r\n    public.generate_unique_student_public_id()\r\n  )\r\n  on conflict (student_id) do nothing;\r\n\r\n  return new;\r\nend;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "current_user_stages",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.current_user_stages()\n RETURNS text[]\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT public.profile_stages(auth.uid());\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "deactivate_closed_registration_forms",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.deactivate_closed_registration_forms()\n RETURNS integer\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  with updated as (\r\n    update public.registration_forms\r\n    set active = false\r\n    where active = true\r\n      and close_date is not null\r\n      and close_date <= now()\r\n    returning id\r\n  )\r\n  select count(*)::integer from updated;\r\n$function$\n"
     }
   },
   {
@@ -64,6 +183,20 @@
     "name": "enqueue_birthday_pushes_now",
     "data": {
       "def": "CREATE OR REPLACE FUNCTION public.enqueue_birthday_pushes_now()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\nAS $function$\r\nbegin\r\n  perform net.http_post(\r\n    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')\r\n      || '/functions/v1/send-birthday-pushes',\r\n    headers := jsonb_build_object(\r\n      'Content-Type', 'application/json',\r\n      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'birthday_cron_secret')\r\n    ),\r\n    body := '{}'::jsonb,\r\n    timeout_milliseconds := 10000\r\n  );\r\nend;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "event_audience",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.event_audience(p_event_ids uuid[], p_profile_ids uuid[])\n RETURNS TABLE(event_id uuid, profile_id uuid)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT e.id AS event_id, p.id AS profile_id\r\n  FROM public.parish_events e\r\n  CROSS JOIN public.profiles p\r\n  WHERE e.id = ANY (p_event_ids)\r\n    AND p.id = ANY (p_profile_ids)\r\n    AND public.profile_sees_event_row(p.id, e.id, e.stage, e.grade, e.invite_only);\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "find_students_by_parent_email",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.find_students_by_parent_email(p_email text)\n RETURNS TABLE(student_name text, public_id text, group_name text)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\r\n  select s.name, spa.public_id, g.name\r\n  from public.students s\r\n  join public.student_public_access spa on spa.student_id = s.id\r\n  left join public.groups g on g.id = s.group_id\r\n  where lower(trim(s.parent_email)) = lower(trim(p_email))\r\n  order by s.name;\r\n$function$\n"
     }
   },
   {
@@ -91,28 +224,49 @@
     "kind": "function",
     "name": "get_birthday_push_targets",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.get_birthday_push_targets(p_day date DEFAULT NULL::date)\n RETURNS TABLE(notification_day date, recipient_id uuid, recipient_role text, notification_kind text, priority integer, birthday_count integer)\n LANGUAGE sql\n STABLE\nAS $function$\r\n  with day_ref as (\r\n    select coalesce(p_day, (now() at time zone 'Europe/Madrid')::date) as d\r\n  ),\r\n\r\n  recipients as (\r\n    select\r\n      p.id as recipient_id,\r\n      p.role as recipient_role\r\n    from public.profiles p\r\n    where p.role in ('catechist', 'coordinator')\r\n  ),\r\n\r\n  recipient_groups as (\r\n    select distinct\r\n      gc.profile_id as recipient_id,\r\n      gc.group_id\r\n    from public.group_catechist gc\r\n    join recipients r\r\n      on r.recipient_id = gc.profile_id\r\n  ),\r\n\r\n  today_students as (\r\n    select\r\n      s.id as student_id,\r\n      s.group_id\r\n    from public.students s\r\n    cross join day_ref d\r\n    where s.birth_date is not null\r\n      and public.is_birthday_on_day(s.birth_date::date, d.d)\r\n  ),\r\n\r\n  today_team as (\r\n    select\r\n      p.id as profile_id\r\n    from public.profiles p\r\n    cross join day_ref d\r\n    where p.role in ('catechist', 'coordinator')\r\n      and p.birth_date is not null\r\n      and public.is_birthday_on_day(p.birth_date::date, d.d)\r\n  ),\r\n\r\n  catechist_student_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_my_groups'::text as notification_kind,\r\n      1 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join recipient_groups rg\r\n      on rg.recipient_id = r.recipient_id\r\n    join today_students ts\r\n      on ts.group_id = rg.group_id\r\n    where r.recipient_role = 'catechist'\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  coordinator_my_group_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_my_groups'::text as notification_kind,\r\n      1 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join recipient_groups rg\r\n      on rg.recipient_id = r.recipient_id\r\n    join today_students ts\r\n      on ts.group_id = rg.group_id\r\n    where r.recipient_role = 'coordinator'\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  coordinator_other_group_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_other_groups'::text as notification_kind,\r\n      2 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join today_students ts\r\n      on true\r\n    where r.recipient_role = 'coordinator'\r\n      and not exists (\r\n        select 1\r\n        from recipient_groups rg\r\n        where rg.recipient_id = r.recipient_id\r\n          and rg.group_id = ts.group_id\r\n      )\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  team_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'team_birthdays'::text as notification_kind,\r\n      3 as priority,\r\n      count(distinct tt.profile_id)::int as birthday_count\r\n    from recipients r\r\n    join today_team tt\r\n      on true\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  unioned as (\r\n    select * from catechist_student_counts\r\n    union all\r\n    select * from coordinator_my_group_counts\r\n    union all\r\n    select * from coordinator_other_group_counts\r\n    union all\r\n    select * from team_counts\r\n  )\r\n\r\n  select\r\n    d.d as notification_day,\r\n    u.recipient_id,\r\n    u.recipient_role,\r\n    u.notification_kind,\r\n    u.priority,\r\n    u.birthday_count\r\n  from unioned u\r\n  cross join day_ref d\r\n  where u.birthday_count > 0\r\n  order by u.recipient_id, u.priority;\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.get_birthday_push_targets(p_day date DEFAULT NULL::date)\n RETURNS TABLE(notification_day date, recipient_id uuid, recipient_role text, notification_kind text, priority integer, birthday_count integer)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\r\n  with day_ref as (\r\n    select coalesce(p_day, (now() at time zone 'Europe/Madrid')::date) as d\r\n  ),\r\n\r\n  recipients as (\r\n    select\r\n      p.id as recipient_id,\r\n      p.role as recipient_role,\r\n      p.stage as recipient_stage,\r\n      (p.role = 'coordinator' and p.stage is null) as is_global,\r\n      public.profile_stages(p.id) as stages\r\n    from public.profiles p\r\n    where p.role in ('catechist', 'coordinator')\r\n  ),\r\n\r\n  recipient_groups as (\r\n    select distinct\r\n      gc.profile_id as recipient_id,\r\n      gc.group_id\r\n    from public.group_catechist gc\r\n    join recipients r\r\n      on r.recipient_id = gc.profile_id\r\n  ),\r\n\r\n  today_students as (\r\n    select\r\n      s.id as student_id,\r\n      s.group_id,\r\n      g.stage as group_stage\r\n    from public.students s\r\n    join public.groups g on g.id = s.group_id\r\n    cross join day_ref d\r\n    where s.birth_date is not null\r\n      and public.is_birthday_on_day(s.birth_date::date, d.d)\r\n  ),\r\n\r\n  today_team as (\r\n    select\r\n      p.id as profile_id,\r\n      (p.role = 'coordinator' and p.stage is null) as is_global,\r\n      public.profile_stages(p.id) as stages\r\n    from public.profiles p\r\n    cross join day_ref d\r\n    where p.role in ('catechist', 'coordinator')\r\n      and p.birth_date is not null\r\n      and public.is_birthday_on_day(p.birth_date::date, d.d)\r\n  ),\r\n\r\n  catechist_student_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_my_groups'::text as notification_kind,\r\n      1 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join recipient_groups rg\r\n      on rg.recipient_id = r.recipient_id\r\n    join today_students ts\r\n      on ts.group_id = rg.group_id\r\n    where r.recipient_role = 'catechist'\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  coordinator_my_group_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_my_groups'::text as notification_kind,\r\n      1 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join recipient_groups rg\r\n      on rg.recipient_id = r.recipient_id\r\n    join today_students ts\r\n      on ts.group_id = rg.group_id\r\n    where r.recipient_role = 'coordinator'\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  coordinator_other_group_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'student_birthdays_other_groups'::text as notification_kind,\r\n      2 as priority,\r\n      count(distinct ts.student_id)::int as birthday_count\r\n    from recipients r\r\n    join today_students ts\r\n      on r.is_global\r\n      or (ts.group_stage is not null and ts.group_stage = r.recipient_stage)\r\n    where r.recipient_role = 'coordinator'\r\n      and not exists (\r\n        select 1\r\n        from recipient_groups rg\r\n        where rg.recipient_id = r.recipient_id\r\n          and rg.group_id = ts.group_id\r\n      )\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  team_counts as (\r\n    select\r\n      r.recipient_id,\r\n      r.recipient_role,\r\n      'team_birthdays'::text as notification_kind,\r\n      3 as priority,\r\n      count(distinct tt.profile_id)::int as birthday_count\r\n    from recipients r\r\n    join today_team tt\r\n      on r.is_global\r\n      or tt.is_global\r\n      or tt.profile_id = r.recipient_id\r\n      or tt.stages && r.stages\r\n    group by r.recipient_id, r.recipient_role\r\n  ),\r\n\r\n  unioned as (\r\n    select * from catechist_student_counts\r\n    union all\r\n    select * from coordinator_my_group_counts\r\n    union all\r\n    select * from coordinator_other_group_counts\r\n    union all\r\n    select * from team_counts\r\n  )\r\n\r\n  select\r\n    d.d as notification_day,\r\n    u.recipient_id,\r\n    u.recipient_role,\r\n    u.notification_kind,\r\n    u.priority,\r\n    u.birthday_count\r\n  from unioned u\r\n  cross join day_ref d\r\n  where u.birthday_count > 0\r\n  order by u.recipient_id, u.priority;\r\n$function$\n"
     }
   },
   {
     "kind": "function",
     "name": "get_today_birthdays",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.get_today_birthdays()\n RETURNS TABLE(id uuid, name text, age integer)\n LANGUAGE sql\n SECURITY DEFINER\nAS $function$\r\n  with today as (\r\n    select (now() at time zone 'Europe/Madrid')::date as d\r\n  )\r\n  select\r\n    p.id,\r\n    coalesce(p.name, '') as name,\r\n    extract(year from age(t.d, p.birth_date::date))::int as age\r\n  from public.profiles p\r\n  cross join today t\r\n  where p.role in ('catechist', 'coordinator')\r\n    and p.birth_date is not null\r\n    and public.is_birthday_on_day(p.birth_date::date, t.d)\r\n  order by p.name asc\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.get_today_birthdays()\n RETURNS TABLE(id uuid, name text, age integer)\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  with today as (\r\n    select (now() at time zone 'Europe/Madrid')::date as d\r\n  )\r\n  select\r\n    p.id,\r\n    coalesce(p.name, '') as name,\r\n    extract(year from age(t.d, p.birth_date::date))::int as age\r\n  from public.profiles p\r\n  cross join today t\r\n  where p.role in ('catechist', 'coordinator')\r\n    and p.birth_date is not null\r\n    and public.is_birthday_on_day(p.birth_date::date, t.d)\r\n    and public.can_see_profile(p.id)\r\n  order by p.name asc\r\n$function$\n"
     }
   },
   {
     "kind": "function",
     "name": "get_today_student_birthdays_for_user",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.get_today_student_birthdays_for_user()\n RETURNS TABLE(student_id uuid, student_name text, age integer, group_id uuid)\n LANGUAGE sql\n SECURITY DEFINER\nAS $function$\r\n  with me as (\r\n    select p.role\r\n    from public.profiles p\r\n    where p.id = auth.uid()\r\n    limit 1\r\n  ),\r\n  today as (\r\n    select (now() at time zone 'Europe/Madrid')::date as d\r\n  ),\r\n  eligible_students as (\r\n    select\r\n      s.id as student_id,\r\n      s.name as student_name,\r\n      s.birth_date::date as birth_date,\r\n      s.group_id\r\n    from public.students s\r\n    cross join me\r\n    where s.birth_date is not null\r\n      and (\r\n        me.role = 'coordinator'\r\n        or exists (\r\n          select 1\r\n          from public.group_catechist gc\r\n          where gc.profile_id = auth.uid()\r\n            and gc.group_id = s.group_id\r\n        )\r\n      )\r\n  )\r\n  select\r\n    es.student_id,\r\n    coalesce(es.student_name, '') as student_name,\r\n    extract(year from age(t.d, es.birth_date))::int as age,\r\n    es.group_id\r\n  from eligible_students es\r\n  cross join today t\r\n  where public.is_birthday_on_day(es.birth_date, t.d)\r\n  order by es.student_name asc\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.get_today_student_birthdays_for_user()\n RETURNS TABLE(student_id uuid, student_name text, age integer, group_id uuid)\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  with today as (\r\n    select (now() at time zone 'Europe/Madrid')::date as d\r\n  )\r\n  select\r\n    s.id as student_id,\r\n    coalesce(s.name, '') as student_name,\r\n    extract(year from age(t.d, s.birth_date::date))::int as age,\r\n    s.group_id\r\n  from public.students s\r\n  cross join today t\r\n  where s.birth_date is not null\r\n    and public.is_birthday_on_day(s.birth_date::date, t.d)\r\n    and public.can_access_student(s.id)\r\n  order by s.name asc\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "group_grade",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.group_grade(p_name text)\n RETURNS smallint\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE\nAS $function$\r\n  SELECT CASE left(btrim(coalesce(p_name, '')), 1)\r\n    WHEN '1' THEN 1::smallint\r\n    WHEN '2' THEN 2::smallint\r\n    ELSE NULL\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "group_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.group_stage(p_name text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE\nAS $function$\r\n  SELECT CASE\r\n    WHEN upper(coalesce(p_name, '')) LIKE '%PRECONFIRMACI%' THEN 'preconfirmation'\r\n    WHEN upper(coalesce(p_name, '')) LIKE '%CONFIRMACI%'    THEN 'confirmation'\r\n    ELSE NULL\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "guard_profile_role_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.guard_profile_role_stage()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nBEGIN\r\n  IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.stage IS DISTINCT FROM OLD.stage)\r\n     AND auth.uid() IS NOT NULL\r\n     AND NOT public.is_global_coordinator()\r\n  THEN\r\n    RAISE EXCEPTION 'Solo un coordinador global puede cambiar el rol o la etapa de un perfil.'\r\n      USING ERRCODE = 'insufficient_privilege';\r\n  END IF;\r\n\r\n  RETURN NEW;\r\nEND;\r\n$function$\n"
     }
   },
   {
     "kind": "function",
     "name": "handle_new_user",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  bd date;\r\nbegin\r\n  bd := nullif(new.raw_user_meta_data->>'birth_date', '')::date;\r\n\r\n  insert into public.profiles (id, email, name, role, birth_date)\r\n  values (\r\n    new.id,\r\n    new.email,\r\n    coalesce(new.raw_user_meta_data->>'name', ''),\r\n    coalesce(new.raw_user_meta_data->>'role', 'catechist'),\r\n    bd\r\n  )\r\n  on conflict (id) do update\r\n    set email      = excluded.email,\r\n        name       = excluded.name,\r\n        role       = excluded.role,\r\n        birth_date = excluded.birth_date;\r\n\r\n  return new;\r\nend;\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  bd date;\r\n  st text;\r\nbegin\r\n  bd := nullif(new.raw_user_meta_data->>'birth_date', '')::date;\r\n  st := nullif(new.raw_user_meta_data->>'stage', '');\r\n\r\n  insert into public.profiles (id, email, name, role, birth_date, stage)\r\n  values (\r\n    new.id,\r\n    new.email,\r\n    coalesce(new.raw_user_meta_data->>'name', ''),\r\n    coalesce(new.raw_user_meta_data->>'role', 'catechist'),\r\n    bd,\r\n    st\r\n  )\r\n  on conflict (id) do update\r\n    set email      = excluded.email,\r\n        name       = excluded.name,\r\n        role       = excluded.role,\r\n        birth_date = excluded.birth_date,\r\n        stage      = coalesce(excluded.stage, profiles.stage);\r\n\r\n  return new;\r\nend;\r\n$function$\n"
     }
   },
   {
@@ -131,6 +285,27 @@
   },
   {
     "kind": "function",
+    "name": "is_global_coordinator",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.is_global_coordinator()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT EXISTS (\r\n    SELECT 1\r\n    FROM public.profiles p\r\n    WHERE p.id = auth.uid()\r\n      AND p.role = 'coordinator'\r\n      AND p.stage IS NULL\r\n  );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "is_global_profile",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.is_global_profile(_profile_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT EXISTS (\r\n    SELECT 1\r\n    FROM public.profiles p\r\n    WHERE p.id = _profile_id\r\n      AND p.role = 'coordinator'\r\n      AND p.stage IS NULL\r\n  );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "is_monitor_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.is_monitor_stage(_stage text)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE\nAS $function$\r\n  SELECT _stage = ANY (public.monitor_stages());\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
     "name": "is_valid_spanish_dni",
     "data": {
       "def": "CREATE OR REPLACE FUNCTION public.is_valid_spanish_dni(dni_text text)\n RETURNS boolean\n LANGUAGE plpgsql\n IMMUTABLE\nAS $function$\r\nDECLARE\r\n  clean_dni text;\r\n  number_part bigint;\r\n  letter_part text;\r\n  expected_letter text;\r\n  letters text := 'TRWAGMYFPDXBNJZSQVHLCKE';\r\nBEGIN\r\n  IF dni_text IS NULL OR TRIM(dni_text) = '' THEN\r\n    RETURN true;\r\n  END IF;\r\n\r\n  clean_dni := UPPER(TRIM(dni_text));\r\n\r\n  -- Solo valida DNI clásico: 8 números + letra\r\n  IF clean_dni !~ '^[0-9]{8}[A-Z]$' THEN\r\n    RETURN false;\r\n  END IF;\r\n\r\n  number_part := SUBSTRING(clean_dni FROM 1 FOR 8)::bigint;\r\n  letter_part := SUBSTRING(clean_dni FROM 9 FOR 1);\r\n\r\n  expected_letter := SUBSTRING(\r\n    letters\r\n    FROM ((number_part % 23)::integer + 1)\r\n    FOR 1\r\n  );\r\n\r\n  RETURN letter_part = expected_letter;\r\nEND;\r\n$function$\n"
@@ -145,9 +320,86 @@
   },
   {
     "kind": "function",
+    "name": "monitor_stages",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.monitor_stages()\n RETURNS text[]\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE\nAS $function$\r\n  SELECT ARRAY['communion', 'postcommunion']::text[];\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "my_monitor_id",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.my_monitor_id()\n RETURNS uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT m.id\r\n  FROM public.monitors m\r\n  WHERE m.profile_id = auth.uid()\r\n  LIMIT 1;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
     "name": "normalize_students_dni",
     "data": {
       "def": "CREATE OR REPLACE FUNCTION public.normalize_students_dni()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nBEGIN\r\n  IF NEW.dni IS NOT NULL THEN\r\n    NEW.dni := UPPER(TRIM(NEW.dni));\r\n  END IF;\r\n\r\n  RETURN NEW;\r\nEND;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "photo_folder",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.photo_folder(_name text)\n RETURNS text\n LANGUAGE sql\n STABLE PARALLEL SAFE\nAS $function$\r\n  SELECT (storage.foldername(_name))[1];\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "photo_owner_id",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.photo_owner_id(_name text)\n RETURNS uuid\n LANGUAGE sql\n STABLE PARALLEL SAFE\nAS $function$\r\n  SELECT CASE\r\n    WHEN (storage.foldername(_name))[2] ~*\r\n         '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'\r\n      THEN ((storage.foldername(_name))[2])::uuid\r\n    ELSE NULL\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_coordinator_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_coordinator_stage(_profile_id uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT p.stage\r\n  FROM public.profiles p\r\n  WHERE p.id = _profile_id\r\n    AND p.role = 'coordinator';\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_ids_for_stage",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_ids_for_stage(p_stage text, p_grade smallint)\n RETURNS TABLE(profile_id uuid)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT p.id AS profile_id\r\n  FROM public.profiles p\r\n  WHERE (p.role = 'coordinator' AND p.stage IS NULL)\r\n     OR public.profile_sees_event(p.id, p_stage, p_grade);\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_is_invited",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_is_invited(_profile_id uuid, _event_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT EXISTS (\r\n    SELECT 1\r\n    FROM public.parish_event_invitees i\r\n    WHERE i.event_id = _event_id\r\n      AND i.profile_id = _profile_id\r\n  );\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_sees_event",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_sees_event(_profile_id uuid, _stage text, _grade smallint)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT CASE\r\n    -- Para todos los cursos: basta pertenecer a la etapa.\r\n    WHEN coalesce(_grade, 0) NOT IN (1, 2) THEN\r\n      CASE\r\n        WHEN _stage = 'all'\r\n          THEN public.profile_stages(_profile_id) && public.catechesis_stages()\r\n        ELSE _stage = ANY (public.profile_stages(_profile_id))\r\n      END\r\n    -- De un curso concreto: hay que llevar ese curso en esa etapa.\r\n    WHEN _stage = 'all' THEN\r\n      public.profile_stage_grades(_profile_id) && ARRAY[\r\n        'preconfirmation:' || _grade,\r\n        'confirmation:'    || _grade\r\n      ]\r\n    ELSE\r\n      (_stage || ':' || _grade) = ANY (public.profile_stage_grades(_profile_id))\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_sees_event_row",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_sees_event_row(_profile_id uuid, _event_id uuid, _stage text, _grade smallint, _invite_only boolean)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT CASE\r\n    WHEN coalesce(_invite_only, false)\r\n      THEN public.profile_is_invited(_profile_id, _event_id)\r\n    ELSE public.profile_sees_event(_profile_id, _stage, _grade)\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_stage_grades",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_stage_grades(_profile_id uuid)\n RETURNS text[]\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT CASE\r\n    WHEN public.is_global_profile(_profile_id) THEN\r\n      ARRAY[\r\n        'preconfirmation:1', 'preconfirmation:2',\r\n        'confirmation:1',    'confirmation:2',\r\n        'communion:1',       'communion:2',\r\n        'postcommunion:1',   'postcommunion:2'\r\n      ]::text[]\r\n    ELSE\r\n      coalesce((\r\n        SELECT array_agg(DISTINCT s.stage || ':' || gr.grade)\r\n        FROM unnest(public.profile_stages(_profile_id)) AS s(stage)\r\n        CROSS JOIN LATERAL (\r\n          -- Los cursos de sus grupos de esa etapa.\r\n          SELECT public.group_grade(g.name) AS grade\r\n          FROM public.group_catechist gc\r\n          JOIN public.groups g ON g.id = gc.group_id\r\n          WHERE gc.profile_id = _profile_id\r\n            AND g.stage = s.stage\r\n            AND public.group_grade(g.name) IS NOT NULL\r\n\r\n          UNION\r\n\r\n          -- O los dos, si lleva la etapa entera: la coordina, o está en ella\r\n          -- sin ningún grupo del que sacar el curso (que es siempre el caso\r\n          -- en comunión y postcomunión, donde no hay grupos).\r\n          SELECT v.grade\r\n          FROM (VALUES (1::smallint), (2::smallint)) AS v(grade)\r\n          WHERE s.stage = public.profile_coordinator_stage(_profile_id)\r\n             OR NOT EXISTS (\r\n                  SELECT 1\r\n                  FROM public.group_catechist gc2\r\n                  JOIN public.groups g2 ON g2.id = gc2.group_id\r\n                  WHERE gc2.profile_id = _profile_id\r\n                    AND g2.stage = s.stage\r\n                    AND public.group_grade(g2.name) IS NOT NULL\r\n                )\r\n        ) AS gr(grade)\r\n      ), '{}'::text[])\r\n  END;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "profile_stages",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.profile_stages(_profile_id uuid)\n RETURNS text[]\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  SELECT coalesce((\r\n    SELECT CASE\r\n      WHEN p.role = 'coordinator' AND p.stage IS NULL\r\n        THEN public.catechesis_stages() || public.monitor_stages()\r\n      ELSE\r\n        -- Puede repetir una etapa si está en profiles.stage y en un grupo;\r\n        -- da igual, solo se usa con = ANY y &&.\r\n        (\r\n          SELECT coalesce(array_agg(DISTINCT g.stage), '{}'::text[])\r\n          FROM public.group_catechist gc\r\n          JOIN public.groups g ON g.id = gc.group_id\r\n          WHERE gc.profile_id = p.id\r\n            AND g.stage IS NOT NULL\r\n        )\r\n        || CASE WHEN p.stage IS NOT NULL THEN ARRAY[p.stage] ELSE '{}'::text[] END\r\n    END\r\n    FROM public.profiles p\r\n    WHERE p.id = _profile_id\r\n  ), '{}'::text[]);\r\n$function$\n"
     }
   },
   {
@@ -161,7 +413,7 @@
     "kind": "function",
     "name": "regenerate_student_public_id",
     "data": {
-      "def": "CREATE OR REPLACE FUNCTION public.regenerate_student_public_id(p_student_id uuid)\n RETURNS TABLE(student_id uuid, public_id text)\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  new_public_id text;\r\nbegin\r\n  new_public_id := public.generate_unique_student_public_id();\r\n\r\n  insert into public.student_public_access (student_id, public_id)\r\n  values (p_student_id, new_public_id)\r\n  on conflict (student_id)\r\n  do update set public_id = excluded.public_id;\r\n\r\n  return query\r\n  select spa.student_id, spa.public_id\r\n  from public.student_public_access spa\r\n  where spa.student_id = p_student_id;\r\nend;\r\n$function$\n"
+      "def": "CREATE OR REPLACE FUNCTION public.regenerate_student_public_id(p_student_id uuid)\n RETURNS TABLE(student_id uuid, public_id text)\n LANGUAGE plpgsql\nAS $function$\ndeclare\n  new_public_id text;\nbegin\n  new_public_id := public.generate_unique_student_public_id();\n\n  insert into public.student_public_access (student_id, public_id)\n  values (p_student_id, new_public_id)\n  on conflict on constraint student_public_access_pkey\n  do update set public_id = excluded.public_id;\n\n  return query\n  select spa.student_id, spa.public_id\n  from public.student_public_access spa\n  where spa.student_id = p_student_id;\nend;\n$function$\n"
     }
   },
   {
@@ -183,6 +435,20 @@
     "name": "touch_dni_verification_session",
     "data": {
       "def": "CREATE OR REPLACE FUNCTION public.touch_dni_verification_session()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  new.updated_at = now();\r\n  return new;\r\nend;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "touch_monitor_updated_at",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.touch_monitor_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nBEGIN\r\n  NEW.updated_at := now();\r\n  RETURN NEW;\r\nEND;\r\n$function$\n"
+    }
+  },
+  {
+    "kind": "function",
+    "name": "upper_monitor_name",
+    "data": {
+      "def": "CREATE OR REPLACE FUNCTION public.upper_monitor_name()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nBEGIN\r\n  -- Sin coalesce a propósito: un nombre nulo tiene que seguir fallando contra\r\n  -- el NOT NULL de la columna, no convertirse en una cadena vacía.\r\n  NEW.name := upper(btrim(NEW.name));\r\n  RETURN NEW;\r\nEND;\r\n$function$\n"
     }
   },
   {
@@ -332,6 +598,15 @@
         "TRIGGER",
         "TRUNCATE",
         "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "dni_address_comparisons.authenticated",
+    "data": {
+      "privileges": [
+        "SELECT"
       ]
     }
   },
@@ -667,6 +942,126 @@
   },
   {
     "kind": "grant",
+    "name": "monitor_activity_days.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitor_activity_days.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitor_attendance.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitor_attendance.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitor_attendance_events.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitor_attendance_events.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitors.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "monitors.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
     "name": "monthly_reports.anon",
     "data": {
       "privileges": [
@@ -757,6 +1152,36 @@
   },
   {
     "kind": "grant",
+    "name": "parish_event_invitees.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "parish_event_invitees.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
     "name": "parish_events.anon",
     "data": {
       "privileges": [
@@ -833,6 +1258,36 @@
   {
     "kind": "grant",
     "name": "public_form_email_verification_tokens.authenticated",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "public_id_recovery_requests.anon",
+    "data": {
+      "privileges": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ]
+    }
+  },
+  {
+    "kind": "grant",
+    "name": "public_id_recovery_requests.authenticated",
     "data": {
       "privileges": [
         "DELETE",
@@ -1163,98 +1618,34 @@
   },
   {
     "kind": "policy",
-    "name": "catechist_attendance.catechist_attendance_coordinator_full_access",
+    "name": "catechist_attendance.catechist_attendance_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "can_manage_attendance_of(profile_id)",
       "roles": [
-        "public"
+        "authenticated"
       ],
       "tablename": "catechist_attendance",
       "permissive": "PERMISSIVE",
-      "policyname": "catechist_attendance_coordinator_full_access",
+      "policyname": "catechist_attendance_manage",
       "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
+      "with_check": "can_manage_attendance_of(profile_id)"
     }
   },
   {
     "kind": "policy",
-    "name": "catechist_attendance.catechist_attendance_select",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))",
-      "roles": [
-        "public"
-      ],
-      "tablename": "catechist_attendance",
-      "permissive": "PERMISSIVE",
-      "policyname": "catechist_attendance_select",
-      "schemaname": "public",
-      "with_check": null
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "catechist_attendance.catechist_attendance_self_select",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "(profile_id = auth.uid())",
-      "roles": [
-        "public"
-      ],
-      "tablename": "catechist_attendance",
-      "permissive": "PERMISSIVE",
-      "policyname": "catechist_attendance_self_select",
-      "schemaname": "public",
-      "with_check": null
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "catechist_attendance.catechist_attendance_write",
+    "name": "catechist_attendance_events.catechist_att_events_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))",
+      "qual": "can_manage_attendance_of(profile_id)",
       "roles": [
-        "public"
-      ],
-      "tablename": "catechist_attendance",
-      "permissive": "PERMISSIVE",
-      "policyname": "catechist_attendance_write",
-      "schemaname": "public",
-      "with_check": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))"
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "catechist_attendance_events.catechist_att_events_select",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))",
-      "roles": [
-        "public"
+        "authenticated"
       ],
       "tablename": "catechist_attendance_events",
       "permissive": "PERMISSIVE",
-      "policyname": "catechist_att_events_select",
+      "policyname": "catechist_att_events_manage",
       "schemaname": "public",
-      "with_check": null
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "catechist_attendance_events.catechist_att_events_write",
-    "data": {
-      "cmd": "ALL",
-      "qual": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))",
-      "roles": [
-        "public"
-      ],
-      "tablename": "catechist_attendance_events",
-      "permissive": "PERMISSIVE",
-      "policyname": "catechist_att_events_write",
-      "schemaname": "public",
-      "with_check": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (profile_id = auth.uid()))"
+      "with_check": "can_manage_attendance_of(profile_id)"
     }
   },
   {
@@ -1275,16 +1666,48 @@
   },
   {
     "kind": "policy",
-    "name": "class_days.class_days_coordinator_full_access",
+    "name": "class_days.class_days_coordinator_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "can_access_stage(stage)",
       "roles": [
-        "public"
+        "authenticated"
       ],
       "tablename": "class_days",
       "permissive": "PERMISSIVE",
-      "policyname": "class_days_coordinator_full_access",
+      "policyname": "class_days_coordinator_manage",
+      "schemaname": "public",
+      "with_check": "can_access_stage(stage)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "dni_address_comparisons.dni_address_comparisons_coordinator_select",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "dni_address_comparisons",
+      "permissive": "PERMISSIVE",
+      "policyname": "dni_address_comparisons_coordinator_select",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "dni_address_comparisons.dni_address_comparisons_coordinator_update",
+    "data": {
+      "cmd": "UPDATE",
+      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "dni_address_comparisons",
+      "permissive": "PERMISSIVE",
+      "policyname": "dni_address_comparisons_coordinator_update",
       "schemaname": "public",
       "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
     }
@@ -1403,48 +1826,48 @@
   },
   {
     "kind": "policy",
-    "name": "group_catechist.group_catechist_coordinator_full_access",
+    "name": "group_catechist.group_catechist_coordinator_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "can_manage_group(group_id)",
       "roles": [
-        "public"
+        "authenticated"
       ],
       "tablename": "group_catechist",
       "permissive": "PERMISSIVE",
-      "policyname": "group_catechist_coordinator_full_access",
+      "policyname": "group_catechist_coordinator_manage",
       "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
+      "with_check": "can_manage_group(group_id)"
     }
   },
   {
     "kind": "policy",
-    "name": "groups.groups_coordinator_full_access",
+    "name": "groups.groups_coordinator_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
-      "roles": [
-        "public"
-      ],
-      "tablename": "groups",
-      "permissive": "PERMISSIVE",
-      "policyname": "groups_coordinator_full_access",
-      "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "groups.groups_select_all_authenticated",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "true",
+      "qual": "can_access_stage(group_stage((name)::text))",
       "roles": [
         "authenticated"
       ],
       "tablename": "groups",
       "permissive": "PERMISSIVE",
-      "policyname": "groups_select_all_authenticated",
+      "policyname": "groups_coordinator_manage",
+      "schemaname": "public",
+      "with_check": "can_access_stage(group_stage((name)::text))"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "groups.groups_select_visible",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "can_see_group(id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "groups",
+      "permissive": "PERMISSIVE",
+      "policyname": "groups_select_visible",
       "schemaname": "public",
       "with_check": null
     }
@@ -1518,7 +1941,7 @@
     "name": "mass_services.mass_services_modify_own_or_coordinator",
     "data": {
       "cmd": "ALL",
-      "qual": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (EXISTS ( SELECT 1\n   FROM (students s\n     JOIN group_catechist gc ON ((gc.group_id = s.group_id)))\n  WHERE ((s.id = mass_services.student_id) AND (gc.profile_id = auth.uid())))))",
+      "qual": "can_access_student(student_id)",
       "roles": [
         "authenticated"
       ],
@@ -1526,7 +1949,135 @@
       "permissive": "PERMISSIVE",
       "policyname": "mass_services_modify_own_or_coordinator",
       "schemaname": "public",
-      "with_check": "((EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text)))) OR (EXISTS ( SELECT 1\n   FROM (students s\n     JOIN group_catechist gc ON ((gc.group_id = s.group_id)))\n  WHERE ((s.id = mass_services.student_id) AND (gc.profile_id = auth.uid())))))"
+      "with_check": "can_access_student(student_id)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_activity_days.monitor_activity_days_manage",
+    "data": {
+      "cmd": "ALL",
+      "qual": "can_access_stage(stage)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_activity_days",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_activity_days_manage",
+      "schemaname": "public",
+      "with_check": "can_access_stage(stage)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_activity_days.monitor_activity_days_select_own_stage",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "(stage = ANY (current_user_stages()))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_activity_days",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_activity_days_select_own_stage",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_attendance.monitor_attendance_manage",
+    "data": {
+      "cmd": "ALL",
+      "qual": "can_manage_monitor(monitor_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_attendance",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_attendance_manage",
+      "schemaname": "public",
+      "with_check": "can_manage_monitor(monitor_id)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_attendance.monitor_attendance_select_self",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "(monitor_id = my_monitor_id())",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_attendance",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_attendance_select_self",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_attendance_events.monitor_attendance_events_manage",
+    "data": {
+      "cmd": "ALL",
+      "qual": "can_manage_monitor(monitor_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_attendance_events",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_attendance_events_manage",
+      "schemaname": "public",
+      "with_check": "can_manage_monitor(monitor_id)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitor_attendance_events.monitor_attendance_events_select_self",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "(monitor_id = my_monitor_id())",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitor_attendance_events",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitor_attendance_events_select_self",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitors.monitors_manage",
+    "data": {
+      "cmd": "ALL",
+      "qual": "can_access_stage(stage)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitors",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitors_manage",
+      "schemaname": "public",
+      "with_check": "can_access_stage(stage)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "monitors.monitors_select_self",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "(profile_id = auth.uid())",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "monitors",
+      "permissive": "PERMISSIVE",
+      "policyname": "monitors_select_self",
+      "schemaname": "public",
+      "with_check": null
     }
   },
   {
@@ -1550,7 +2101,7 @@
     "name": "monthly_reports.coordinator_can_read_all_reports",
     "data": {
       "cmd": "SELECT",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "(is_global_coordinator() OR ((coordinator_stage() IS NOT NULL) AND (((scope = 'group'::report_scope) AND can_manage_group(scope_id)) OR ((scope <> 'group'::report_scope) AND (stage = coordinator_stage())))))",
       "roles": [
         "authenticated"
       ],
@@ -1563,23 +2114,23 @@
   },
   {
     "kind": "policy",
-    "name": "objects.media_auth_all 1ps738_0",
+    "name": "objects.media_photo_delete",
     "data": {
-      "cmd": "SELECT",
-      "qual": "(bucket_id = 'media'::text)",
+      "cmd": "DELETE",
+      "qual": "((bucket_id = 'media'::text) AND can_manage_photo(name))",
       "roles": [
         "authenticated"
       ],
       "tablename": "objects",
       "permissive": "PERMISSIVE",
-      "policyname": "media_auth_all 1ps738_0",
+      "policyname": "media_photo_delete",
       "schemaname": "storage",
       "with_check": null
     }
   },
   {
     "kind": "policy",
-    "name": "objects.media_auth_all 1ps738_1",
+    "name": "objects.media_photo_insert",
     "data": {
       "cmd": "INSERT",
       "qual": null,
@@ -1588,103 +2139,135 @@
       ],
       "tablename": "objects",
       "permissive": "PERMISSIVE",
-      "policyname": "media_auth_all 1ps738_1",
+      "policyname": "media_photo_insert",
       "schemaname": "storage",
-      "with_check": "(bucket_id = 'media'::text)"
+      "with_check": "((bucket_id = 'media'::text) AND can_manage_photo(name))"
     }
   },
   {
     "kind": "policy",
-    "name": "objects.media_auth_all 1ps738_2",
-    "data": {
-      "cmd": "UPDATE",
-      "qual": "(bucket_id = 'media'::text)",
-      "roles": [
-        "authenticated"
-      ],
-      "tablename": "objects",
-      "permissive": "PERMISSIVE",
-      "policyname": "media_auth_all 1ps738_2",
-      "schemaname": "storage",
-      "with_check": null
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "objects.media_auth_all 1ps738_3",
-    "data": {
-      "cmd": "DELETE",
-      "qual": "(bucket_id = 'media'::text)",
-      "roles": [
-        "authenticated"
-      ],
-      "tablename": "objects",
-      "permissive": "PERMISSIVE",
-      "policyname": "media_auth_all 1ps738_3",
-      "schemaname": "storage",
-      "with_check": null
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "parish_events.parish_events_auth_read",
+    "name": "objects.media_photo_select",
     "data": {
       "cmd": "SELECT",
-      "qual": "(auth.role() = 'authenticated'::text)",
+      "qual": "((bucket_id = 'media'::text) AND can_see_photo(name))",
       "roles": [
-        "public"
+        "authenticated"
       ],
-      "tablename": "parish_events",
+      "tablename": "objects",
       "permissive": "PERMISSIVE",
-      "policyname": "parish_events_auth_read",
-      "schemaname": "public",
+      "policyname": "media_photo_select",
+      "schemaname": "storage",
       "with_check": null
     }
   },
   {
     "kind": "policy",
-    "name": "parish_events.parish_events_coordinator_full_access",
+    "name": "objects.media_photo_update",
+    "data": {
+      "cmd": "UPDATE",
+      "qual": "((bucket_id = 'media'::text) AND can_manage_photo(name))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "objects",
+      "permissive": "PERMISSIVE",
+      "policyname": "media_photo_update",
+      "schemaname": "storage",
+      "with_check": "((bucket_id = 'media'::text) AND can_manage_photo(name))"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "parish_event_invitees.parish_event_invitees_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "can_manage_event(event_id)",
       "roles": [
-        "public"
+        "authenticated"
+      ],
+      "tablename": "parish_event_invitees",
+      "permissive": "PERMISSIVE",
+      "policyname": "parish_event_invitees_manage",
+      "schemaname": "public",
+      "with_check": "can_manage_event(event_id)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "parish_event_invitees.parish_event_invitees_select_visible",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "((profile_id = auth.uid()) OR can_manage_event(event_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "parish_event_invitees",
+      "permissive": "PERMISSIVE",
+      "policyname": "parish_event_invitees_select_visible",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "parish_events.parish_events_coordinator_manage",
+    "data": {
+      "cmd": "ALL",
+      "qual": "can_manage_event_stage(stage)",
+      "roles": [
+        "authenticated"
       ],
       "tablename": "parish_events",
       "permissive": "PERMISSIVE",
-      "policyname": "parish_events_coordinator_full_access",
+      "policyname": "parish_events_coordinator_manage",
       "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
+      "with_check": "can_manage_event_stage(stage)"
     }
   },
   {
     "kind": "policy",
-    "name": "profiles.coordinator can update any profile",
-    "data": {
-      "cmd": "UPDATE",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles me\n  WHERE ((me.id = auth.uid()) AND (me.role = 'coordinator'::text))))",
-      "roles": [
-        "authenticated"
-      ],
-      "tablename": "profiles",
-      "permissive": "PERMISSIVE",
-      "policyname": "coordinator can update any profile",
-      "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles me\n  WHERE ((me.id = auth.uid()) AND (me.role = 'coordinator'::text))))"
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "profiles.profiles_read_all_authenticated",
+    "name": "parish_events.parish_events_select_visible",
     "data": {
       "cmd": "SELECT",
-      "qual": "true",
+      "qual": "can_see_event(id, stage, grade, invite_only)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "parish_events",
+      "permissive": "PERMISSIVE",
+      "policyname": "parish_events_select_visible",
+      "schemaname": "public",
+      "with_check": null
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "profiles.profiles_coordinator_update",
+    "data": {
+      "cmd": "UPDATE",
+      "qual": "can_manage_profile(id)",
       "roles": [
         "authenticated"
       ],
       "tablename": "profiles",
       "permissive": "PERMISSIVE",
-      "policyname": "profiles_read_all_authenticated",
+      "policyname": "profiles_coordinator_update",
+      "schemaname": "public",
+      "with_check": "can_manage_profile(id)"
+    }
+  },
+  {
+    "kind": "policy",
+    "name": "profiles.profiles_select_visible",
+    "data": {
+      "cmd": "SELECT",
+      "qual": "can_see_profile(id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "profiles",
+      "permissive": "PERMISSIVE",
+      "policyname": "profiles_select_visible",
       "schemaname": "public",
       "with_check": null
     }
@@ -2012,18 +2595,18 @@
   },
   {
     "kind": "policy",
-    "name": "student_attendance.student_attendance_coordinator_full_access",
+    "name": "student_attendance.student_attendance_coordinator_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
+      "qual": "can_manage_student(student_id)",
       "roles": [
-        "public"
+        "authenticated"
       ],
       "tablename": "student_attendance",
       "permissive": "PERMISSIVE",
-      "policyname": "student_attendance_coordinator_full_access",
+      "policyname": "student_attendance_coordinator_manage",
       "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
+      "with_check": "can_manage_student(student_id)"
     }
   },
   {
@@ -2031,7 +2614,7 @@
     "name": "student_public_access.student_public_access_delete_admin",
     "data": {
       "cmd": "DELETE",
-      "qual": "is_coordinator()",
+      "qual": "can_manage_student(student_id)",
       "roles": [
         "authenticated"
       ],
@@ -2055,23 +2638,7 @@
       "permissive": "PERMISSIVE",
       "policyname": "student_public_access_insert_admin",
       "schemaname": "public",
-      "with_check": "is_coordinator()"
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "student_public_access.student_public_access_select_admin",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "is_coordinator()",
-      "roles": [
-        "authenticated"
-      ],
-      "tablename": "student_public_access",
-      "permissive": "PERMISSIVE",
-      "policyname": "student_public_access_select_admin",
-      "schemaname": "public",
-      "with_check": null
+      "with_check": "can_manage_student(student_id)"
     }
   },
   {
@@ -2095,7 +2662,7 @@
     "name": "student_public_access.student_public_access_update_admin",
     "data": {
       "cmd": "UPDATE",
-      "qual": "is_coordinator()",
+      "qual": "can_manage_student(student_id)",
       "roles": [
         "authenticated"
       ],
@@ -2103,7 +2670,7 @@
       "permissive": "PERMISSIVE",
       "policyname": "student_public_access_update_admin",
       "schemaname": "public",
-      "with_check": "is_coordinator()"
+      "with_check": "can_manage_student(student_id)"
     }
   },
   {
@@ -2172,34 +2739,18 @@
   },
   {
     "kind": "policy",
-    "name": "students.students_coordinator_full_access",
+    "name": "students.students_coordinator_manage",
     "data": {
       "cmd": "ALL",
-      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))",
-      "roles": [
-        "public"
-      ],
-      "tablename": "students",
-      "permissive": "PERMISSIVE",
-      "policyname": "students_coordinator_full_access",
-      "schemaname": "public",
-      "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = 'coordinator'::text))))"
-    }
-  },
-  {
-    "kind": "policy",
-    "name": "students.students_select_my_groups",
-    "data": {
-      "cmd": "SELECT",
-      "qual": "(EXISTS ( SELECT 1\n   FROM group_catechist gc\n  WHERE ((gc.profile_id = auth.uid()) AND (gc.group_id = students.group_id))))",
+      "qual": "can_manage_group(group_id)",
       "roles": [
         "authenticated"
       ],
       "tablename": "students",
       "permissive": "PERMISSIVE",
-      "policyname": "students_select_my_groups",
+      "policyname": "students_coordinator_manage",
       "schemaname": "public",
-      "with_check": null
+      "with_check": "can_manage_group(group_id)"
     }
   },
   {
@@ -2237,6 +2788,22 @@
   {
     "kind": "rls",
     "name": "class_days",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "dni_address_comparisons",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "dni_prefill_snapshots",
     "data": {
       "forced": false,
       "enabled": true
@@ -2340,6 +2907,38 @@
   },
   {
     "kind": "rls",
+    "name": "monitor_activity_days",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "monitor_attendance",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "monitor_attendance_events",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "monitors",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
     "name": "monthly_reports",
     "data": {
       "forced": false,
@@ -2364,6 +2963,14 @@
   },
   {
     "kind": "rls",
+    "name": "parish_event_invitees",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
     "name": "parish_events",
     "data": {
       "forced": false,
@@ -2381,6 +2988,14 @@
   {
     "kind": "rls",
     "name": "public_form_email_verification_tokens",
+    "data": {
+      "forced": false,
+      "enabled": true
+    }
+  },
+  {
+    "kind": "rls",
+    "name": "public_id_recovery_requests",
     "data": {
       "forced": false,
       "enabled": true
@@ -2480,9 +3095,30 @@
   },
   {
     "kind": "trigger",
+    "name": "monitors.trg_monitors_touch",
+    "data": {
+      "def": "CREATE TRIGGER trg_monitors_touch BEFORE UPDATE ON public.monitors FOR EACH ROW EXECUTE FUNCTION touch_monitor_updated_at()"
+    }
+  },
+  {
+    "kind": "trigger",
+    "name": "monitors.trg_monitors_upper_name",
+    "data": {
+      "def": "CREATE TRIGGER trg_monitors_upper_name BEFORE INSERT OR UPDATE ON public.monitors FOR EACH ROW EXECUTE FUNCTION upper_monitor_name()"
+    }
+  },
+  {
+    "kind": "trigger",
     "name": "parish_events.trg_parish_events_uppercase",
     "data": {
       "def": "CREATE TRIGGER trg_parish_events_uppercase BEFORE INSERT OR UPDATE ON public.parish_events FOR EACH ROW EXECUTE FUNCTION force_uppercase_column('title')"
+    }
+  },
+  {
+    "kind": "trigger",
+    "name": "profiles.trg_guard_profile_role_stage",
+    "data": {
+      "def": "CREATE TRIGGER trg_guard_profile_role_stage BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_role_stage()"
     }
   },
   {
