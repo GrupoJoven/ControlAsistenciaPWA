@@ -41,7 +41,7 @@ export const BIRTHDAY_SPLASH: BirthdaySplashConfig | null = {
   nombre: "Nacho",
   desde: "2026-12-12T00:00",
   hasta: "2026-12-12T23:59",
-  fotos: [{ src: "/cumple/nacho.jpg", alt: "Nacho", ancho: 879, alto: 2000 }],
+  fotos: [{ src: "/cumple/nacho-2.jpg", alt: "Nacho", ancho: 900, alto: 1600 }],
 };
 
 /** Una fecha AAAA-MM-DDTHH:MM sin zona se interpreta en la hora local. */
