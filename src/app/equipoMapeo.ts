@@ -126,6 +126,32 @@ export const cambiosDePerfil = (
 });
 
 
+/**
+ * La etapa que le queda a un perfil al dejar de coordinar `etapa`.
+ *
+ * Ser coordinador de etapa es `role = 'coordinator'` con `stage = etapa`, así
+ * que al nombrarlo se le pisa la etapa que tuviera. Al quitarlo hay dos casos:
+ *
+ * - **No tiene grupos**: la etapa es lo único que dice a qué pertenece (un
+ *   coordinador de comunión creado desde cero, que es monitor de comunión). Se
+ *   le deja, para que la siga viendo.
+ * - **Tiene grupos**: es catequista de la etapa de sus grupos, que es de
+ *   donde salen sus etapas (`profile_stages()`). Se le quita: si se quedara
+ *   con `communion`, la app lo trataría como monitor de comunión y
+ *   desaparecería de la lista de catequistas a los que se pasa lista, sin
+ *   estar tampoco entre los monitores. Pasó en diciembre de 2026 con una
+ *   catequista de preconfirmación nombrada coordinadora de comunión para
+ *   probar.
+ *
+ * Los grupos son solo de catequesis (comunión y postcomunión no tienen), así
+ * que basta con saber si tiene alguno.
+ */
+export const etapaAlQuitarCoordinacion = (
+  etapa: Stage,
+  tieneGrupos: boolean
+): Stage | null => (tieneGrupos ? null : etapa);
+
+
 // ---------------------------------------------------------------------------
 // El cuerpo de `create-catechist`
 // ---------------------------------------------------------------------------

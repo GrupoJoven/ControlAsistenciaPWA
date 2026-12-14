@@ -64,6 +64,7 @@ import {
   COLUMNAS_DE_BUSQUEDA,
   cambiosDePerfil,
   cuerpoDeAlta,
+  etapaAlQuitarCoordinacion,
   filaAPerfil,
   rutaDeFoto,
 } from "./equipoMapeo";
@@ -218,13 +219,16 @@ export const actualizarPerfil = async (
  * Cuando no cuadran, la consulta no falla: **no devuelve filas**, y eso es lo
  * que hay que distinguir de un error.
  *
- * Al quitar a un coordinador se le deja la etapa, para que la siga viendo como
- * catequista.
+ * Al quitar a un coordinador, la etapa que le queda la decide
+ * `etapaAlQuitarCoordinacion`: se le deja si no tiene grupos y se le quita si
+ * los tiene, para que vuelva a ser catequista de la etapa de sus grupos.
+ * `tieneGrupos` solo cuenta al quitar.
  */
 export const fijarCoordinadorDeEtapa = async (
   userId: string,
   stage: Stage,
-  nombrar: boolean
+  nombrar: boolean,
+  tieneGrupos = false
 ): Promise<Resultado<{ id: string; role: UserRole; stage: Stage | null }>> => {
   const consulta = nombrar
     ? supabase
@@ -234,7 +238,10 @@ export const fijarCoordinadorDeEtapa = async (
         .or("role.eq.catechist,stage.not.is.null")
     : supabase
         .from("profiles")
-        .update({ role: "catechist" })
+        .update({
+          role: "catechist",
+          stage: etapaAlQuitarCoordinacion(stage, tieneGrupos),
+        })
         .eq("id", userId)
         .eq("role", "coordinator")
         .eq("stage", stage);

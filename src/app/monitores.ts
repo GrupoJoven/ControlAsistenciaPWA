@@ -268,13 +268,20 @@ export const crearFichaDeCoordinador = async (
   return bien(filaAMonitor(data as FilaDeMonitor));
 };
 
-/** Le quita el rol de coordinador a una ficha, dejándola como monitor. */
+/**
+ * Le quita el rol de coordinador a una ficha, dejándola como monitor.
+ *
+ * Con `desactivar` además la da de baja (`active = false`), sin borrarla: es
+ * para quien vuelve a ser catequista de sus grupos, que no es monitor de la
+ * etapa y no debe salir en su lista, pero conserva el historial por si vuelve.
+ */
 export const quitarRolDeCoordinador = async (
-  id: string
+  id: string,
+  desactivar = false
 ): Promise<Resultado<string>> => {
   const { error } = await supabase
     .from("monitors")
-    .update({ role: "monitor" })
+    .update(desactivar ? { role: "monitor", active: false } : { role: "monitor" })
     .eq("id", id);
 
   if (error) {

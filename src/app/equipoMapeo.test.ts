@@ -20,6 +20,7 @@ import {
   cambiosDePerfil,
   cuerpoDeAlta,
   enMayusculas,
+  etapaAlQuitarCoordinacion,
   filaAPerfil,
   perfilParaMonitor,
   rutaDeFoto,
@@ -450,5 +451,25 @@ describe("reutilizar el perfil de un monitor", () => {
     expect(
       perfilParaMonitor(existente, ETAPA, [null, undefined], "luis@parroquia.es")
     ).toEqual({ clase: "reutilizable", id: "pf-9" });
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// Quitar la coordinación
+// ---------------------------------------------------------------------------
+
+describe("etapaAlQuitarCoordinacion", () => {
+  it("con grupos vuelve a la etapa de sus grupos: se le quita la que coordinaba", () => {
+    // La catequista de preconfirmación nombrada coordinadora de comunión:
+    // con 'communion' dejaba de salir al pasar lista a los catequistas.
+    expect(etapaAlQuitarCoordinacion("communion", true)).toBeNull();
+    expect(etapaAlQuitarCoordinacion("confirmation", true)).toBeNull();
+  });
+
+  it("sin grupos conserva la etapa, que es lo único que dice de dónde es", () => {
+    expect(etapaAlQuitarCoordinacion("communion", false)).toBe("communion");
+    expect(etapaAlQuitarCoordinacion("postcommunion", false)).toBe("postcommunion");
+    expect(etapaAlQuitarCoordinacion("preconfirmation", false)).toBe("preconfirmation");
   });
 });

@@ -73,9 +73,10 @@ const Avatar: React.FC<{ user: User }> = ({ user }) => (
  * coordina cada etapa entre los perfiles que ya existen.
  *
  * Ser coordinador de una etapa es profiles.role = 'coordinator' con
- * profiles.stage = esa etapa. Al quitarlo pasa a catequista y conserva la
- * etapa, para que la siga viendo. Los coordinadores generales (sin etapa) no se
- * tocan desde aquí.
+ * profiles.stage = esa etapa. Al quitarlo pasa a catequista: si tiene grupos
+ * vuelve a la etapa de sus grupos y pierde la que coordinaba; si no, conserva
+ * esa etapa para seguir viéndola (ver etapaAlQuitarCoordinacion). Los
+ * coordinadores generales (sin etapa) no se tocan desde aquí.
  */
 const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
   users,
@@ -179,6 +180,10 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
       .map((id) => groupNameById.get(id))
       .filter(Boolean) as string[];
 
+  // La misma pregunta que se hace App al quitar la coordinación: con grupos,
+  // vuelve a ser catequista de ellos.
+  const hasGroups = (user: User) => getUserGroupIds(user.id).length > 0;
+
   const askAssign = (stage: Stage) => {
     const user = users.find((u) => u.id === selectedIds[stage]);
     if (!user) return;
@@ -204,9 +209,11 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
       setNotice(
         assign
           ? `${user.name} ya es coordinador de ${label}.`
-          : `${user.name} ya no es coordinador de ${label}: sigue en la app como ${
-              isMonitorStage(stage) ? "monitor" : "catequista"
-            } de ${label}.`
+          : hasGroups(user)
+            ? `${user.name} ya no es coordinador de ${label}: sigue en la app como catequista de sus grupos.`
+            : `${user.name} ya no es coordinador de ${label}: sigue en la app como ${
+                isMonitorStage(stage) ? "monitor" : "catequista"
+              } de ${label}.`
       );
       if (assign) setSelectedIds((prev) => ({ ...prev, [stage]: "" }));
       setPending(null);
@@ -251,9 +258,15 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
           ) : (
             <p className="text-slate-600 text-sm">
               <span className="font-semibold text-slate-800">{user.name}</span> dejará de ser coordinador de {label}.
-              {isMonitorStage(stage)
-                ? ` Seguirá entrando en la app como monitor de ${label}, pero sin la coordinación: su ficha y su asistencia se quedan como están.`
-                : ` Seguirá en la app como catequista de ${label}, con los grupos que tenga asignados.`}
+              {hasGroups(user)
+                ? ` Volverá a ser catequista de sus grupos (${groupNamesOf(user).join(", ")})${
+                    isMonitorStage(stage)
+                      ? `, y su ficha de monitor de ${label} se dará de baja, con su asistencia guardada`
+                      : ""
+                  }.`
+                : isMonitorStage(stage)
+                  ? ` Seguirá entrando en la app como monitor de ${label}, pero sin la coordinación: su ficha y su asistencia se quedan como están.`
+                  : ` Seguirá en la app como catequista de ${label}.`}
             </p>
           )}
 

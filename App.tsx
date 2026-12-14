@@ -1246,9 +1246,13 @@ const App: React.FC = () => {
   // etapa lo decide la base de datos, no esto: ver la cabecera de
   // src/app/equipo.ts.
   const setStageCoordinator = async (userId: string, stage: Stage, assign: boolean): Promise<boolean> => {
+    // Al quitar, quien tiene grupos vuelve a ser catequista de ellos y pierde
+    // la etapa que coordinaba (ver `etapaAlQuitarCoordinacion`).
+    const tieneGrupos = getUserGroupIdsFromLinks(userId, groupCatechistLinks).length > 0;
+
     const updated = await escribir(
       assign ? "asignar el coordinador" : "quitar el coordinador",
-      () => fijarCoordinadorDeEtapa(userId, stage, assign)
+      () => fijarCoordinadorDeEtapa(userId, stage, assign, tieneGrupos)
     );
 
     if (!updated) return false;
@@ -1264,7 +1268,9 @@ const App: React.FC = () => {
 
     // En comunión y postcomunión al coordinador se le pasa lista como a un
     // monitor más, así que necesita su ficha. Al quitarlo la ficha se queda
-    // (con su historial), pero ya solo como monitor.
+    // (con su historial), pero ya solo como monitor; y si se ha quedado sin la
+    // etapa porque vuelve a sus grupos de catequesis, además de baja, para que
+    // no salga entre los monitores de una etapa que ya no es la suya.
     if (isMonitorStage(stage)) {
       const profile = users.find(u => u.id === userId);
 
@@ -1284,13 +1290,18 @@ const App: React.FC = () => {
         if (own) {
           // También con `console.warn`: pasa de refilón al quitarle la
           // coordinación a alguien y no debe interrumpir.
-          const quitado = await quitarRolDeCoordinador(own.id);
+          const desactivar = updated.stage !== stage;
+          const quitado = await quitarRolDeCoordinador(own.id, desactivar);
 
           if (!quitado.ok) {
             console.warn(quitado.error);
           } else {
             setMonitors(prev =>
-              prev.map(m => (m.id === own.id ? { ...m, role: "monitor" } : m))
+              prev.map(m =>
+                m.id === own.id
+                  ? { ...m, role: "monitor", ...(desactivar ? { active: false } : {}) }
+                  : m
+              )
             );
           }
         }
