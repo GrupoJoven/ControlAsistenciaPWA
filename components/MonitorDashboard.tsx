@@ -126,13 +126,13 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
   const upcomingMeetings = useMemo(() => {
     const nowTs = Date.now();
 
-    return getMeetingsForStage(events, stage)
+    return getMeetingsForStage(events, stage, monitors)
       .filter((event) => {
         const ts = getEventTimestamp(event.date);
         return Number.isFinite(ts) && ts >= nowTs;
       })
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  }, [events, stage]);
+  }, [events, stage, monitors]);
 
   /** Participación media del equipo, mes a mes, sobre los días de actividad. */
   const chartData = useMemo(() => {

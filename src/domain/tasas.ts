@@ -20,7 +20,7 @@
 
 import { getTodayStr } from "../../types";
 import type { ParishEvent, Student, User } from "../../types";
-import { CASILLAS_POR_ETAPA, getMeetingsCountingForStage } from "../utils/monitors";
+import { CASILLAS_POR_ETAPA, getMeetingsCountingForMonitor } from "../utils/monitors";
 import type { Monitor } from "../utils/monitors";
 import { getEventsCountingForUser } from "../utils/stages";
 import { getCurrentAcademicYear } from "../utils/academicYear";
@@ -85,12 +85,13 @@ export const tasaDeCatequista = (
 };
 
 /**
- * La tasa de un monitor: sus días de actividad más las reuniones de su etapa.
+ * La tasa de un monitor: sus días de actividad más sus reuniones: las de su
+ * etapa y los eventos específicos a los que está invitado.
  *
  * `diasActividad` son los de SU etapa: comunión y postcomunión tienen
- * calendarios independientes. Las reuniones son los eventos de la agenda con la
- * etapa de monitores, y los eventos específicos nunca le aplican, porque los
- * invitados son perfiles de la app y un monitor puede no tener ninguno.
+ * calendarios independientes. Las reuniones las decide
+ * `meetingAppliesToMonitor`: a un evento específico solo le cuenta si está en
+ * su lista de monitores invitados.
  */
 export const tasaDeMonitor = (
   monitor: Monitor,
@@ -108,7 +109,7 @@ export const tasaDeMonitor = (
     diasLectivos: diasLectivosDelCurso(diasActividad, elCurso, hoy ?? getTodayStr()),
     registrosDeDia: historial.filter((registro) => registro.type === "activity"),
     ocasiones: ocasionesPasadas(
-      getMeetingsCountingForStage(eventos, monitor.stage),
+      getMeetingsCountingForMonitor(eventos, monitor),
       elCurso,
       ahora
     ),

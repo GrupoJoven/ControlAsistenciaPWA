@@ -142,28 +142,62 @@ export const getMonitorSlotStatus = (
   ((slot === "mass" ? record?.mass : record?.activity) ?? "absent") as AttendanceStatus;
 
 /**
- * ¿Va esta reunión dirigida a los monitores de esta etapa? Las reuniones son
- * eventos de parish_events con la etapa de la etapa de monitores. Los eventos
- * específicos (por lista de invitados) quedan fuera: los invitados son
- * perfiles de la app y un monitor no tiene ninguno.
+ * ¿Va este evento dirigido a este monitor? Hay dos clases de reunión:
+ *
+ * - **de etapa**: un evento de parish_events con la etapa del monitor. Les
+ *   toca a todos los de la etapa.
+ * - **específica**: un evento con lista de invitados. Solo le toca si está en
+ *   la lista de monitores invitados (`parish_event_monitor_invitees`); la de
+ *   perfiles no le dice nada, porque un monitor no tiene perfil.
+ *
+ * Misma regla que supabase/sql/event_monitor_invitees.sql.
+ */
+export const meetingAppliesToMonitor = (
+  event: Pick<ParishEvent, "stage" | "inviteOnly" | "monitorInviteeIds">,
+  monitor: Pick<Monitor, "id" | "stage">
+): boolean =>
+  event.inviteOnly
+    ? (event.monitorInviteeIds ?? []).includes(monitor.id)
+    : event.stage === monitor.stage;
+
+/**
+ * ¿Hay que sacar este evento al pasar lista a los monitores de esta etapa? Si
+ * es de la etapa, sí; si es específico, cuando invita al menos a uno de ellos.
+ * `monitorIds` son los monitores de la etapa: un evento específico del global
+ * tiene la etapa 'all', así que la etapa no la dice el evento sino sus
+ * invitados.
  */
 export const meetingAppliesToStage = (
-  event: Pick<ParishEvent, "stage" | "inviteOnly">,
-  stage: MonitorStage
-): boolean => !event.inviteOnly && event.stage === stage;
+  event: Pick<ParishEvent, "stage" | "inviteOnly" | "monitorInviteeIds">,
+  stage: MonitorStage,
+  monitorIds: readonly string[]
+): boolean =>
+  event.inviteOnly
+    ? (event.monitorInviteeIds ?? []).some((id) => monitorIds.includes(id))
+    : event.stage === stage;
 
 /** Las reuniones de una etapa, de la agenda que se tenga cargada. */
 export const getMeetingsForStage = (
   events: ParishEvent[],
-  stage: MonitorStage
-): ParishEvent[] => events.filter((event) => meetingAppliesToStage(event, stage));
+  stage: MonitorStage,
+  monitors: readonly Pick<Monitor, "id">[]
+): ParishEvent[] => {
+  const ids = monitors.map((monitor) => monitor.id);
+  return events.filter((event) => meetingAppliesToStage(event, stage, ids));
+};
 
-/** Las que además cuentan para el porcentaje de asistencia. */
-export const getMeetingsCountingForStage = (
+/** Las reuniones de un monitor: las de su etapa y las específicas a las que está invitado. */
+export const getMeetingsForMonitor = (
   events: ParishEvent[],
-  stage: MonitorStage
+  monitor: Pick<Monitor, "id" | "stage">
+): ParishEvent[] => events.filter((event) => meetingAppliesToMonitor(event, monitor));
+
+/** Las que además cuentan para su porcentaje de asistencia. */
+export const getMeetingsCountingForMonitor = (
+  events: ParishEvent[],
+  monitor: Pick<Monitor, "id" | "stage">
 ): ParishEvent[] =>
-  getMeetingsForStage(events, stage).filter((event) => event.countsForAttendance !== false);
+  getMeetingsForMonitor(events, monitor).filter((event) => event.countsForAttendance !== false);
 
 /**
  * Cómo se guarda el nombre de un monitor: en mayúsculas y sin espacios en los

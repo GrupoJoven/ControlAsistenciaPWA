@@ -63,6 +63,14 @@ export interface ParishEvent {
    * eventos que gestiona.
    */
   inviteeIds: string[];
+  /**
+   * Monitores invitados (ids de `monitors`), solo en eventos específicos. Los
+   * monitores no tienen perfil, así que van en su propia lista
+   * (`parish_event_monitor_invitees`). RLS deja leer los que se gestionan:
+   * todos al global, los de su etapa al coordinador de comunión o
+   * postcomunión. Opcional porque las copias offline de antes no la traen.
+   */
+  monitorInviteeIds?: string[];
   description?: string;
 }
 

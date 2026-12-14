@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Calendar, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
 import { ParishEvent, User } from "../types";
 import { normalizeSearchText } from "../src/utils/text";
+import type { Monitor } from "../src/utils/monitors";
 import {
   ALL_GRADES,
   CATECHESIS_STAGES,
@@ -14,6 +15,7 @@ import {
   getEventAudienceLabel,
   isCatechesisStage,
   isGlobalCoordinator,
+  isMonitorStage,
   isMonitorStageUser,
   isTargetedEvent,
 } from "../src/utils/stages";
@@ -23,6 +25,12 @@ interface AgendaManagerProps {
   events: ParishEvent[];
   /** Perfiles a los que se puede invitar a un evento específico. */
   users: User[];
+  /**
+   * Monitores de comunión y postcomunión a los que se puede invitar. Son los
+   * que el usuario puede leer: todos el global, los de su etapa el coordinador
+   * de monitores, ninguno los demás.
+   */
+  monitors: Monitor[];
   /** Devuelve true si el evento se ha creado: solo entonces se limpia todo. */
   onAdd: (e: {
     title: string;
@@ -32,6 +40,7 @@ interface AgendaManagerProps {
     inviteOnly: boolean;
     countsForAttendance: boolean;
     inviteeIds: string[];
+    monitorInviteeIds: string[];
   }) => Promise<boolean>;
   /** Devuelve true si se ha guardado: solo entonces se cierra el diálogo. */
   onUpdate: (
@@ -43,17 +52,46 @@ interface AgendaManagerProps {
       grade: EventGrade;
       countsForAttendance: boolean;
       inviteeIds: string[];
+      monitorInviteeIds: string[];
     }
   ) => Promise<boolean>;
   onRemove: (id: string) => void;
 }
 
 /**
+ * Un invitado posible, sea perfil o monitor. Las dos listas se guardan en
+ * tablas distintas y sus ids podrían coincidir, así que en el formulario van
+ * con prefijo: "p:<id>" un perfil, "m:<id>" un monitor.
+ */
+interface InviteeCandidate {
+  key: string;
+  name: string;
+  group: string;
+}
+
+const profileKey = (id: string) => `p:${id}`;
+const monitorKey = (id: string) => `m:${id}`;
+
+/** Las claves del formulario, separadas en las dos listas que se guardan. */
+const splitInviteeKeys = (keys: readonly string[]) => ({
+  inviteeIds: keys.filter((k) => k.startsWith("p:")).map((k) => k.slice(2)),
+  monitorInviteeIds: keys.filter((k) => k.startsWith("m:")).map((k) => k.slice(2)),
+});
+
+const inviteeKeysOf = (event: ParishEvent): string[] => [
+  ...event.inviteeIds.map(profileKey),
+  ...(event.monitorInviteeIds ?? []).map(monitorKey),
+];
+
+const inviteeCountOf = (event: ParishEvent): number =>
+  event.inviteeIds.length + (event.monitorInviteeIds ?? []).length;
+
+/**
  * Buscador con casillas para elegir invitados. Lo comparten el formulario de
  * creación y el de edición, que se manejan igual.
  */
 const InviteePicker: React.FC<{
-  candidates: User[];
+  candidates: InviteeCandidate[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
 }> = ({ candidates, selectedIds, onChange }) => {
@@ -64,6 +102,9 @@ const InviteePicker: React.FC<{
     if (!needle) return candidates;
     return candidates.filter((u) => normalizeSearchText(u.name).includes(needle));
   }, [candidates, query]);
+
+  // Con una sola clase de invitado no hace falta encabezado.
+  const showGroups = new Set(candidates.map((c) => c.group)).size > 1;
 
   const toggle = (id: string) =>
     onChange(
@@ -104,19 +145,23 @@ const InviteePicker: React.FC<{
       </div>
 
       <div className="max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-200 divide-y divide-slate-50">
-        {filtered.map((u) => (
-          <label
-            key={u.id}
-            className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50"
-          >
-            <input
-              type="checkbox"
-              className="w-4 h-4 accent-indigo-600 shrink-0"
-              checked={selectedIds.includes(u.id)}
-              onChange={() => toggle(u.id)}
-            />
-            <span className="text-sm text-slate-700 truncate">{u.name}</span>
-          </label>
+        {filtered.map((u, i) => (
+          <React.Fragment key={u.key}>
+            {showGroups && u.group !== filtered[i - 1]?.group && (
+              <p className="px-3 pt-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/60">
+                {u.group}
+              </p>
+            )}
+            <label className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-indigo-600 shrink-0"
+                checked={selectedIds.includes(u.key)}
+                onChange={() => toggle(u.key)}
+              />
+              <span className="text-sm text-slate-700 truncate">{u.name}</span>
+            </label>
+          </React.Fragment>
         ))}
 
         {filtered.length === 0 && (
@@ -138,6 +183,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
   currentUser,
   events,
   users,
+  monitors,
   onAdd,
   onUpdate,
   onRemove,
@@ -146,9 +192,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
   /**
    * Un coordinador de comunión o de postcomunión no gestiona eventos de la
-   * catequesis: gestiona las REUNIONES de sus monitores. No tienen cursos ni
-   * invitados (sus monitores no tienen usuario de la app), así que la pantalla
-   * se queda solo con título, fecha y si cuenta para la asistencia.
+   * catequesis: gestiona las REUNIONES de sus monitores. No tienen cursos, así
+   * que una reunión de etapa es solo título, fecha y si cuenta para la
+   * asistencia; y una de solo invitados, la lista de sus monitores invitados.
    */
   const isMonitorAgenda = isMonitorStageUser(currentUser);
 
@@ -199,17 +245,54 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
   // para los primeros de las dos a la vez, serían dos eventos distintos.
   const grade: EventGrade = inviteOnly || stage === "all" ? 0 : newGrade;
 
-  const candidates = useMemo(
-    () =>
-      users
-        .filter((u) => u.role === "catechist" || u.role === "coordinator")
-        .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" })),
-    [users]
+  /**
+   * A quién se puede invitar: los perfiles de la app y los monitores de
+   * comunión y postcomunión, cada uno en su grupo. El coordinador de una etapa
+   * de monitores solo invita a sus monitores: los perfiles de la catequesis no
+   * son cosa suya. Los monitores dados de baja no salen, salvo los que ya
+   * estén en la lista del evento que se edita, para poder quitarlos.
+   */
+  const buildCandidates = (keepKeys: readonly string[]): InviteeCandidate[] => {
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name, "es", { sensitivity: "base" });
+
+    const profiles: InviteeCandidate[] = isMonitorAgenda
+      ? []
+      : users
+          .filter((u) => u.role === "catechist" || u.role === "coordinator")
+          // Los de comunión y postcomunión se invitan por su ficha de monitor.
+          .filter((u) => !isMonitorStage(u.stage))
+          .sort(byName)
+          .map((u) => ({ key: profileKey(u.id), name: u.name, group: "Catequistas" }));
+
+    const monitorGroups = MONITOR_STAGES.flatMap((s) =>
+      monitors
+        .filter((m) => m.stage === s && (m.active || keepKeys.includes(monitorKey(m.id))))
+        .sort(byName)
+        .map((m) => ({
+          key: monitorKey(m.id),
+          name: m.active ? m.name : `${m.name} (de baja)`,
+          group: `Monitores de ${STAGE_LABELS[s].toLowerCase()}`,
+        }))
+    );
+
+    return [...profiles, ...monitorGroups];
+  };
+
+  const candidates = useMemo(() => buildCandidates([]), [users, monitors, isMonitorAgenda]);
+
+  const editCandidates = useMemo(
+    () => buildCandidates(editing ? inviteeKeysOf(editing) : []),
+    [users, monitors, isMonitorAgenda, editing]
   );
 
-  const nameById = useMemo(
-    () => new Map(users.map((u) => [u.id, u.name])),
-    [users]
+  const nameByKey = useMemo(
+    () =>
+      new Map<string, string>([
+        ...users.map((u) => [profileKey(u.id), u.name] as [string, string]),
+        ...monitors.map((m) => [monitorKey(m.id), m.name] as [string, string]),
+      ]),
+    [users, monitors]
   );
 
   const canAdd = !!newTitle && !!newDateTime && (!inviteOnly || inviteeIds.length > 0);
@@ -252,7 +335,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
       grade,
       inviteOnly,
       countsForAttendance: inviteOnly || isMonitorAgenda ? countsForAttendance : true,
-      inviteeIds: inviteOnly ? inviteeIds : [],
+      ...splitInviteeKeys(inviteOnly ? inviteeIds : []),
     });
 
     setIsSaving(false);
@@ -273,7 +356,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     setEditStage(event.stage);
     setEditGrade(event.grade);
     setEditCounts(event.countsForAttendance);
-    setEditInviteeIds([...event.inviteeIds]);
+    setEditInviteeIds(inviteeKeysOf(event));
   };
 
   // Mismas reglas que al crear: un coordinador de etapa no se lleva el evento
@@ -302,7 +385,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
       stage: editingStage,
       grade: editingGrade,
       countsForAttendance: editing.inviteOnly || isMonitorAgenda ? editCounts : true,
-      inviteeIds: editing.inviteOnly ? editInviteeIds : [],
+      ...splitInviteeKeys(editing.inviteOnly ? editInviteeIds : []),
     });
 
     setIsSaving(false);
@@ -319,8 +402,8 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
   /** Invitados de un evento, con los nombres que este usuario pueda leer. */
   const inviteeLabel = (event: ParishEvent): string =>
-    event.inviteeIds
-      .map((id) => nameById.get(id) ?? "¿?")
+    inviteeKeysOf(event)
+      .map((key) => nameByKey.get(key) ?? "¿?")
       .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }))
       .join(", ");
 
@@ -453,7 +536,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                 </div>
 
                 <InviteePicker
-                  candidates={candidates}
+                  candidates={editCandidates}
                   selectedIds={editInviteeIds}
                   onChange={setEditInviteeIds}
                 />
@@ -534,9 +617,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
           {/* Dos clases de evento: el de siempre, dirigido a una etapa y un
               curso, y el específico, que solo les llega a los invitados. Un
-              coordinador de monitores solo tiene reuniones de su etapa: sus
-              monitores no tienen usuario al que invitar. */}
-          <div className={isMonitorAgenda ? "hidden" : "flex gap-2 mb-4"}>
+              coordinador de monitores tiene las dos: la reunión de toda su
+              etapa y la de solo unos monitores. */}
+          <div className="flex gap-2 mb-4">
             <button
               type="button"
               onClick={() => setInviteOnly(false)}
@@ -546,7 +629,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100"
               }`}
             >
-              <Users size={14} /> Por etapa y curso
+              <Users size={14} /> {isMonitorAgenda ? "Toda la etapa" : "Por etapa y curso"}
             </button>
             <button
               type="button"
@@ -636,7 +719,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                 </label>
 
                 <p className="text-xs text-slate-500">
-                  Solo los invitados verán el evento en su agenda y recibirán el aviso.
+                  {isMonitorAgenda
+                    ? "Solo se pasará lista a los monitores invitados. No les llega ningún aviso: no tienen usuario de la app."
+                    : "Solo los invitados verán el evento en su agenda y recibirán el aviso. A los monitores no les llega: se invitan para pasarles lista."}
                 </p>
               </div>
             )}
@@ -671,8 +756,8 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                         }`}
                       >
                         {event.inviteOnly
-                          ? `${event.inviteeIds.length} invitado${
-                              event.inviteeIds.length === 1 ? "" : "s"
+                          ? `${inviteeCountOf(event)} invitado${
+                              inviteeCountOf(event) === 1 ? "" : "s"
                             }`
                           : getEventAudienceLabel(event)}
                       </span>
@@ -683,7 +768,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                       )}
                     </p>
 
-                    {event.inviteOnly && event.inviteeIds.length > 0 && (
+                    {event.inviteOnly && inviteeCountOf(event) > 0 && (
                       <p
                         className="text-[11px] text-slate-400 truncate"
                         title={inviteeLabel(event)}

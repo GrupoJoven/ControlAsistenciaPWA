@@ -80,9 +80,9 @@ import {
   cambiarInvitados,
   crearEvento,
   destinatariosDelAviso,
-  invitadosDe,
   leerAgenda,
   ordenadaPorFecha,
+  type Invitados,
 } from "./src/app/agenda";
 import { avisar } from "./src/app/avisos";
 import { leerUltimaPromocion, promocionarCurso } from "./src/app/promocion";
@@ -1539,8 +1539,8 @@ const App: React.FC = () => {
   /** Las reuniones de la etapa activa, del curso seleccionado. */
   const academicYearMeetings = useMemo(
     () =>
-      getMeetingsForStage(academicYearEvents, activeMonitorStage),
-    [academicYearEvents, activeMonitorStage]
+      getMeetingsForStage(academicYearEvents, activeMonitorStage, monitorsOfActiveStage),
+    [academicYearEvents, activeMonitorStage, monitorsOfActiveStage]
   );
 
 
@@ -1596,6 +1596,7 @@ const App: React.FC = () => {
     inviteOnly: boolean;
     countsForAttendance: boolean;
     inviteeIds: string[];
+    monitorInviteeIds: string[];
   }): Promise<boolean> => {
     const creado = await escribir("añadir evento a la agenda", () =>
       crearEvento(event)
@@ -1625,6 +1626,7 @@ const App: React.FC = () => {
       grade: EventGrade;
       countsForAttendance: boolean;
       inviteeIds: string[];
+      monitorInviteeIds: string[];
     }
   ): Promise<boolean> => {
     const current = events.find(e => e.id === id);
@@ -1646,9 +1648,15 @@ const App: React.FC = () => {
 
     // La lista de invitados es otra tabla, así que es otra llamada. Solo la
     // tienen los eventos específicos; en los de etapa no hay nada que cambiar.
+    let invitados: Invitados | null = null;
+
     if (current.inviteOnly) {
-      const invitados = await escribir("editar el evento", () =>
-        cambiarInvitados(id, current.inviteeIds, changes.inviteeIds)
+      invitados = await escribir("editar el evento", () =>
+        cambiarInvitados(
+          id,
+          { perfiles: current.inviteeIds, monitores: current.monitorInviteeIds ?? [] },
+          { perfiles: changes.inviteeIds, monitores: changes.monitorInviteeIds }
+        )
       );
 
       if (!invitados) return false;
@@ -1663,9 +1671,8 @@ const App: React.FC = () => {
                 // `invite_only` no se escribe nunca, así que la clase de
                 // evento es la que ya tenía.
                 inviteOnly: current.inviteOnly,
-                inviteeIds: current.inviteOnly
-                  ? invitadosDe(true, changes.inviteeIds)
-                  : [],
+                inviteeIds: invitados ? [...invitados.perfiles] : [],
+                monitorInviteeIds: invitados ? [...invitados.monitores] : [],
               }
             : e
         )
@@ -2427,7 +2434,11 @@ const App: React.FC = () => {
                 stage={activeMonitorStage}
                 monitors={activeMonitorsOfStage}
                 activityDays={academicYearMonitorActivityDays}
-                events={myEvents}
+                // Los visibles y no solo los suyos: las reuniones específicas
+                // invitan a monitores, no al coordinador, y aquí se cuentan
+                // para el equipo. A quien no coordina no le cambia nada: no
+                // gestiona ningún evento, así que ve los mismos.
+                events={visibleEvents}
                 academicYear={selectedAcademicYear}
                 onManageAgenda={currentUser.role === 'coordinator' ? () => setCurrentView('agenda') : undefined}
                 // Un monitor con usuario de la app no coordina: RLS solo le
@@ -2631,7 +2642,12 @@ const App: React.FC = () => {
                   users={usersWithStages.filter(
                     u => (u.role === 'catechist' || u.role === 'coordinator') && !isMonitorStage(u.stage)
                   )}
-                  events={academicYearEvents}
+                  // Un evento específico que solo invita a monitores no tiene
+                  // a nadie a quien pasar lista aquí: se pasa en la pestaña de
+                  // monitores.
+                  events={academicYearEvents.filter(
+                    e => !(e.inviteOnly && e.inviteeIds.length === 0)
+                  )}
                   // La lista de días es la unión de las dos etapas; dentro, cada
                   // día solo le sale a quien es de la etapa que lo tiene.
                   classDays={filterDatesByAcademicYear(
@@ -2769,6 +2785,7 @@ const App: React.FC = () => {
               currentUser={currentUser}
               events={visibleEvents}
               users={usersWithStages}
+              monitors={monitors}
               onAdd={addEvent}
               onUpdate={updateEvent}
               onRemove={(id) => void removeEvent(id)}

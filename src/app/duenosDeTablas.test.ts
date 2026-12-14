@@ -68,6 +68,7 @@ const DUENOS: Record<string, string> = {
   monitors: "src/app/monitores.ts",
   parish_events: "src/app/agenda.ts",
   parish_event_invitees: "src/app/agenda.ts",
+  parish_event_monitor_invitees: "src/app/agenda.ts",
   profiles: "src/app/equipo.ts",
   mass_services: "src/app/serviciosDeMisa.ts",
   incidents: "src/app/incidencias.ts",

@@ -1,5 +1,7 @@
 /**
- * La agenda: las tablas `parish_events` y `parish_event_invitees`.
+ * La agenda: las tablas `parish_events`, `parish_event_invitees` y
+ * `parish_event_monitor_invitees` (los monitores invitados, que no tienen
+ * perfil: ver `supabase/sql/event_monitor_invitees.sql`).
  *
  * Este módulo es el **único** del cliente que las toca. Antes eran tres
  * escrituras en `App.tsx` -- alta, edición y baja -- que entre las dos tablas
@@ -47,6 +49,7 @@ import {
   COLUMNAS,
   COLUMNAS_ANTIGUAS,
   COLUMNAS_CON_INVITADOS,
+  COLUMNAS_CON_TODOS_LOS_INVITADOS,
   COLUMNAS_DE_INVITADO,
   cambioDeInvitados,
   deCacheAntigua,
@@ -55,6 +58,7 @@ import {
   filaDeAlta,
   filaDeEvento,
   filaDeInvitado,
+  filaDeMonitorInvitado,
   invitadosDe,
 } from "./agendaMapeo";
 import type { DatosDeEvento, FilaDeEvento } from "./agendaMapeo";
@@ -81,10 +85,25 @@ export type { DatosDeEvento, DestinatariosDelAviso } from "./agendaMapeo";
  */
 export const leerAgenda = async (): Promise<ParishEvent[]> => {
   try {
-    const conInvitados = await supabase
+    // Primero con las dos listas de invitados. Mientras no se haya ejecutado
+    // event_monitor_invitees.sql la de monitores no existe: se reintenta sin
+    // ella, que es lo de antes, para no perder también la de perfiles.
+    let conInvitados: { data: any[] | null; error: unknown } = await supabase
       .from("parish_events")
-      .select(COLUMNAS_CON_INVITADOS)
+      .select(COLUMNAS_CON_TODOS_LOS_INVITADOS)
       .order("date", { ascending: true });
+
+    if (conInvitados.error) {
+      console.warn(
+        "parish_events sin monitores invitados, reintentando sin ellos",
+        conInvitados.error
+      );
+
+      conInvitados = await supabase
+        .from("parish_events")
+        .select(COLUMNAS_CON_INVITADOS)
+        .order("date", { ascending: true });
+    }
 
     let filas: any[];
 
@@ -155,14 +174,20 @@ const leerInvitados = async (eventId: string): Promise<string[]> => {
  *
  * **Deshace a mano**: si los invitados no entran, borra el evento que acaba de
  * crear. Un evento específico sin invitados queda invisible para todos, así
- * que es mejor no dejarlo a medias. Ver la cabecera.
+ * que es mejor no dejarlo a medias. Ver la cabecera. Vale para las dos
+ * listas: perfiles y monitores.
  */
 export const crearEvento = async (
-  datos: DatosDeEvento & { inviteOnly: boolean; inviteeIds: readonly string[] }
+  datos: DatosDeEvento & {
+    inviteOnly: boolean;
+    inviteeIds: readonly string[];
+    monitorInviteeIds?: readonly string[];
+  }
 ): Promise<Resultado<ParishEvent>> => {
   const invitados = invitadosDe(datos.inviteOnly, datos.inviteeIds);
+  const monitoresInvitados = invitadosDe(datos.inviteOnly, datos.monitorInviteeIds ?? []);
 
-  if (faltanInvitados(datos.inviteOnly, invitados)) {
+  if (faltanInvitados(datos.inviteOnly, invitados, monitoresInvitados)) {
     return mal("Un evento específico necesita al menos un invitado.");
   }
 
@@ -174,7 +199,11 @@ export const crearEvento = async (
 
   if (error) return mal("Error al añadir evento: " + error.message);
 
-  const creado = { ...filaAEvento(data as FilaDeEvento), inviteeIds: invitados };
+  const creado = {
+    ...filaAEvento(data as FilaDeEvento),
+    inviteeIds: invitados,
+    monitorInviteeIds: monitoresInvitados,
+  };
 
   if (invitados.length > 0) {
     const { error: errorDeInvitados } = await supabase
@@ -185,6 +214,25 @@ export const crearEvento = async (
       await supabase.from("parish_events").delete().eq("id", creado.id);
 
       return mal("Error al guardar los invitados: " + errorDeInvitados.message);
+    }
+  }
+
+  if (monitoresInvitados.length > 0) {
+    const { error: errorDeMonitores } = await supabase
+      .from("parish_event_monitor_invitees")
+      .insert(
+        monitoresInvitados.map((monitorId) => filaDeMonitorInvitado(creado.id, monitorId))
+      );
+
+    if (errorDeMonitores) {
+      // Los perfiles invitados se van con el evento: la tabla va en cascada.
+      await supabase.from("parish_events").delete().eq("id", creado.id);
+
+      return mal(
+        "Error al guardar los monitores invitados: " +
+          errorDeMonitores.message +
+          "\n\n¿Está ejecutado supabase/sql/event_monitor_invitees.sql?"
+      );
     }
   }
 
@@ -223,40 +271,71 @@ export const actualizarEvento = async (
  * Al quitar a alguien no se le borra su registro de asistencia: el evento deja
  * de contarle porque ya no está invitado, y si vuelve a entrar en la lista no
  * hay que volver a apuntarlo.
+ *
+ * Son las dos listas, perfiles y monitores, y la regla de añadir antes de
+ * quitar vale para las dos juntas: primero se añade en las dos y después se
+ * quita en las dos, porque el evento puede pasar de tener solo perfiles a
+ * tener solo monitores.
  */
 export const cambiarInvitados = async (
   id: string,
-  actuales: readonly string[],
-  deseados: readonly string[]
-): Promise<Resultado<string[]>> => {
-  const invitados = invitadosDe(true, deseados);
+  actuales: Invitados,
+  deseados: Invitados
+): Promise<Resultado<Invitados>> => {
+  const perfiles = invitadosDe(true, deseados.perfiles);
+  const monitores = invitadosDe(true, deseados.monitores);
 
-  if (faltanInvitados(true, invitados)) {
+  if (faltanInvitados(true, perfiles, monitores)) {
     return mal("Un evento específico necesita al menos un invitado.");
   }
 
-  const cambio = cambioDeInvitados(actuales, invitados);
+  const deP = cambioDeInvitados(actuales.perfiles, perfiles);
+  const deM = cambioDeInvitados(actuales.monitores, monitores);
 
-  if (cambio.anadir.length > 0) {
+  if (deP.anadir.length > 0) {
     const { error } = await supabase
       .from("parish_event_invitees")
-      .insert(cambio.anadir.map((profileId) => filaDeInvitado(id, profileId)));
+      .insert(deP.anadir.map((profileId) => filaDeInvitado(id, profileId)));
 
     if (error) return mal("Error al añadir invitados: " + error.message);
   }
 
-  if (cambio.quitar.length > 0) {
+  if (deM.anadir.length > 0) {
+    const { error } = await supabase
+      .from("parish_event_monitor_invitees")
+      .insert(deM.anadir.map((monitorId) => filaDeMonitorInvitado(id, monitorId)));
+
+    if (error) return mal("Error al añadir monitores invitados: " + error.message);
+  }
+
+  if (deP.quitar.length > 0) {
     const { error } = await supabase
       .from("parish_event_invitees")
       .delete()
       .eq("event_id", id)
-      .in("profile_id", cambio.quitar);
+      .in("profile_id", deP.quitar);
 
     if (error) return mal("Error al quitar invitados: " + error.message);
   }
 
-  return bien(invitados);
+  if (deM.quitar.length > 0) {
+    const { error } = await supabase
+      .from("parish_event_monitor_invitees")
+      .delete()
+      .eq("event_id", id)
+      .in("monitor_id", deM.quitar);
+
+    if (error) return mal("Error al quitar monitores invitados: " + error.message);
+  }
+
+  return bien({ perfiles, monitores });
 };
+
+/** Las dos listas de invitados de un evento específico. */
+export interface Invitados {
+  perfiles: readonly string[];
+  monitores: readonly string[];
+}
 
 /**
  * Baja de un evento. Devuelve el evento que se ha borrado **y sus invitados**,

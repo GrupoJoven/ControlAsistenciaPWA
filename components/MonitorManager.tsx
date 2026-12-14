@@ -25,6 +25,7 @@ import { MONITOR_STAGES, MonitorStage, STAGE_LABELS } from "../src/utils/stages"
 import {
   Monitor,
   CASILLAS_POR_ETAPA,
+  getMeetingsForMonitor,
   getMeetingsForStage,
   getMonitorStageConfig,
   sortMonitorsByName,
@@ -130,7 +131,11 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
   const selected = monitors.find((m) => m.id === selectedId) ?? null;
 
-  const meetings = useMemo(() => getMeetingsForStage(events, stage), [events, stage]);
+  // Las de la etapa más las específicas que invitan a alguno de estos monitores.
+  const meetings = useMemo(
+    () => getMeetingsForStage(events, stage, monitors),
+    [events, stage, monitors]
+  );
 
   const visibleMonitors = useMemo(() => {
     const needle = normalizeSearchText(searchQuery);
@@ -337,7 +342,8 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
       });
     }
 
-    for (const meeting of meetings) {
+    // Las suyas: una específica solo si está invitado.
+    for (const meeting of getMeetingsForMonitor(meetings, selected)) {
       if (!isPastEvent(meeting.date, academicYear)) continue;
 
       const record = records.find((h) => h.type === "event" && h.refId === meeting.id);

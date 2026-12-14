@@ -17,6 +17,7 @@ import {
   Monitor,
   MonitorSlot,
   getMonitorStageConfig,
+  meetingAppliesToMonitor,
   sortMonitorsByName,
 } from "../src/utils/monitors";
 
@@ -80,6 +81,16 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
   );
 
   const selectedMeeting = sortedMeetings.find((e) => e.id === selectedEventId) ?? null;
+
+  // A quién se le pasa lista: los días de actividad y las reuniones de etapa
+  // son de todos; una reunión específica, solo de sus monitores invitados.
+  const rowMonitors = useMemo(
+    () =>
+      mode === "event" && selectedMeeting
+        ? sortedMonitors.filter((monitor) => meetingAppliesToMonitor(selectedMeeting, monitor))
+        : sortedMonitors,
+    [mode, selectedMeeting, sortedMonitors]
+  );
 
   const formatDate = (dateStr: string, style: "short" | "long") =>
     new Date(`${dateStr}T12:00:00`).toLocaleDateString(
@@ -241,7 +252,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
             <option value="">Selecciona {config.meetingLabel}...</option>
             {sortedMeetings.map((e) => (
               <option key={e.id} value={e.id}>
-                {e.title} ({String(e.date).slice(0, 10)})
+                {e.title} ({String(e.date).slice(0, 10)}){e.inviteOnly ? " · solo invitados" : ""}
               </option>
             ))}
           </select>
@@ -274,6 +285,14 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
           <span className="font-bold">{formatDate(activeDate, "long")}</span>
           {pastDays.includes(today) ? ", no la de hoy" : ""}. Los cambios se guardan en cuanto
           pulsas.
+        </div>
+      )}
+
+      {mode === "event" && selectedMeeting?.inviteOnly && (
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-indigo-900 text-sm">
+          Es una {config.meetingLabel} solo para invitados: salen los{" "}
+          <span className="font-bold">{rowMonitors.length}</span> monitores de esta etapa que
+          están en la lista.
         </div>
       )}
 
@@ -324,7 +343,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
             </thead>
 
             <tbody className="divide-y divide-slate-50">
-              {sortedMonitors.map((monitor) => {
+              {rowMonitors.map((monitor) => {
                 if (mode === "activity") {
                   const row = dayByMonitor.get(monitor.id) ?? {
                     activity: "absent" as AttendanceStatus,

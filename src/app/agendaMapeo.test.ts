@@ -19,6 +19,7 @@ import {
   COLUMNAS,
   COLUMNAS_ANTIGUAS,
   COLUMNAS_CON_INVITADOS,
+  COLUMNAS_CON_TODOS_LOS_INVITADOS,
   cambioDeInvitados,
   deCacheAntigua,
   destinatariosDelAviso,
@@ -27,9 +28,20 @@ import {
   filaDeAlta,
   filaDeEvento,
   filaDeInvitado,
+  filaDeMonitorInvitado,
   invitadosDe,
   ordenadaPorFecha,
 } from "./agendaMapeo";
+
+
+/**
+ * Los mapeos viejos no conocían los monitores invitados, que llegaron después
+ * (event_monitor_invitees.sql). Para compararse con ellos se quita la lista.
+ */
+const sinMonitores = <T extends { monitorInviteeIds?: unknown }>(evento: T) => {
+  const { monitorInviteeIds: _, ...resto } = evento;
+  return resto;
+};
 
 
 // ---------------------------------------------------------------------------
@@ -139,6 +151,7 @@ describe("filaAEvento", () => {
       inviteOnly: true,
       countsForAttendance: false,
       inviteeIds: ["pe-1", "pe-2"],
+      monitorInviteeIds: [],
     });
   });
 
@@ -189,7 +202,7 @@ describe("filaAEvento dice lo mismo que los tres mapeos viejos", () => {
 
   it("igual que mapEventRow", () => {
     for (const fila of FILAS) {
-      expect(filaAEvento(fila)).toEqual(comoMapEventRow(fila));
+      expect(sinMonitores(filaAEvento(fila))).toEqual(comoMapEventRow(fila));
     }
   });
 
@@ -203,7 +216,7 @@ describe("filaAEvento dice lo mismo que los tres mapeos viejos", () => {
       };
       const invitados = invitadosDe(fila.invite_only === true, ["pe-1", "pe-2"]);
 
-      expect({ ...filaAEvento(fila), inviteeIds: invitados })
+      expect(sinMonitores({ ...filaAEvento(fila), inviteeIds: invitados }))
         .toEqual(comoAddEvent(fila, entrada, invitados));
     }
   });
@@ -217,8 +230,8 @@ describe("filaAEvento dice lo mismo que los tres mapeos viejos", () => {
     };
     const invitados = ["pe-1", "pe-3"];
 
-    expect({ ...filaAEvento(FILA_ESPECIFICA), inviteeIds: invitados }).toEqual(
-      comoUpdateEvent(current, FILA_ESPECIFICA, cambios, invitados)
+    expect(sinMonitores({ ...filaAEvento(FILA_ESPECIFICA), inviteeIds: invitados })).toEqual(
+      sinMonitores(comoUpdateEvent(current, FILA_ESPECIFICA, cambios, invitados))
     );
   });
 
@@ -253,6 +266,7 @@ describe("deCacheAntigua", () => {
       inviteOnly: false,
       countsForAttendance: true,
       inviteeIds: [],
+      monitorInviteeIds: [],
     });
   });
 
@@ -265,7 +279,7 @@ describe("deCacheAntigua", () => {
     ] as unknown as ParishEvent[];
 
     for (const viejo of casos) {
-      expect(deCacheAntigua(viejo)).toEqual(comoCacheAntigua(viejo));
+      expect(sinMonitores(deCacheAntigua(viejo))).toEqual(comoCacheAntigua(viejo));
     }
   });
 });
@@ -451,6 +465,7 @@ describe("lo que se escribe", () => {
       inviteOnly: false,
       countsForAttendance: true,
       inviteeIds: [],
+      monitorInviteeIds: [],
     });
   });
 });
@@ -479,5 +494,59 @@ describe("ordenadaPorFecha", () => {
     const copia = [...eventos];
     ordenadaPorFecha(eventos);
     expect(eventos).toEqual(copia);
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// Los monitores invitados (event_monitor_invitees.sql)
+// ---------------------------------------------------------------------------
+
+describe("los monitores invitados", () => {
+  it("se leen anidados con su propia tabla", () => {
+    expect(COLUMNAS_CON_TODOS_LOS_INVITADOS).toBe(
+      `${COLUMNAS_CON_INVITADOS}, parish_event_monitor_invitees(monitor_id)`
+    );
+
+    const evento = filaAEvento({
+      ...FILA_ESPECIFICA,
+      parish_event_monitor_invitees: [{ monitor_id: "mo-1" }, { monitor_id: "mo-2" }],
+    });
+
+    expect(evento.inviteeIds).toEqual(["pe-1", "pe-2"]);
+    expect(evento.monitorInviteeIds).toEqual(["mo-1", "mo-2"]);
+  });
+
+  it("sin la tabla (la lectura de reserva) la lista sale vacía", () => {
+    expect(filaAEvento(FILA_ESPECIFICA).monitorInviteeIds).toEqual([]);
+  });
+
+  it("una copia offline de antes no los trae y se quedan en ninguno", () => {
+    const viejo = { id: "ev-7", title: "Retiro", date: "2026-02-01" } as unknown as ParishEvent;
+
+    expect(deCacheAntigua(viejo).monitorInviteeIds).toEqual([]);
+  });
+
+  it("un evento con solo monitores invitados se puede guardar", () => {
+    expect(faltanInvitados(true, [], ["mo-1"])).toBe(false);
+    expect(faltanInvitados(true, [], [])).toBe(true);
+  });
+
+  it("la fila de una invitación de monitor es la pareja", () => {
+    expect(filaDeMonitorInvitado("ev-1", "mo-1")).toEqual({
+      event_id: "ev-1",
+      monitor_id: "mo-1",
+    });
+  });
+
+  it("los monitores no reciben aviso: solo los perfiles invitados", () => {
+    expect(
+      destinatariosDelAviso({
+        inviteOnly: true,
+        stage: "all",
+        grade: 0,
+        inviteeIds: [],
+      })
+    ).toEqual({ userIds: [] });
   });
 });

@@ -49,6 +49,14 @@ export const COLUMNAS_ANTIGUAS = "id, title, date, stage, grade";
 /** Con los invitados anidados, que es como se leen de una vez. */
 export const COLUMNAS_CON_INVITADOS = `${COLUMNAS}, parish_event_invitees(profile_id)`;
 
+/**
+ * Con las dos listas de invitados: los perfiles y los monitores. Mientras no
+ * se haya ejecutado `event_monitor_invitees.sql` la segunda tabla no existe y
+ * esta lectura falla; el lector cae entonces a `COLUMNAS_CON_INVITADOS`.
+ */
+export const COLUMNAS_CON_TODOS_LOS_INVITADOS =
+  `${COLUMNAS_CON_INVITADOS}, parish_event_monitor_invitees(monitor_id)`;
+
 export const COLUMNAS_DE_INVITADO = "profile_id";
 
 
@@ -61,6 +69,7 @@ export interface FilaDeEvento {
   invite_only?: unknown;
   counts_for_attendance?: unknown;
   parish_event_invitees?: unknown;
+  parish_event_monitor_invitees?: unknown;
 }
 
 /**
@@ -80,6 +89,9 @@ export const filaAEvento = (fila: FilaDeEvento): ParishEvent => ({
   inviteeIds: Array.isArray(fila.parish_event_invitees)
     ? fila.parish_event_invitees.map((row: any) => String(row.profile_id))
     : [],
+  monitorInviteeIds: Array.isArray(fila.parish_event_monitor_invitees)
+    ? fila.parish_event_monitor_invitees.map((row: any) => String(row.monitor_id))
+    : [],
 });
 
 /**
@@ -94,6 +106,7 @@ export const deCacheAntigua = (evento: ParishEvent): ParishEvent => ({
   inviteOnly: evento.inviteOnly === true,
   countsForAttendance: toCountsForAttendance(evento.countsForAttendance),
   inviteeIds: evento.inviteeIds ?? [],
+  monitorInviteeIds: evento.monitorInviteeIds ?? [],
 });
 
 
@@ -139,8 +152,22 @@ export const filaDeInvitado = (
 });
 
 
+export const filaDeMonitorInvitado = (
+  eventId: string,
+  monitorId: string
+): { event_id: string; monitor_id: string } => ({
+  event_id: eventId,
+  monitor_id: monitorId,
+});
+
+
 // ---------------------------------------------------------------------------
 // Los invitados
+//
+// Son dos listas: perfiles (`parish_event_invitees`) y monitores
+// (`parish_event_monitor_invitees`), porque los monitores no tienen perfil.
+// `invitadosDe` y `cambioDeInvitados` valen para las dos, cada una por su
+// lado; `faltanInvitados` mira las dos juntas.
 // ---------------------------------------------------------------------------
 
 /**
@@ -155,11 +182,16 @@ export const invitadosDe = (
 /**
  * Un evento específico sin invitados no le sale a nadie en la agenda, así que
  * no se guarda. Es la única validación que hace la app y no la base de datos.
+ *
+ * Cuentan las dos listas: un evento con solo monitores invitados vale, aunque
+ * no le salga a ningún perfil en su agenda, porque es para pasarles lista.
  */
 export const faltanInvitados = (
   inviteOnly: boolean,
-  invitados: readonly string[]
-): boolean => inviteOnly && invitados.length === 0;
+  invitados: readonly string[],
+  monitoresInvitados: readonly string[] = []
+): boolean =>
+  inviteOnly && invitados.length === 0 && monitoresInvitados.length === 0;
 
 export interface CambioDeInvitados {
   anadir: string[];

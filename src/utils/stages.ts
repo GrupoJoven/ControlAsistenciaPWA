@@ -287,11 +287,20 @@ export const getEventsCountingForUser = (events: ParishEvent[], user: User): Par
 /**
  * ¿Puede el usuario VER el evento? Los dirigidos a él, más los que gestiona
  * como coordinador: el que crea un evento específico tiene que poder borrarlo
- * y pasar lista aunque él no esté invitado. Misma regla que las dos políticas
- * de parish_events (select_visible y coordinator_manage, que es FOR ALL).
+ * y pasar lista aunque él no esté invitado. Misma regla que las políticas de
+ * parish_events (select_visible y coordinator_manage, que es FOR ALL).
+ *
+ * Y una tercera, la de event_monitor_invitees.sql: el coordinador de comunión
+ * o de postcomunión ve los eventos específicos que invitan a alguno de sus
+ * monitores, para pasarles lista. De `monitorInviteeIds` la RLS solo devuelve
+ * los monitores que el usuario gestiona, así que si la lista no está vacía es
+ * que alguno es suyo. Solo cuenta para quien coordina: un monitor con usuario
+ * de la app no gestiona a nadie.
  */
 export const isEventVisibleTo = (event: ParishEvent, user: User): boolean =>
-  eventAppliesToUser(event, user) || canManageEventStage(user, event.stage);
+  eventAppliesToUser(event, user) ||
+  canManageEventStage(user, event.stage) ||
+  (user.role === "coordinator" && (event.monitorInviteeIds ?? []).length > 0);
 
 export const getVisibleEvents = (events: ParishEvent[], user: User): ParishEvent[] =>
   events.filter((event) => isEventVisibleTo(event, user));
