@@ -119,3 +119,30 @@ describe("quién ve una reunión específica de monitores", () => {
     expect(isEventVisibleTo(SOLO_ANA, monitorConUsuario)).toBe(false);
   });
 });
+
+describe("una reunión de varias etapas", () => {
+  // event_targets.sql: un evento de etapa puede ir a varias. Tiene la etapa
+  // 'all' y sus etapas van en `targets`.
+  const COMUNION_Y_PRECO = evento({
+    id: "varias",
+    stage: "all",
+    targets: [
+      { stage: "preconfirmation", grade: 1 },
+      { stage: "communion", grade: 0 },
+    ],
+  });
+
+  it("les toca a los monitores de las etapas que tiene", () => {
+    expect(meetingAppliesToMonitor(COMUNION_Y_PRECO, ANA)).toBe(true);
+    expect(meetingAppliesToStage(COMUNION_Y_PRECO, "communion", [ANA.id, LUIS.id])).toBe(true);
+  });
+
+  it("no a los de una etapa que no tiene", () => {
+    expect(meetingAppliesToMonitor(COMUNION_Y_PRECO, EVA)).toBe(false);
+    expect(meetingAppliesToStage(COMUNION_Y_PRECO, "postcommunion", [EVA.id])).toBe(false);
+  });
+
+  it("'ambas etapas' sigue sin ser una reunión de monitores", () => {
+    expect(meetingAppliesToMonitor(evento({ stage: "all" }), ANA)).toBe(false);
+  });
+});

@@ -34,6 +34,12 @@ export type EventGrade = 0 | Grade;
 /** Etapa y curso concretos, como "preconfirmation:1". */
 export type StageGrade = `${Stage}:${Grade}`;
 
+/**
+ * Un destinatario de un evento de etapa: una etapa concreta y su curso (0 =
+ * todos). Un evento puede tener varios (supabase/sql/event_targets.sql).
+ */
+export type EventTarget = { stage: Stage; grade: EventGrade };
+
 /** Las etapas con grupos, niños y cursos: las que cubre un evento de 'all'. */
 export const CATECHESIS_STAGES: CatechesisStage[] = ["preconfirmation", "confirmation"];
 
@@ -132,8 +138,62 @@ export const toCountsForAttendance = (value: unknown): boolean => value !== fals
  */
 export type EventAudience = Pick<
   ParishEvent,
-  "stage" | "grade" | "inviteOnly" | "inviteeIds"
+  "stage" | "grade" | "inviteOnly" | "inviteeIds" | "targets"
 >;
+
+/**
+ * Las etapas a las que va un evento de etapa, cada una con su curso. Junta las
+ * dos formas de guardarlo (event_targets.sql):
+ *
+ * - con filas en `parish_event_targets` (`targets`), esas;
+ * - sin ellas, la de `stage` y `grade`, donde 'all' son las dos de catequesis.
+ *
+ * En un evento específico no dice a quién va: eso es la lista de invitados.
+ */
+export const eventTargets = (
+  event: Pick<ParishEvent, "stage" | "grade" | "targets">
+): EventTarget[] => {
+  if (event.targets && event.targets.length > 0) return event.targets;
+  if (event.stage === "all") {
+    return CATECHESIS_STAGES.map((stage) => ({ stage, grade: event.grade }));
+  }
+  return [{ stage: event.stage, grade: event.grade }];
+};
+
+/**
+ * Cómo se guardan unos destinatarios: lo contrario de `eventTargets`. Una sola
+ * etapa, o las dos de catequesis para todos los cursos, se guardan como
+ * siempre, en `stage` y `grade` y sin filas, para que los eventos de siempre
+ * no cambien. Cualquier otra combinación va en filas, con `stage = 'all'`
+ * (que entonces solo dice que lo gestiona el coordinador global) y
+ * `grade = 0`. Los cursos de las etapas de monitores se quedan en 0, que es lo
+ * único que admite la base de datos.
+ */
+export const eventStorageOf = (
+  targets: readonly EventTarget[]
+): { stage: EventStage; grade: EventGrade; targets: EventTarget[] } => {
+  const clean = ALL_STAGES.flatMap((stage) => {
+    const target = targets.find((t) => t.stage === stage);
+    if (!target) return [];
+    return [{ stage, grade: isCatechesisStage(stage) ? target.grade : 0 } as EventTarget];
+  });
+
+  if (clean.length === 1) return { stage: clean[0].stage, grade: clean[0].grade, targets: [] };
+
+  const bothCatechesisForAll =
+    clean.length === 2 &&
+    clean.every((t) => isCatechesisStage(t.stage) && t.grade === 0);
+
+  if (bothCatechesisForAll) return { stage: "all", grade: 0, targets: [] };
+
+  return { stage: "all", grade: 0, targets: clean };
+};
+
+/** "1º Preconfirmación", "Comunión"... */
+export const getTargetLabel = (target: EventTarget): string =>
+  target.grade
+    ? `${GRADE_LABELS[target.grade]} ${STAGE_LABELS[target.stage]}`
+    : STAGE_LABELS[target.stage];
 
 /** Coordinator sin etapa: lo ve todo. */
 export const isGlobalCoordinator = (user: User | null | undefined): boolean =>
@@ -219,30 +279,23 @@ export const getUserStageGrades = (
 
 /**
  * ¿Afecta este evento a alguien con estas etapas y cursos? Misma regla que
- * profile_sees_event() en SQL.
+ * profile_sees_event() en SQL, aplicada a cada destinatario del evento
+ * (`eventTargets`): basta con encajar en uno, como en
+ * profile_sees_event_row() de event_targets.sql.
  */
 export const eventAppliesToStageGrades = (
-  event: Pick<ParishEvent, "stage" | "grade">,
+  event: Pick<ParishEvent, "stage" | "grade" | "targets">,
   stageGrades: StageGrade[]
-): boolean => {
-  const { stage: eventStage, grade } = event;
-
-  // Un evento para todos los cursos solo mira la etapa, como antes de que
-  // hubiera cursos: el de 'ambas etapas' le llega a cualquiera de la
-  // catequesis, incluso a quien todavía no tiene grupo. A los monitores de
-  // comunión y postcomunión NO: su agenda es independiente, solo les llegan
-  // los eventos de su propia etapa.
-  if (!grade) {
-    const stages = eventStage === "all" ? CATECHESIS_STAGES : [eventStage];
-    return stages.some((stage) =>
-      stageGrades.some((stageGrade) => stageGrade.startsWith(`${stage}:`))
-    );
-  }
-
-  const stages = eventStage === "all" ? CATECHESIS_STAGES : [eventStage];
-
-  return stages.some((stage) => stageGrades.includes(`${stage}:${grade}`));
-};
+): boolean =>
+  eventTargets(event).some(({ stage, grade }) =>
+    // Un destinatario para todos los cursos solo mira la etapa, como antes de
+    // que hubiera cursos: le llega a cualquiera de la etapa, incluso a quien
+    // todavía no tiene grupo. 'Ambas etapas' son las dos de catequesis: a los
+    // monitores de comunión y postcomunión solo les llega lo de su etapa.
+    grade
+      ? stageGrades.includes(`${stage}:${grade}`)
+      : stageGrades.some((stageGrade) => stageGrade.startsWith(`${stage}:`))
+  );
 
 /**
  * ¿Va este evento dirigido a este perfil? Misma regla que
@@ -324,6 +377,10 @@ export const canManageEventStage = (user: User | null | undefined, stage: EventS
  */
 export const getEventAudienceLabel = (event: EventAudience): string => {
   if (event.inviteOnly) return "Solo invitados";
+  // Varias etapas: "1º Preconfirmación · Comunión".
+  if (event.targets && event.targets.length > 0) {
+    return event.targets.map(getTargetLabel).join(" · ");
+  }
   if (!event.grade) return STAGE_LABELS[event.stage];
   if (event.stage === "all") return `${GRADE_LABELS[event.grade]} · ambas etapas`;
   return `${GRADE_LABELS[event.grade]} ${STAGE_LABELS[event.stage]}`;
@@ -331,7 +388,10 @@ export const getEventAudienceLabel = (event: EventAudience): string => {
 
 /** ¿Hay que etiquetar el evento? Los de todas las etapas y cursos no. */
 export const isTargetedEvent = (event: EventAudience): boolean =>
-  event.inviteOnly || event.stage !== "all" || !!event.grade;
+  event.inviteOnly ||
+  event.stage !== "all" ||
+  !!event.grade ||
+  (event.targets?.length ?? 0) > 0;
 
 /** Texto para la interfaz: "Coordinador · Confirmación", "Catequista", etc. */
 export const getRoleLabel = (user: User): string => {

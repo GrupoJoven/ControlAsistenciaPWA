@@ -29,6 +29,14 @@ type RequestBody = {
    * dos cursos. Solo se tiene en cuenta si hay etapa.
    */
   grade?: number | null;
+  /**
+   * Varias etapas a la vez, cada una con su curso: un evento de varias etapas
+   * (supabase/sql/event_targets.sql). Si llega, manda sobre stage y grade, y
+   * cada persona recibe un solo aviso aunque encaje en varias. La app manda
+   * además stage y grade de la primera, para que una versión anterior de
+   * esta función avise al menos a esa y no a todo el mundo.
+   */
+  targets?: { stage?: string | null; grade?: number | null }[] | null;
 };
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -89,22 +97,43 @@ Deno.serve(async (req) => {
     // Las etapas de monitores entran aquí igual que las de catequesis: si no
     // se filtrara, una reunión de comunión le llegaría a toda la parroquia.
     const STAGES_WITH_FILTER = ["preconfirmation", "confirmation", "communion", "postcommunion"];
-    const stage = typeof body.stage === "string" && STAGES_WITH_FILTER.includes(body.stage) ? body.stage : null;
-    const grade = Number(body.grade) === 1 || Number(body.grade) === 2 ? Number(body.grade) : 0;
+    const toStage = (value: unknown) =>
+      typeof value === "string" && STAGES_WITH_FILTER.includes(value) ? value : null;
+    const toGrade = (value: unknown) =>
+      Number(value) === 1 || Number(value) === 2 ? Number(value) : 0;
 
-    if (stage) {
-      const { data: stageIds, error: stageErr } = await supabase.rpc("profile_ids_for_stage", {
-        p_stage: stage,
-        p_grade: grade,
-      });
+    // Las etapas a las que se avisa: las de `targets` si llegan, si no la de
+    // `stage`. Una etapa que no se reconoce se descarta; si con `targets`
+    // no queda ninguna, no se avisa a nadie (nunca a todo el mundo).
+    const hasTargets = Array.isArray(body.targets) && body.targets.length > 0;
+    const stageTargets = hasTargets
+      ? body.targets!
+          .map((t) => ({ stage: toStage(t?.stage), grade: toGrade(t?.grade) }))
+          .filter((t): t is { stage: string; grade: number } => t.stage !== null)
+      : toStage(body.stage)
+        ? [{ stage: toStage(body.stage)!, grade: toGrade(body.grade) }]
+        : [];
 
-      if (stageErr) {
-        throw new Error(`Error resolviendo destinatarios de la etapa: ${stageErr.message}`);
+    const stage = stageTargets[0]?.stage ?? null;
+    const grade = stageTargets[0]?.grade ?? 0;
+
+    if (stageTargets.length > 0 || hasTargets) {
+      const allowed = new Set<string>();
+
+      for (const target of stageTargets) {
+        const { data: stageIds, error: stageErr } = await supabase.rpc("profile_ids_for_stage", {
+          p_stage: target.stage,
+          p_grade: target.grade,
+        });
+
+        if (stageErr) {
+          throw new Error(`Error resolviendo destinatarios de la etapa: ${stageErr.message}`);
+        }
+
+        for (const row of (stageIds ?? []) as { profile_id: string }[]) {
+          allowed.add(String(row.profile_id));
+        }
       }
-
-      const allowed = new Set(
-        ((stageIds ?? []) as { profile_id: string }[]).map((row) => String(row.profile_id))
-      );
 
       targetUserIds =
         targetUserIds.length > 0

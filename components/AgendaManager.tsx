@@ -1,17 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Calendar, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
+import { BellOff, Calendar, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
 import { ParishEvent, User } from "../types";
 import { normalizeSearchText } from "../src/utils/text";
 import type { Monitor } from "../src/utils/monitors";
 import {
   ALL_GRADES,
-  CATECHESIS_STAGES,
+  ALL_STAGES,
   EventGrade,
   EventStage,
+  EventTarget,
   GRADE_LABELS,
   MONITOR_STAGES,
   STAGE_LABELS,
+  Stage,
   canManageEventStage,
+  eventStorageOf,
+  eventTargets,
   getEventAudienceLabel,
   isCatechesisStage,
   isGlobalCoordinator,
@@ -19,6 +23,130 @@ import {
   isMonitorStageUser,
   isTargetedEvent,
 } from "../src/utils/stages";
+
+/**
+ * A quién va un evento de etapa: una casilla por etapa y, en las de
+ * catequesis marcadas, el curso. Sustituye al desplegable de una sola etapa
+ * con "Ambas etapas", que ahora es marcar preconfirmación y confirmación.
+ *
+ * Quien coordina una etapa no elige: la suya, bloqueada (RLS lo impone
+ * igualmente), con el curso si es de catequesis.
+ *
+ * Si va a comunión o postcomunión se avisa de que sus monitores no reciben
+ * notificación: no tienen usuario de la app. El aviso push sí le llega a su
+ * coordinador.
+ */
+const TargetPicker: React.FC<{
+  value: EventTarget[];
+  onChange: (targets: EventTarget[]) => void;
+  fixedStage: Stage | null;
+}> = ({ value, onChange, fixedStage }) => {
+  const targetOf = (stage: Stage) => value.find((t) => t.stage === stage);
+
+  const toggle = (stage: Stage) =>
+    onChange(
+      targetOf(stage)
+        ? value.filter((t) => t.stage !== stage)
+        : ALL_STAGES.flatMap((s) =>
+            s === stage ? [{ stage, grade: 0 as EventGrade }] : value.filter((t) => t.stage === s)
+          )
+    );
+
+  const setGrade = (stage: Stage, grade: EventGrade) =>
+    onChange(value.map((t) => (t.stage === stage ? { ...t, grade } : t)));
+
+  const gradeSelect = (stage: Stage) => (
+    <select
+      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm"
+      value={targetOf(stage)?.grade ?? 0}
+      onChange={(e) => setGrade(stage, Number(e.target.value) as EventGrade)}
+      title={`¿A qué curso de ${STAGE_LABELS[stage].toLowerCase()} va?`}
+    >
+      <option value={0}>{GRADE_LABELS[0]}</option>
+      {ALL_GRADES.map((g) => (
+        <option key={g} value={g}>
+          Solo {GRADE_LABELS[g]} curso
+        </option>
+      ))}
+    </select>
+  );
+
+  const monitorStagesChosen = MONITOR_STAGES.filter((s) => !!targetOf(s));
+
+  const monitorNotice = monitorStagesChosen.length > 0 && (
+    <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      <BellOff size={14} className="mt-0.5 shrink-0" />
+      <span>
+        Los monitores de{" "}
+        {monitorStagesChosen.map((s) => STAGE_LABELS[s].toLowerCase()).join(" y de ")} no
+        recibirán ninguna notificación, porque no tienen usuario de la app (sí su
+        coordinador). Se les podrá pasar lista igualmente.
+      </span>
+    </p>
+  );
+
+  if (fixedStage) {
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div
+            className="px-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-600 flex items-center gap-2 sm:flex-1"
+            title="Solo puedes gestionar eventos de tu etapa"
+          >
+            <Lock size={14} className="text-slate-400 shrink-0" />
+            {STAGE_LABELS[fixedStage]}
+          </div>
+          {isCatechesisStage(fixedStage) && <div className="sm:flex-1">{gradeSelect(fixedStage)}</div>}
+        </div>
+        {monitorNotice}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+        ¿A quién va dirigido?
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {ALL_STAGES.map((stage) => {
+          const chosen = !!targetOf(stage);
+
+          return (
+            <div
+              key={stage}
+              className={`rounded-xl border px-3 py-2 space-y-2 transition-colors ${
+                chosen ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 bg-slate-50"
+              }`}
+            >
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-indigo-600 shrink-0"
+                  checked={chosen}
+                  onChange={() => toggle(stage)}
+                />
+                <span className={`text-sm font-semibold ${chosen ? "text-slate-800" : "text-slate-500"}`}>
+                  {STAGE_LABELS[stage]}
+                </span>
+                {isMonitorStage(stage) && (
+                  <span className="ml-auto text-[9px] font-bold uppercase tracking-wide text-violet-500">
+                    Monitores
+                  </span>
+                )}
+              </label>
+              {chosen && isCatechesisStage(stage) && gradeSelect(stage)}
+            </div>
+          );
+        })}
+      </div>
+      {value.length === 0 && (
+        <p className="text-xs text-slate-400 ml-1">Marca al menos una etapa.</p>
+      )}
+      {monitorNotice}
+    </div>
+  );
+};
 
 interface AgendaManagerProps {
   currentUser: User;
@@ -41,6 +169,8 @@ interface AgendaManagerProps {
     countsForAttendance: boolean;
     inviteeIds: string[];
     monitorInviteeIds: string[];
+    /** Las filas de parish_event_targets: vacío salvo en uno de varias etapas. */
+    targets?: EventTarget[];
   }) => Promise<boolean>;
   /** Devuelve true si se ha guardado: solo entonces se cierra el diálogo. */
   onUpdate: (
@@ -53,6 +183,8 @@ interface AgendaManagerProps {
       countsForAttendance: boolean;
       inviteeIds: string[];
       monitorInviteeIds: string[];
+      /** undefined = no tocarlos (un evento específico no tiene). */
+      targets?: EventTarget[];
     }
   ) => Promise<boolean>;
   onRemove: (id: string) => void;
@@ -205,12 +337,15 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
   // El coordinador global elige a quién afecta el evento; el de etapa solo
   // puede crear eventos de la suya (RLS lo impone igualmente).
-  const fixedStage: EventStage | null = isGlobal ? null : (currentUser.stage ?? null);
+  const fixedStage: Stage | null = isGlobal ? null : (currentUser.stage ?? null);
+
+  /** Los destinatarios con los que empieza el formulario: ninguno, o su etapa. */
+  const initialTargets = (): EventTarget[] =>
+    fixedStage ? [{ stage: fixedStage, grade: 0 }] : [];
 
   const [newTitle, setNewTitle] = useState("");
   const [newDateTime, setNewDateTime] = useState("");
-  const [newStage, setNewStage] = useState<EventStage>(fixedStage ?? "all");
-  const [newGrade, setNewGrade] = useState<EventGrade>(0);
+  const [newTargets, setNewTargets] = useState<EventTarget[]>(initialTargets);
   const [inviteOnly, setInviteOnly] = useState(false);
   const [countsForAttendance, setCountsForAttendance] = useState(true);
   const [inviteeIds, setInviteeIds] = useState<string[]>([]);
@@ -223,8 +358,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
   const [editing, setEditing] = useState<ParishEvent | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDateTime, setEditDateTime] = useState("");
-  const [editStage, setEditStage] = useState<EventStage>("all");
-  const [editGrade, setEditGrade] = useState<EventGrade>(0);
+  const [editTargets, setEditTargets] = useState<EventTarget[]>([]);
   const [editCounts, setEditCounts] = useState(true);
   const [editInviteeIds, setEditInviteeIds] = useState<string[]>([]);
 
@@ -237,13 +371,17 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // En un evento específico la etapa solo decide quién lo gestiona (y RLS la
-  // comprueba), no a quién va dirigido: eso lo dice la lista de invitados.
-  const stage = inviteOnly ? (fixedStage ?? "all") : (fixedStage ?? newStage);
-
-  // Un evento de un solo curso lo es de un curso de UNA etapa: no hay eventos
-  // para los primeros de las dos a la vez, serían dos eventos distintos.
-  const grade: EventGrade = inviteOnly || stage === "all" ? 0 : newGrade;
+  /**
+   * Cómo se guarda lo que dice el formulario. En un evento específico la etapa
+   * solo decide quién lo gestiona (y RLS la comprueba), no a quién va
+   * dirigido: eso lo dice la lista de invitados, así que no lleva
+   * destinatarios. En uno de etapa, `eventStorageOf` decide si basta con
+   * `stage` y `grade` o hacen falta filas.
+   */
+  const storageFor = (isInviteOnly: boolean, targets: EventTarget[]) =>
+    isInviteOnly
+      ? { stage: (fixedStage ?? "all") as EventStage, grade: 0 as EventGrade, targets: [] }
+      : eventStorageOf(targets);
 
   /**
    * A quién se puede invitar: los perfiles de la app y los monitores de
@@ -295,7 +433,10 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     [users, monitors]
   );
 
-  const canAdd = !!newTitle && !!newDateTime && (!inviteOnly || inviteeIds.length > 0);
+  const canAdd =
+    !!newTitle &&
+    !!newDateTime &&
+    (inviteOnly ? inviteeIds.length > 0 : newTargets.length > 0);
 
   const formatDateTime = (value: string) =>
     new Date(value).toLocaleString("es-ES", {
@@ -310,8 +451,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
   const resetForm = () => {
     setNewTitle("");
     setNewDateTime("");
-    setNewStage(fixedStage ?? "all");
-    setNewGrade(0);
+    setNewTargets(initialTargets());
     setInviteOnly(false);
     setCountsForAttendance(true);
     setInviteeIds([]);
@@ -331,8 +471,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     const ok = await onAdd({
       title: newTitle,
       date: newDateTime,
-      stage,
-      grade,
+      ...storageFor(inviteOnly, newTargets),
       inviteOnly,
       countsForAttendance: inviteOnly || isMonitorAgenda ? countsForAttendance : true,
       ...splitInviteeKeys(inviteOnly ? inviteeIds : []),
@@ -353,25 +492,15 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     setEditing(event);
     setEditTitle(event.title);
     setEditDateTime(toDateTimeInput(event.date));
-    setEditStage(event.stage);
-    setEditGrade(event.grade);
+    setEditTargets(eventTargets(event));
     setEditCounts(event.countsForAttendance);
     setEditInviteeIds(inviteeKeysOf(event));
   };
 
-  // Mismas reglas que al crear: un coordinador de etapa no se lleva el evento
-  // a otra, y un evento de 'ambas etapas' o específico no tiene curso.
-  const editingStage: EventStage = editing?.inviteOnly
-    ? editing.stage
-    : (fixedStage ?? editStage);
-
-  const editingGrade: EventGrade =
-    editing?.inviteOnly || editingStage === "all" ? 0 : editGrade;
-
   const canSaveEdit =
     !!editTitle &&
     !!editDateTime &&
-    (!editing?.inviteOnly || editInviteeIds.length > 0);
+    (editing?.inviteOnly ? editInviteeIds.length > 0 : editTargets.length > 0);
 
   const handleSaveEdit = async () => {
     if (!editing || !canSaveEdit || isSaving) return;
@@ -379,11 +508,14 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     setIsSaving(true);
     setNotice(null);
 
+    // Mismas reglas que al crear, salvo que un evento específico conserva su
+    // etapa (quién lo gestiona) y sus destinatarios no se tocan: no tiene.
     const ok = await onUpdate(editing.id, {
       title: editTitle,
       date: editDateTime,
-      stage: editingStage,
-      grade: editingGrade,
+      ...(editing.inviteOnly
+        ? { stage: editing.stage, grade: 0 as EventGrade, targets: undefined }
+        : eventStorageOf(editTargets)),
       countsForAttendance: editing.inviteOnly || isMonitorAgenda ? editCounts : true,
       ...splitInviteeKeys(editing.inviteOnly ? editInviteeIds : []),
     });
@@ -406,67 +538,6 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
       .map((key) => nameByKey.get(key) ?? "¿?")
       .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }))
       .join(", ");
-
-  const stageSelect = (
-    value: EventStage,
-    onChange: (next: EventStage) => void
-  ) =>
-    fixedStage ? (
-      <div
-        className="px-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-600 flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:min-w-[150px]"
-        title="Solo puedes gestionar eventos de tu etapa"
-      >
-        <Lock size={14} className="text-slate-400 shrink-0" />
-        {STAGE_LABELS[fixedStage]}
-      </div>
-    ) : (
-      <select
-        className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm w-full sm:w-auto sm:flex-1 sm:min-w-[150px]"
-        value={value}
-        onChange={(e) => onChange(e.target.value as EventStage)}
-        title="¿A qué etapa afecta el evento?"
-      >
-        <option value="all">{STAGE_LABELS.all}</option>
-        {CATECHESIS_STAGES.map((s) => (
-          <option key={s} value={s}>
-            {STAGE_LABELS[s]}
-          </option>
-        ))}
-        {/* Las etapas de monitores: sus reuniones solo les llegan a ellos. */}
-        {MONITOR_STAGES.map((s) => (
-          <option key={s} value={s}>
-            {STAGE_LABELS[s]}
-          </option>
-        ))}
-      </select>
-    );
-
-  /* Un evento de "ambas etapas" es para todo el mundo: elegir un curso dentro
-     de las dos no tendría sentido. */
-  const gradeSelect = (
-    currentStage: EventStage,
-    value: EventGrade,
-    onChange: (next: EventGrade) => void
-  ) => (
-    <select
-      className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm w-full sm:w-auto sm:flex-1 sm:min-w-[150px] disabled:bg-slate-100 disabled:text-slate-400"
-      value={value}
-      disabled={currentStage === "all"}
-      onChange={(e) => onChange(Number(e.target.value) as EventGrade)}
-      title={
-        currentStage === "all"
-          ? "Un evento de ambas etapas es para todos los cursos"
-          : "¿A qué curso de la etapa afecta el evento?"
-      }
-    >
-      <option value={0}>{GRADE_LABELS[0]}</option>
-      {ALL_GRADES.map((g) => (
-        <option key={g} value={g}>
-          Solo {GRADE_LABELS[g]} curso
-        </option>
-      ))}
-    </select>
-  );
 
   return (
     <>
@@ -555,11 +626,11 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex flex-col sm:flex-row gap-3">
-                  {stageSelect(editStage, setEditStage)}
-                  {isCatechesisStage(editingStage) &&
-                    gradeSelect(editingStage, editingGrade, setEditGrade)}
-                </div>
+                <TargetPicker
+                  value={editTargets}
+                  onChange={setEditTargets}
+                  fixedStage={fixedStage}
+                />
 
                 {isMonitorAgenda && (
                   <label className="flex items-center gap-3 cursor-pointer rounded-xl border border-violet-100 bg-violet-50/40 px-4 py-3">
@@ -591,7 +662,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                 title={
                   editing.inviteOnly && editInviteeIds.length === 0
                     ? "Un evento específico necesita al menos un invitado"
-                    : "Guardar los cambios"
+                    : !editing.inviteOnly && editTargets.length === 0
+                      ? "Marca al menos una etapa"
+                      : "Guardar los cambios"
                 }
                 className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400"
               >
@@ -644,9 +717,8 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             </button>
           </div>
 
-          {/* Varias filas: con los selectores de etapa y curso, título + fecha +
-              etapa + curso + botón no caben en una sola dentro de max-w-2xl y
-              el botón se salía. */}
+          {/* Varias filas: título; a quién va (las casillas de etapa, con su
+              curso); y fecha + botón. */}
           <div className="flex flex-col gap-4">
             <input
               type="text"
@@ -656,16 +728,21 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
               onChange={(e) => setNewTitle(e.target.value)}
             />
 
+            {!inviteOnly && (
+              <TargetPicker
+                value={newTargets}
+                onChange={setNewTargets}
+                fixedStage={fixedStage}
+              />
+            )}
+
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
               <input
                 type="datetime-local"
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl w-full sm:w-auto max-w-[300px] sm:max-w-full"
+                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl w-full sm:w-auto sm:flex-1 max-w-[300px] sm:max-w-full"
                 value={newDateTime}
                 onChange={(e) => setNewDateTime(e.target.value)}
               />
-
-              {!inviteOnly && stageSelect(newStage, setNewStage)}
-              {!inviteOnly && isCatechesisStage(stage) && gradeSelect(stage, grade, setNewGrade)}
 
               <button
                 onClick={() => void handleAdd()}
@@ -673,7 +750,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                 title={
                   inviteOnly && inviteeIds.length === 0
                     ? "Selecciona al menos un invitado"
-                    : "Añadir evento"
+                    : !inviteOnly && newTargets.length === 0
+                      ? "Marca al menos una etapa"
+                      : "Añadir evento"
                 }
                 className="w-full sm:w-auto p-2 bg-indigo-600 text-white rounded-xl flex items-center justify-center shrink-0 disabled:bg-slate-200 disabled:text-slate-400"
               >

@@ -20,12 +20,16 @@ import {
   COLUMNAS_ANTIGUAS,
   COLUMNAS_CON_INVITADOS,
   COLUMNAS_CON_TODOS_LOS_INVITADOS,
+  COLUMNAS_COMPLETAS,
+  LECTURAS_DE_LA_AGENDA,
   cambioDeInvitados,
   deCacheAntigua,
   destinatariosDelAviso,
   faltanInvitados,
   filaAEvento,
+  destinosDeFila,
   filaDeAlta,
+  filaDeDestino,
   filaDeEvento,
   filaDeInvitado,
   filaDeMonitorInvitado,
@@ -38,8 +42,11 @@ import {
  * Los mapeos viejos no conocían los monitores invitados, que llegaron después
  * (event_monitor_invitees.sql). Para compararse con ellos se quita la lista.
  */
-const sinMonitores = <T extends { monitorInviteeIds?: unknown }>(evento: T) => {
-  const { monitorInviteeIds: _, ...resto } = evento;
+const sinMonitores = <T extends { monitorInviteeIds?: unknown; targets?: unknown }>(
+  evento: T
+) => {
+  // Tampoco los destinatarios de varias etapas (event_targets.sql).
+  const { monitorInviteeIds: _, targets: __, ...resto } = evento;
   return resto;
 };
 
@@ -152,6 +159,7 @@ describe("filaAEvento", () => {
       countsForAttendance: false,
       inviteeIds: ["pe-1", "pe-2"],
       monitorInviteeIds: [],
+      targets: [],
     });
   });
 
@@ -267,6 +275,7 @@ describe("deCacheAntigua", () => {
       countsForAttendance: true,
       inviteeIds: [],
       monitorInviteeIds: [],
+      targets: [],
     });
   });
 
@@ -466,6 +475,7 @@ describe("lo que se escribe", () => {
       countsForAttendance: true,
       inviteeIds: [],
       monitorInviteeIds: [],
+      targets: [],
     });
   });
 });
@@ -548,5 +558,88 @@ describe("los monitores invitados", () => {
         inviteeIds: [],
       })
     ).toEqual({ userIds: [] });
+  });
+});
+
+
+describe("los destinatarios de varias etapas", () => {
+  it("se leen anidados, en el orden de las etapas, y con su curso", () => {
+    const evento = filaAEvento({
+      ...FILA,
+      stage: "all",
+      grade: 0,
+      parish_event_targets: [
+        { stage: "postcommunion", grade: 0 },
+        { stage: "preconfirmation", grade: "1" },
+      ],
+    });
+
+    expect(evento.targets).toEqual([
+      { stage: "preconfirmation", grade: 1 },
+      { stage: "postcommunion", grade: 0 },
+    ]);
+  });
+
+  it("sin filas, o con una etapa desconocida, no hay destinatarios", () => {
+    expect(filaAEvento(FILA).targets).toEqual([]);
+    expect(destinosDeFila([{ stage: "otra", grade: 0 }])).toEqual([]);
+    expect(destinosDeFila(null)).toEqual([]);
+  });
+
+  it("una copia offline sin destinatarios se queda sin ellos", () => {
+    const { targets: _, ...viejo } = filaAEvento(FILA);
+    expect(deCacheAntigua(viejo as ParishEvent).targets).toEqual([]);
+  });
+
+  it("la fila que se escribe", () => {
+    expect(filaDeDestino("ev-1", { stage: "confirmation", grade: 2 })).toEqual({
+      event_id: "ev-1",
+      stage: "confirmation",
+      grade: 2,
+    });
+  });
+
+  it("la agenda se lee primero con todo y cae a las lecturas de antes", () => {
+    expect(COLUMNAS_COMPLETAS).toContain("parish_event_targets(stage, grade)");
+    expect(LECTURAS_DE_LA_AGENDA).toEqual([
+      COLUMNAS_COMPLETAS,
+      COLUMNAS_CON_TODOS_LOS_INVITADOS,
+      COLUMNAS_CON_INVITADOS,
+      COLUMNAS_ANTIGUAS,
+    ]);
+  });
+
+  it("el aviso de un evento de varias etapas lleva todas, y la primera aparte", () => {
+    expect(
+      destinatariosDelAviso({
+        inviteOnly: false,
+        stage: "all",
+        grade: 0,
+        inviteeIds: [],
+        targets: [
+          { stage: "preconfirmation", grade: 1 },
+          { stage: "communion", grade: 0 },
+        ],
+      })
+    ).toEqual({
+      stage: "preconfirmation",
+      grade: 1,
+      targets: [
+        { stage: "preconfirmation", grade: 1 },
+        { stage: "communion", grade: 0 },
+      ],
+    });
+  });
+
+  it("el de uno específico sigue yendo solo a los invitados", () => {
+    expect(
+      destinatariosDelAviso({
+        inviteOnly: true,
+        stage: "all",
+        grade: 0,
+        inviteeIds: ["pe-1"],
+        targets: [{ stage: "communion", grade: 0 }],
+      })
+    ).toEqual({ userIds: ["pe-1"] });
   });
 });

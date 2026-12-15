@@ -51,7 +51,8 @@ const FUNCION = "send-push-notifications";
  *
  * El destino es una de dos cosas, y no las dos: una lista de usuarios, o una
  * etapa y un curso, que la función convierte en usuarios en el servidor. Lo
- * segundo solo lo usa la agenda.
+ * segundo solo lo usa la agenda, y en un evento de varias etapas lleva además
+ * `targets`, todas ellas (ver `destinatariosDelAviso`).
  */
 export type Aviso = {
   title: string;
@@ -59,7 +60,11 @@ export type Aviso = {
   url: string;
 } & (
   | { userIds: readonly string[] }
-  | { stage: string; grade: string }
+  | {
+      stage: string;
+      grade: string | number;
+      targets?: readonly { stage: string; grade: string | number }[];
+    }
 );
 
 /**

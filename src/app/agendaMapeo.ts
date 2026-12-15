@@ -31,8 +31,8 @@
  */
 
 import type { ParishEvent } from "../../types";
-import type { EventGrade, EventStage } from "../utils/stages";
-import { toCountsForAttendance, toEventGrade } from "../utils/stages";
+import type { EventGrade, EventStage, EventTarget } from "../utils/stages";
+import { ALL_STAGES, toCountsForAttendance, toEventGrade } from "../utils/stages";
 
 
 /** Las columnas de `parish_events` que pide la app. */
@@ -57,6 +57,25 @@ export const COLUMNAS_CON_INVITADOS = `${COLUMNAS}, parish_event_invitees(profil
 export const COLUMNAS_CON_TODOS_LOS_INVITADOS =
   `${COLUMNAS_CON_INVITADOS}, parish_event_monitor_invitees(monitor_id)`;
 
+/** Los destinatarios de un evento de varias etapas (`event_targets.sql`). */
+export const COLUMNAS_DE_DESTINOS = "parish_event_targets(stage, grade)";
+
+/**
+ * Todo: las dos listas de invitados y los destinatarios. Mientras no se haya
+ * ejecutado `event_targets.sql` esta lectura falla y el lector cae a
+ * `COLUMNAS_CON_TODOS_LOS_INVITADOS`, y de ahí a las de antes.
+ */
+export const COLUMNAS_COMPLETAS =
+  `${COLUMNAS_CON_TODOS_LOS_INVITADOS}, ${COLUMNAS_DE_DESTINOS}`;
+
+/** Las lecturas de la agenda, de la más completa a la más antigua. */
+export const LECTURAS_DE_LA_AGENDA = [
+  COLUMNAS_COMPLETAS,
+  COLUMNAS_CON_TODOS_LOS_INVITADOS,
+  COLUMNAS_CON_INVITADOS,
+  COLUMNAS_ANTIGUAS,
+] as const;
+
 export const COLUMNAS_DE_INVITADO = "profile_id";
 
 
@@ -70,7 +89,21 @@ export interface FilaDeEvento {
   counts_for_attendance?: unknown;
   parish_event_invitees?: unknown;
   parish_event_monitor_invitees?: unknown;
+  parish_event_targets?: unknown;
 }
+
+/**
+ * Las filas de `parish_event_targets`, en el orden de siempre de las etapas.
+ * Una etapa que no se reconoce se descarta: no hay a quién dirigirla.
+ */
+export const destinosDeFila = (filas: unknown): EventTarget[] => {
+  if (!Array.isArray(filas)) return [];
+
+  return ALL_STAGES.flatMap((stage) => {
+    const fila = filas.find((row: any) => row?.stage === stage);
+    return fila ? [{ stage, grade: toEventGrade((fila as any).grade) }] : [];
+  });
+};
 
 /**
  * Una fila sin etapa es un evento para todo el mundo, que es el valor por
@@ -92,6 +125,7 @@ export const filaAEvento = (fila: FilaDeEvento): ParishEvent => ({
   monitorInviteeIds: Array.isArray(fila.parish_event_monitor_invitees)
     ? fila.parish_event_monitor_invitees.map((row: any) => String(row.monitor_id))
     : [],
+  targets: destinosDeFila(fila.parish_event_targets),
 });
 
 /**
@@ -107,6 +141,7 @@ export const deCacheAntigua = (evento: ParishEvent): ParishEvent => ({
   countsForAttendance: toCountsForAttendance(evento.countsForAttendance),
   inviteeIds: evento.inviteeIds ?? [],
   monitorInviteeIds: evento.monitorInviteeIds ?? [],
+  targets: evento.targets ?? [],
 });
 
 
@@ -120,7 +155,22 @@ export interface DatosDeEvento {
   stage: EventStage;
   grade: EventGrade;
   countsForAttendance: boolean;
+  /**
+   * Las filas de `parish_event_targets`: vacío salvo en un evento de varias
+   * etapas. `stage`, `grade` y esto salen juntos de `eventStorageOf`
+   * (src/utils/stages.ts), que es quien decide cómo se guarda cada caso.
+   */
+  targets?: readonly EventTarget[];
 }
+
+export const filaDeDestino = (
+  eventId: string,
+  destino: EventTarget
+): { event_id: string; stage: string; grade: number } => ({
+  event_id: eventId,
+  stage: destino.stage,
+  grade: destino.grade,
+});
 
 export const filaDeEvento = (
   datos: DatosDeEvento
@@ -229,22 +279,38 @@ export const cambioDeInvitados = (
 
 export type DestinatariosDelAviso =
   | { userIds: string[] }
-  | { stage: EventStage; grade: EventGrade };
+  | { stage: EventStage; grade: EventGrade }
+  | { stage: EventStage; grade: EventGrade; targets: EventTarget[] };
 
 /**
  * De un evento de etapa, los destinatarios los resuelve la edge function en el
  * servidor (etapa, curso y coordinadores globales). De uno específico son los
  * invitados y nadie más, ni siquiera quien lo ha creado.
+ *
+ * De uno de varias etapas van todas en `targets`, y la función avisa una sola
+ * vez a cada persona. `stage` y `grade` llevan además la primera: una versión
+ * de la función anterior a `targets` avisa al menos a esa y no a todo el
+ * mundo, que es lo que haría sin etapa.
  */
 export const destinatariosDelAviso = (evento: {
   inviteOnly: boolean;
   stage: EventStage;
   grade: EventGrade;
   inviteeIds: readonly string[];
-}): DestinatariosDelAviso =>
-  evento.inviteOnly
-    ? { userIds: [...evento.inviteeIds] }
-    : { stage: evento.stage, grade: evento.grade };
+  targets?: readonly EventTarget[];
+}): DestinatariosDelAviso => {
+  if (evento.inviteOnly) return { userIds: [...evento.inviteeIds] };
+
+  if (evento.targets && evento.targets.length > 0) {
+    return {
+      stage: evento.targets[0].stage,
+      grade: evento.targets[0].grade,
+      targets: [...evento.targets],
+    };
+  }
+
+  return { stage: evento.stage, grade: evento.grade };
+};
 
 
 /**

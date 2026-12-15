@@ -44,18 +44,19 @@
 import { supabase } from "../lib/supabaseClient";
 import { getOfflineData, saveOfflineData } from "../utils/offlineStorage";
 import type { ParishEvent } from "../../types";
+import type { EventTarget } from "../utils/stages";
 import { bien, mal, type Resultado } from "./resultado";
 import {
   COLUMNAS,
-  COLUMNAS_ANTIGUAS,
-  COLUMNAS_CON_INVITADOS,
-  COLUMNAS_CON_TODOS_LOS_INVITADOS,
+  COLUMNAS_DE_DESTINOS,
   COLUMNAS_DE_INVITADO,
+  LECTURAS_DE_LA_AGENDA,
   cambioDeInvitados,
   deCacheAntigua,
   faltanInvitados,
   filaAEvento,
   filaDeAlta,
+  filaDeDestino,
   filaDeEvento,
   filaDeInvitado,
   filaDeMonitorInvitado,
@@ -85,48 +86,30 @@ export type { DatosDeEvento, DestinatariosDelAviso } from "./agendaMapeo";
  */
 export const leerAgenda = async (): Promise<ParishEvent[]> => {
   try {
-    // Primero con las dos listas de invitados. Mientras no se haya ejecutado
-    // event_monitor_invitees.sql la de monitores no existe: se reintenta sin
-    // ella, que es lo de antes, para no perder también la de perfiles.
-    let conInvitados: { data: any[] | null; error: unknown } = await supabase
-      .from("parish_events")
-      .select(COLUMNAS_CON_TODOS_LOS_INVITADOS)
-      .order("date", { ascending: true });
+    // De la lectura más completa a la más antigua (LECTURAS_DE_LA_AGENDA):
+    // cada fichero SQL de la agenda (event_invitees, event_monitor_invitees,
+    // event_targets) añade una tabla, y mientras no esté ejecutado la lectura
+    // que la pide falla. Se reintenta con la anterior para no dejar la agenda
+    // vacía entre el despliegue de la app y el del SQL.
+    let filas: any[] | null = null;
+    let ultimoError: unknown = null;
 
-    if (conInvitados.error) {
-      console.warn(
-        "parish_events sin monitores invitados, reintentando sin ellos",
-        conInvitados.error
-      );
-
-      conInvitados = await supabase
+    for (const columnas of LECTURAS_DE_LA_AGENDA) {
+      const { data, error } = await supabase
         .from("parish_events")
-        .select(COLUMNAS_CON_INVITADOS)
-        .order("date", { ascending: true });
-    }
-
-    let filas: any[];
-
-    if (conInvitados.error) {
-      // Mientras no se haya ejecutado event_invitees.sql no existen ni las
-      // columnas nuevas ni la tabla de invitados. Se reintenta con lo de
-      // siempre para no dejar la agenda vacía entre los dos despliegues.
-      console.warn(
-        "parish_events sin columnas de invitados, reintentando sin ellas",
-        conInvitados.error
-      );
-
-      const antiguo = await supabase
-        .from("parish_events")
-        .select(COLUMNAS_ANTIGUAS)
+        .select(columnas)
         .order("date", { ascending: true });
 
-      if (antiguo.error) throw antiguo.error;
+      if (!error) {
+        filas = (data as any[] | null) ?? [];
+        break;
+      }
 
-      filas = antiguo.data ?? [];
-    } else {
-      filas = conInvitados.data ?? [];
+      console.warn(`parish_events: falla la lectura "${columnas}", se prueba otra`, error);
+      ultimoError = error;
     }
+
+    if (filas === null) throw ultimoError;
 
     const eventos = filas.map((fila) => filaAEvento(fila as FilaDeEvento));
 
@@ -199,11 +182,33 @@ export const crearEvento = async (
 
   if (error) return mal("Error al añadir evento: " + error.message);
 
+  // Un evento específico no tiene destinatarios de etapa: van los invitados.
+  const destinos = datos.inviteOnly ? [] : [...(datos.targets ?? [])];
+
   const creado = {
     ...filaAEvento(data as FilaDeEvento),
     inviteeIds: invitados,
     monitorInviteeIds: monitoresInvitados,
+    targets: destinos,
   };
+
+  // Un evento de varias etapas sin sus filas sería de 'ambas etapas': mejor no
+  // dejarlo a medias, igual que con los invitados.
+  if (destinos.length > 0) {
+    const { error: errorDeDestinos } = await supabase
+      .from("parish_event_targets")
+      .insert(destinos.map((destino) => filaDeDestino(creado.id, destino)));
+
+    if (errorDeDestinos) {
+      await supabase.from("parish_events").delete().eq("id", creado.id);
+
+      return mal(
+        "Error al guardar las etapas del evento: " +
+          errorDeDestinos.message +
+          "\n\n¿Está ejecutado supabase/sql/event_targets.sql?"
+      );
+    }
+  }
 
   if (invitados.length > 0) {
     const { error: errorDeInvitados } = await supabase
@@ -244,10 +249,19 @@ export const crearEvento = async (
  * asistencia. **No se puede cambiar la clase de evento** (de etapa a
  * específico o al revés): eso cambiaría a quién le cuenta la asistencia ya
  * pasada, así que `invite_only` no se escribe nunca.
+ *
+ * Las etapas de un evento de varias (`parish_event_targets`) se cambian si
+ * `cambios.targets` viene: se dejan exactamente esas. Primero se escriben las
+ * nuevas (upsert, porque una etapa que sigue puede cambiar de curso) y después
+ * se quitan las que sobran. `destinosActuales` son las que tiene: si no tenía
+ * ninguna y no va a tener ninguna, la tabla ni se toca, para que editar un
+ * evento de una sola etapa funcione aunque event_targets.sql no esté
+ * ejecutado.
  */
 export const actualizarEvento = async (
   id: string,
-  cambios: DatosDeEvento
+  cambios: DatosDeEvento,
+  destinosActuales: readonly EventTarget[] = []
 ): Promise<Resultado<ParishEvent>> => {
   const { data, error } = await supabase
     .from("parish_events")
@@ -258,7 +272,48 @@ export const actualizarEvento = async (
 
   if (error) return mal("Error al editar el evento: " + error.message);
 
-  return bien(filaAEvento(data as FilaDeEvento));
+  const editado = filaAEvento(data as FilaDeEvento);
+
+  if (cambios.targets === undefined) {
+    return bien({ ...editado, targets: [...destinosActuales] });
+  }
+
+  const deseados = [...cambios.targets];
+
+  if (deseados.length > 0) {
+    const { error: errorAlEscribir } = await supabase
+      .from("parish_event_targets")
+      .upsert(
+        deseados.map((destino) => filaDeDestino(id, destino)),
+        { onConflict: "event_id,stage" }
+      );
+
+    if (errorAlEscribir) {
+      return mal(
+        "Error al guardar las etapas del evento: " +
+          errorAlEscribir.message +
+          "\n\n¿Está ejecutado supabase/sql/event_targets.sql?"
+      );
+    }
+  }
+
+  const sobran = destinosActuales
+    .map((destino) => destino.stage)
+    .filter((stage) => !deseados.some((d) => d.stage === stage));
+
+  if (sobran.length > 0) {
+    const { error: errorAlQuitar } = await supabase
+      .from("parish_event_targets")
+      .delete()
+      .eq("event_id", id)
+      .in("stage", sobran);
+
+    if (errorAlQuitar) {
+      return mal("Error al quitar etapas del evento: " + errorAlQuitar.message);
+    }
+  }
+
+  return bien({ ...editado, targets: deseados });
 };
 
 /**
@@ -338,18 +393,29 @@ export interface Invitados {
 }
 
 /**
- * Baja de un evento. Devuelve el evento que se ha borrado **y sus invitados**,
- * que es lo que necesita quien avise: los dos hay que leerlos antes, porque
- * después no están.
+ * Baja de un evento. Devuelve el evento que se ha borrado **y sus invitados**
+ * (y sus etapas, si es de varias), que es lo que necesita quien avise: hay
+ * que leerlos antes, porque después no están.
  */
 export const borrarEvento = async (
   id: string
 ): Promise<Resultado<ParishEvent>> => {
-  const { data, error } = await supabase
+  // Con sus etapas; si event_targets.sql no está ejecutado, sin ellas.
+  let leido: { data: unknown; error: { message: string } | null } = await supabase
     .from("parish_events")
-    .select(COLUMNAS)
+    .select(`${COLUMNAS}, ${COLUMNAS_DE_DESTINOS}`)
     .eq("id", id)
     .single();
+
+  if (leido.error) {
+    leido = await supabase
+      .from("parish_events")
+      .select(COLUMNAS)
+      .eq("id", id)
+      .single();
+  }
+
+  const { data, error } = leido;
 
   if (error) return mal("Error al obtener el evento: " + error.message);
   if (!data) return mal("No se ha encontrado el evento.");

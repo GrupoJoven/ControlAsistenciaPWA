@@ -107,6 +107,7 @@ import {
   CatechesisStage,
   EventGrade,
   EventStage,
+  EventTarget,
   MONITOR_STAGES,
   MonitorStage,
   STAGE_LABELS,
@@ -1597,6 +1598,7 @@ const App: React.FC = () => {
     countsForAttendance: boolean;
     inviteeIds: string[];
     monitorInviteeIds: string[];
+    targets?: EventTarget[];
   }): Promise<boolean> => {
     const creado = await escribir("añadir evento a la agenda", () =>
       crearEvento(event)
@@ -1627,6 +1629,7 @@ const App: React.FC = () => {
       countsForAttendance: boolean;
       inviteeIds: string[];
       monitorInviteeIds: string[];
+      targets?: EventTarget[];
     }
   ): Promise<boolean> => {
     const current = events.find(e => e.id === id);
@@ -1641,7 +1644,7 @@ const App: React.FC = () => {
     // falla el primero se queda hecho; el estado local no se parchea, para
     // que la pantalla no enseñe como guardado algo a medias.
     const guardado = await escribir("editar el evento", () =>
-      actualizarEvento(id, changes)
+      actualizarEvento(id, changes, current.targets ?? [])
     );
 
     if (!guardado) return false;

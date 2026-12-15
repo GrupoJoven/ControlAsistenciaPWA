@@ -1,4 +1,4 @@
-import type { EventGrade, EventStage, Stage, StageGrade } from './src/utils/stages';
+import type { EventGrade, EventStage, EventTarget, Stage, StageGrade } from './src/utils/stages';
 
 export type UserRole = 'catechist' | 'coordinator';
 
@@ -71,6 +71,14 @@ export interface ParishEvent {
    * postcomunión. Opcional porque las copias offline de antes no la traen.
    */
   monitorInviteeIds?: string[];
+  /**
+   * Las etapas de un evento de varias etapas, cada una con su curso
+   * (`parish_event_targets`). Vacía o ausente en los de una sola etapa y en
+   * los de 'ambas etapas', que lo dicen `stage` y `grade` como siempre. Para
+   * preguntar a quién va dirigido, `eventTargets` (src/utils/stages.ts) junta
+   * los dos casos.
+   */
+  targets?: EventTarget[];
   description?: string;
 }
 

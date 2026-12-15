@@ -2,6 +2,7 @@ import type { AttendanceStatus, ParishEvent } from "../../types";
 import { CASILLAS_COMUNION, CASILLAS_POSTCOMUNION } from "../domain/asistencia";
 import type { ConfiguracionDeCasillas } from "../domain/asistencia";
 import type { MonitorStage } from "./stages";
+import { eventTargets } from "./stages";
 
 /**
  * Monitores de comunión y de postcomunión.
@@ -144,8 +145,9 @@ export const getMonitorSlotStatus = (
 /**
  * ¿Va este evento dirigido a este monitor? Hay dos clases de reunión:
  *
- * - **de etapa**: un evento de parish_events con la etapa del monitor. Les
- *   toca a todos los de la etapa.
+ * - **de etapa**: un evento de parish_events que tiene la etapa del monitor
+ *   entre las suyas (`eventTargets`: puede tener varias). Les toca a todos
+ *   los de la etapa.
  * - **específica**: un evento con lista de invitados. Solo le toca si está en
  *   la lista de monitores invitados (`parish_event_monitor_invitees`); la de
  *   perfiles no le dice nada, porque un monitor no tiene perfil.
@@ -153,12 +155,12 @@ export const getMonitorSlotStatus = (
  * Misma regla que supabase/sql/event_monitor_invitees.sql.
  */
 export const meetingAppliesToMonitor = (
-  event: Pick<ParishEvent, "stage" | "inviteOnly" | "monitorInviteeIds">,
+  event: Pick<ParishEvent, "stage" | "grade" | "inviteOnly" | "monitorInviteeIds" | "targets">,
   monitor: Pick<Monitor, "id" | "stage">
 ): boolean =>
   event.inviteOnly
     ? (event.monitorInviteeIds ?? []).includes(monitor.id)
-    : event.stage === monitor.stage;
+    : eventTargets(event).some((target) => target.stage === monitor.stage);
 
 /**
  * ¿Hay que sacar este evento al pasar lista a los monitores de esta etapa? Si
@@ -168,13 +170,13 @@ export const meetingAppliesToMonitor = (
  * invitados.
  */
 export const meetingAppliesToStage = (
-  event: Pick<ParishEvent, "stage" | "inviteOnly" | "monitorInviteeIds">,
+  event: Pick<ParishEvent, "stage" | "grade" | "inviteOnly" | "monitorInviteeIds" | "targets">,
   stage: MonitorStage,
   monitorIds: readonly string[]
 ): boolean =>
   event.inviteOnly
     ? (event.monitorInviteeIds ?? []).some((id) => monitorIds.includes(id))
-    : event.stage === stage;
+    : eventTargets(event).some((target) => target.stage === stage);
 
 /** Las reuniones de una etapa, de la agenda que se tenga cargada. */
 export const getMeetingsForStage = (
