@@ -368,7 +368,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
               >
                 <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                    <h2 className="font-bold text-slate-800 flex flex-wrap items-center gap-x-2 gap-y-1">
                       {post.role === "camino" ? `Camino · ${STAGE_LABELS[stage]}` : STAGE_LABELS[stage]}
                       {isMonitorStage(stage) && (
                         <span className="px-2 py-0.5 rounded-full bg-violet-50 text-xs font-bold text-violet-600">

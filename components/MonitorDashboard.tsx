@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import Cifras from "./ui/Cifras";
 import GraficaParticipacion from "./ui/GraficaParticipacion";
-import HojaDeDia from "./ui/HojaDeDia";
+import HojaDeDia, { EtiquetaDeCercania } from "./ui/HojaDeDia";
 import { ParishEvent, getTodayStr } from "../types";
 import {
   AcademicYear,
@@ -191,6 +191,15 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
             icono: Users,
             etiqueta: personal ? "Tu asistencia" : config.teamLabel,
             valor: personal ? (me ? `${myRate}%` : "—") : monitors.length,
+            // Los cortes de los monitores: 80 y 60.
+            tono:
+              personal && me
+                ? myRate >= 80
+                  ? "text-olivo-tinta"
+                  : myRate >= 60
+                    ? "text-llama-tinta"
+                    : "text-baja"
+                : undefined,
           },
           ...config.slots.map((slot) => ({
             icono: slot === "mass" ? Church : Sparkles,
@@ -206,7 +215,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
           })),
           ...(personal
             ? []
-            : [{ icono: AlertCircle, etiqueta: "Baja Asistencia", valor: atRisk, alerta: true }]),
+            : [{ icono: AlertCircle, etiqueta: "Baja Asistencia", valor: atRisk, alerta: atRisk > 0 }]),
         ]}
       />
 
@@ -227,7 +236,10 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
             </span>
           </div>
           <div className="h-72 w-full">
-            <GraficaParticipacion datos={chartData} />
+            <GraficaParticipacion
+              datos={chartData}
+              color={(tasa) => (tasa >= 80 ? "#47702b" : tasa >= 60 ? "#f5bd2b" : "#b3261e")}
+            />
           </div>
         </div>
 
@@ -243,7 +255,8 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
                   <HojaDeDia fecha={new Date(String(meeting.date).replace(" ", "T"))} />
                   <div className="min-w-0">
                     <h3 className="font-extrabold text-base leading-tight">{meeting.title}</h3>
-                    <p className="text-sm mt-0.5">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm mt-0.5">
+                      <EtiquetaDeCercania fecha={new Date(String(meeting.date).replace(" ", "T"))} />
                       {new Date(String(meeting.date).replace(" ", "T")).toLocaleString("es-ES", {
                         day: "numeric",
                         month: "short",
@@ -251,7 +264,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
                         minute: "2-digit",
                       })}
                       {meeting.countsForAttendance === false && (
-                        <span className="ml-2 inline-block px-2.5 py-0.5 rounded-full bg-llama-tenue text-xs font-bold text-black">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-llama-tenue text-xs font-bold text-black">
                           No cuenta
                         </span>
                       )}

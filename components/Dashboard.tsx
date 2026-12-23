@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import Cifras from './ui/Cifras';
 import GraficaParticipacion from './ui/GraficaParticipacion';
-import HojaDeDia from './ui/HojaDeDia';
+import HojaDeDia, { EtiquetaDeCercania } from './ui/HojaDeDia';
 import { Student, ParishEvent, getTodayStr, AttendanceRecord } from '../types';
 import { CASILLAS_CATEQUESIS, pesoDelDia } from '../src/domain/asistencia';
 import { tasaDeAlumno } from '../src/domain/tasas';
@@ -143,7 +143,7 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
           { icono: Users, etiqueta: "Total Niños", valor: stats.total },
           { icono: BookOpen, etiqueta: "Catequesis Hoy", valor: stats.attendedCatechism },
           { icono: Church, etiqueta: "Misa Hoy", valor: stats.attendedMass },
-          { icono: AlertCircle, etiqueta: "Baja Asistencia", valor: stats.atRisk, alerta: true },
+          { icono: AlertCircle, etiqueta: "Baja Asistencia", valor: stats.atRisk, alerta: stats.atRisk > 0 },
         ]}
       />
 
@@ -171,7 +171,8 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
                 <HojaDeDia fecha={new Date(event.date)} />
                 <div className="min-w-0">
                   <h3 className="font-extrabold text-base leading-tight">{event.title}</h3>
-                  <p className="text-sm mt-0.5">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm mt-0.5">
+                    <EtiquetaDeCercania fecha={new Date(event.date)} />
                     {new Date(event.date).toLocaleString('es-ES', {
                       day: 'numeric',
                       month: 'short',
@@ -181,7 +182,7 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
                     {/* Los de todas las etapas y cursos no se etiquetan: son
                         los normales. */}
                     {isTargetedEvent(event) && (
-                      <span className="ml-2 inline-block px-2.5 py-0.5 rounded-full bg-cielo-tenue text-xs font-bold text-black">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-cielo-tenue text-xs font-bold text-black">
                         {getEventAudienceLabel(event)}
                       </span>
                     )}

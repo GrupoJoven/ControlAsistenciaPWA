@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Dialogo, { CabeceraDeDialogo, DialogoDeConfirmacion } from "./ui/Dialogo";
-import HojaDeDia from "./ui/HojaDeDia";
+import HojaDeDia, { EtiquetaDeCercania } from "./ui/HojaDeDia";
 import { BellOff, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
 import { ParishEvent, User } from "../types";
 import { normalizeSearchText } from "../src/utils/text";
@@ -676,7 +676,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
         </Dialogo>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         {notice && (
           <div className="xl:col-span-2 flex items-start gap-2 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
             <Check size={16} className="mt-0.5 shrink-0" />
@@ -832,10 +832,11 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
                   <div className="min-w-0">
                     <p className="text-lg font-extrabold leading-tight text-black">{event.title}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      <EtiquetaDeCercania fecha={new Date(event.date)} />
                       {formatDateTime(event.date)}
                       <span
-                        className={`ml-2 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           isTargetedEvent(event)
                             ? "bg-indigo-50 text-indigo-600"
                             : "bg-slate-100 text-slate-500"
@@ -848,7 +849,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                           : getEventAudienceLabel(event)}
                       </span>
                       {!event.countsForAttendance && (
-                        <span className="ml-2 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700">
                           No cuenta
                         </span>
                       )}
@@ -867,7 +868,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
                 {/* Un coordinador de etapa no toca los eventos de 'ambas etapas'. */}
                 {canManageEventStage(currentUser, event.stage) ? (
-                  <div className="flex items-center shrink-0">
+                  <div className="flex shrink-0 flex-col items-center sm:flex-row">
                     <button
                       onClick={() => openEdit(event)}
                       title="Editar evento"

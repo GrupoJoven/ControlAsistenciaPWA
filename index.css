@@ -26,6 +26,22 @@ body {
   font-weight: 500;
   /* Números alineados: la letra trae por defecto los de estilo antiguo. */
   font-variant-numeric: lining-nums tabular-nums;
+  /* Un correo o un enlace largo se parte antes que ensanchar la pantalla. */
+  overflow-wrap: anywhere;
+}
+
+/* Los rótulos cortos no se parten por la mitad para ganar sitio. */
+button,
+th,
+label,
+h1,
+h2 {
+  overflow-wrap: break-word;
+}
+
+select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 button,
@@ -95,6 +111,35 @@ textarea {
 
   .campo {
     @apply min-h-[46px] w-full rounded-xl border-2 border-campo bg-white px-4 py-2 text-black focus:border-black disabled:border-linea disabled:bg-slate-50;
+  }
+}
+
+/* Safari en el iPhone da a las fechas un ancho propio que ignora el del campo y
+   se salían de la ficha. Sin su aspecto nativo obedecen; el calendario se abre
+   igual al tocarlas. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+
+/* Al tocar un campo con letra de menos de 16px, el iPhone amplía la página y
+   deja la mitad fuera de la pantalla. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
   }
 }
 

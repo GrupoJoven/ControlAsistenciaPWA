@@ -165,6 +165,13 @@ Azul cielo y blanco con tinta negra; los demás colores solo aparecen cuando sig
 
 **The Color con Significado Rule.** Verde, amarillo y rojo quieren decir siempre lo mismo. No se usan para decorar ni para distinguir secciones.
 
+**Dónde informa el color.** Siempre con palabras o un icono al lado:
+
+- **Asistencia media:** el número, el anillo, cada mes de la gráfica y cada día del histórico («Vinieron 9 de 12») van en olivo, llama o baja con los mismos cortes.
+- **Cifra de baja asistencia:** roja solo si hay alguien en ella; un cero va en negro.
+- **Fechas de la agenda:** hoja amarilla y «Hoy» o «Mañana» si es inminente; gris y «Pasado» si ya fue.
+- **Familias avisadas:** sobre con marca, en olivo, en la fila del niño.
+
 **The Nombres Propios Rule.** El código nuevo usa `cielo`, `olivo`, `llama`, `baja` y los neutros con nombre. Las clases `indigo`, `violet`, `slate`, `emerald` o `amber` que quedan están redirigidas a esta paleta en `tailwind.config.js` y no dicen el color que pintan: `bg-indigo-600` es negro.
 
 ## Typography
@@ -209,6 +216,13 @@ La pantalla es plana. La profundidad sale de los tonos: suelo azul claro, hoja b
 ### Named Rules
 
 **The Hoja Plana Rule.** Una hoja de la pantalla no lleva sombra ni borde: se distingue porque es blanca sobre azul.
+
+### Anchos y textos largos
+
+- Un correo, un enlace o un apellido largo se parte antes que ensanchar la pantalla (`overflow-wrap` en `index.css`). Las rejillas llevan `grid-cols-1` en móvil.
+- Los campos de fecha van sin aspecto nativo: Safari en el iPhone les da un ancho propio y se salían de la ficha.
+- En pantallas táctiles los campos no bajan de 16px, o el iPhone amplía la página al tocarlos.
+- Se comprueba a 320 y 390px.
 
 ## Shapes
 

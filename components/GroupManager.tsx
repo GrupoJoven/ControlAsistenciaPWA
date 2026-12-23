@@ -391,9 +391,9 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                   </div>
                   <div className="bg-white rounded-2xl overflow-hidden puntos-entre">
                     {groupStudents.map(student => (
-                      <div key={student.id} className="p-4 flex items-center justify-between hover:bg-slate-50 group">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-500 overflow-hidden">
+                      <div key={student.id} className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 group">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="w-10 h-10 shrink-0 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-500 overflow-hidden">
                             {student.photo ? (
                               <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
                             ) : (

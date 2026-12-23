@@ -153,7 +153,7 @@ const ClassDayManager: React.FC<ClassDayManagerProps> = ({ classDays, academicYe
                 aria-pressed={isSelected}
                 title={isSelected ? text.badge : undefined}
                 aria-label={date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
-                className={`mx-auto grid h-11 w-11 place-items-center rounded-full text-lg transition-colors sm:h-14 sm:w-14 ${
+                className={`mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full text-lg transition-colors sm:h-14 sm:max-w-14 ${
                   isSelected
                     ? "bg-olivo font-extrabold text-white hover:bg-olivo-tinta"
                     : `hover:bg-cielo-tenue ${isWeekend ? "text-suave" : "text-black"}`

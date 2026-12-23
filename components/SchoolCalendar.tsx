@@ -188,7 +188,7 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
                     key={ci}
                     title={cell.isClassDay ? "Lectivo" : "No lectivo"}
                     aria-label={`${day}: ${cell.isClassDay ? "lectivo" : "no lectivo"}${isToday ? ", hoy" : ""}`}
-                    className={`mx-auto grid h-11 w-11 place-items-center rounded-full text-lg select-none sm:h-14 sm:w-14 ${
+                    className={`mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full text-lg select-none sm:max-w-14 ${
                       cell.isClassDay ? "bg-olivo font-extrabold text-white" : ""
                     } ${
                       isToday

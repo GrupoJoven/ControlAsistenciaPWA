@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { BookOpen, Church, Mail, AlertTriangle, Undo2, WifiOff } from 'lucide-react';
+import { BookOpen, Church, Mail, MailCheck, AlertTriangle, Undo2, WifiOff } from 'lucide-react';
 import { aQueHaFaltado, etiquetaParaEnviar } from '../src/domain/avisoDeAusencia';
 import { apuntarAvisos, horaDelAviso, leerAvisos } from '../src/app/avisosEnviados';
 import { esFalloDeRed } from '../src/app/mensajes';
@@ -325,8 +325,16 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                         <button
                           disabled={!isOnline}
                           onClick={() => setConfirmOne({ student, faltas })}
-                          className="inline-grid h-11 w-11 place-items-center rounded-full text-suave transition-colors hover:bg-cielo-suelo hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
-                          aria-label={`Enviar aviso a los padres de ${student.name}`}
+                          className={`inline-grid h-11 w-11 place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                            avisadoA
+                              ? "bg-olivo-tenue text-olivo-tinta"
+                              : "text-suave hover:bg-cielo-suelo hover:text-black"
+                          }`}
+                          aria-label={
+                            avisadoA
+                              ? `Padres de ${student.name} avisados hoy a las ${horaDelAviso(avisadoA)}. Enviar otro aviso`
+                              : `Enviar aviso a los padres de ${student.name}`
+                          }
                           title={
                             !isOnline
                               ? "Sin conexión"
@@ -335,7 +343,7 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                                 : "Enviar aviso a los padres"
                           }
                         >
-                          <Mail size={20} />
+                          {avisadoA ? <MailCheck size={20} /> : <Mail size={20} />}
                         </button>
                       )}
                     </td>

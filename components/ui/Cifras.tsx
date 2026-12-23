@@ -7,12 +7,14 @@ export interface Cifra {
   valor: React.ReactNode;
   /** En rojo: pide atención. */
   alerta?: boolean;
+  /** Clase de color del número, si dice si va bien o mal. */
+  tono?: string;
 }
 
 /** Las cifras del resumen, en una tira blanca pegada a la franja azul. */
 const Cifras: React.FC<{ cifras: Cifra[] }> = ({ cifras }) => (
   <ul className="-mx-4 -mt-4 grid grid-cols-2 gap-y-4 bg-white px-4 py-5 lg:-mx-10 lg:-mt-8 lg:flex lg:px-10">
-    {cifras.map(({ icono: Icono, etiqueta, valor, alerta }, i) => (
+    {cifras.map(({ icono: Icono, etiqueta, valor, alerta, tono }, i) => (
       <li
         key={i}
         className={`min-w-0 lg:flex-1 ${
@@ -21,7 +23,7 @@ const Cifras: React.FC<{ cifras: Cifra[] }> = ({ cifras }) => (
       >
         <span
           className={`block text-[2.4rem] font-black leading-none lg:text-[2.75rem] ${
-            alerta ? "text-baja" : "text-black"
+            alerta ? "text-baja" : tono ?? "text-black"
           }`}
         >
           {valor}

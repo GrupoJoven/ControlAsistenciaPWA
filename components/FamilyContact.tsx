@@ -356,7 +356,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({
 
       {/* Grupos */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold text-slate-800 flex items-center gap-2">
             <Users size={18} className="text-indigo-600" /> Destinatarios
           </h2>

@@ -541,7 +541,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
   
             <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[260px]">
+                <div className="relative min-w-0 flex-1 basis-52">
                   <Search
                     size={16}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -706,7 +706,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                         onChange={(e) => setNewFolderName(e.target.value)}
                         aria-label="Nombre de la nueva carpeta"
                         placeholder="Nombre de la nueva carpeta"
-                        className="campo min-w-[240px] flex-1"
+                        className="campo min-w-0 flex-1 basis-52"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             void handleCreateFolder();

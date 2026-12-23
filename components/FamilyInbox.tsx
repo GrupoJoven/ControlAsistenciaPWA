@@ -713,7 +713,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
       {openUid === null && !isComposing && (
         <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(["inbox", "sent"] as Folder[]).map((f) => {
                 const active = folder === f;
                 return (

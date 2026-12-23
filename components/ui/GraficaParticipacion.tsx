@@ -1,4 +1,5 @@
 import React from "react";
+import { colorDeTasa } from "./Retrato";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Mes = { name: string; participación: number };
@@ -15,9 +16,14 @@ const EJE = { fill: "#5c5c5c", fontSize: 15 };
 
 /**
  * La participación mes a mes como un camino de puntos, con la cruz del logo en
- * el último mes. El porcentaje va escrito en cada parada.
+ * el último mes. Cada parada lleva el porcentaje escrito y el color que le toca
+ * (bien, regular o baja), el mismo que en los retratos.
  */
-const GraficaParticipacion: React.FC<{ datos: Mes[] }> = ({ datos }) => {
+const GraficaParticipacion: React.FC<{
+  datos: Mes[];
+  /** Si no valen los cortes de `colorDeTasa`. */
+  color?: (tasa: number) => string;
+}> = ({ datos, color = colorDeTasa }) => {
   const parada = ({ cx, cy, index = 0, payload }: PuntoProps) => {
     if (cx === undefined || cy === undefined || !payload) return <g key={index} />;
     const ultima = index === datos.length - 1;
@@ -34,7 +40,15 @@ const GraficaParticipacion: React.FC<{ datos: Mes[] }> = ({ datos }) => {
             strokeLinecap="round"
           />
         )}
-        <circle cx={cx} cy={cy} r={8} fill="#fff" stroke="#000" strokeWidth={4} />
+        {/* Un 0% suele ser un mes sin datos: se queda en blanco. */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={9}
+          fill={payload.participación > 0 ? color(payload.participación) : "#fff"}
+          stroke="#000"
+          strokeWidth={3}
+        />
         <text
           x={cx}
           y={arriba ? cy - 16 : cy + (ultima ? 34 : 30)}

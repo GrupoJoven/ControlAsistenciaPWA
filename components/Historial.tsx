@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, ChevronLeft, Filter } from "lucide-react";
 import Banda from "./ui/Banda";
 import MarcaAsistencia from "./ui/MarcaAsistencia";
-import Retrato from "./ui/Retrato";
+import Retrato, { colorDeTasa, textoDeTasa } from "./ui/Retrato";
 import { AttendanceRecord, AttendanceStatus, Group, Student, getTodayStr } from "../types";
 import { AcademicYear, getAcademicYearState } from "../src/utils/academicYear";
 import AttendanceDownloadButton from "./AttendanceDownloadButton";
@@ -231,6 +231,8 @@ const Historial: React.FC<HistorialProps> = ({
               {visibleDays.map((day) => {
                 const isSuspicious = suspiciousDays.has(day);
                 const isToday = day === todayRaw;
+                const vinieron = students.filter((s) => hasParticipationOnDay(s, day)).length;
+                const tasa = students.length ? (vinieron / students.length) * 100 : 0;
 
                 return (
                   <button
@@ -243,6 +245,16 @@ const Historial: React.FC<HistorialProps> = ({
                         <p className="font-extrabold text-black first-letter:uppercase">
                           {formatPrettyDate(day)}
                         </p>
+                        {vinieron > 0 && (
+                          <p className={`mt-0.5 text-sm font-bold ${textoDeTasa(tasa)}`}>
+                            <span
+                              className="mr-2 inline-block h-3 w-3 rounded-full"
+                              style={{ backgroundColor: colorDeTasa(tasa) }}
+                              aria-hidden="true"
+                            />
+                            {vinieron === 1 ? "Vino" : "Vinieron"} {vinieron} de {students.length}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">

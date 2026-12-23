@@ -637,9 +637,9 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div><label htmlFor="catequista-fecha-nacimiento" className="etiqueta">Fecha Nacimiento</label><input id="catequista-fecha-nacimiento" type="date" disabled={!isEditing} className="campo" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></div>
                 <div>
-                  <label className="text-xs font-bold text-slate-400 ml-1">
+                  <p className="etiqueta">
                     Grupos asignados
-                  </label>
+                  </p>
                   <div className="mt-2 rounded-xl border border-slate-200 p-3 bg-white">
                     {!isEditing ? <GroupChipsReadOnly /> : <GroupChipsEditable />}
                   </div>

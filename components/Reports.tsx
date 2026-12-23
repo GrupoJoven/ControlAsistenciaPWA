@@ -418,7 +418,7 @@ const Reports: React.FC<ReportsProps> = ({
 
   return (
     <div className="space-y-8">
-      <div className="bg-white p-6 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="bg-white p-6 rounded-2xl flex flex-col lg:flex-row items-center justify-between gap-6">
         <div className="flex gap-4 items-center">
           <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
             {reportType === "students" ? <Users size={24} /> : <Briefcase size={24} />}
@@ -471,9 +471,9 @@ const Reports: React.FC<ReportsProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-3 w-full min-w-0 justify-end lg:w-auto">
           {canSelectGroup && (
-            <div className="relative">
+            <div className="relative min-w-0 max-w-full">
               <select
                 aria-label="De quién es el informe"
                 className="min-h-11 appearance-none pl-4 pr-10 py-2 bg-white border-2 border-campo rounded-xl text-sm font-medium text-slate-600 focus:ring-2 focus:ring-indigo-500 transition-all"

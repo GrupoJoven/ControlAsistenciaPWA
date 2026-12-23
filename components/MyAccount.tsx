@@ -227,10 +227,10 @@ const MyAccount: React.FC<MyAccountProps> = ({
               Google Drive
             </p>
             <div className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl">
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                    <HardDrive size={16} />
+                    <HardDrive size={16} className="shrink-0" />
                     {driveLoading
                       ? "Comprobando conexión..."
                       : isDriveConnected
@@ -242,7 +242,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
                   </p>
                   {!driveLoading && isDriveConnected && (
                     <div className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-                      <CheckCircle2 size={14} />
+                      <CheckCircle2 size={14} className="shrink-0" />
                       {driveConnection?.google_email || "Cuenta vinculada"}
                     </div>
                   )}

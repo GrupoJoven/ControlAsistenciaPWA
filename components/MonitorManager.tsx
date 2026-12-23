@@ -435,7 +435,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       foto={monitor.photo}
                       tasa={rate}
                       color={rateColor(rate).anillo}
-                      className="h-[84px] w-[84px] text-3xl"
+                      className="h-16 w-16 text-2xl sm:h-[84px] sm:w-[84px] sm:text-3xl"
                     />
 
                     <div className="min-w-0 flex-1">
