@@ -1,6 +1,10 @@
 import type { EventGrade, EventStage, EventTarget, Stage, StageGrade } from './src/utils/stages';
 
-export type UserRole = 'catechist' | 'coordinator';
+/**
+ * 'camino' es el coordinador de camino: un catequista con funciones de
+ * coordinación en la etapa de su perfil (ver supabase/sql/camino.sql).
+ */
+export type UserRole = 'catechist' | 'coordinator' | 'camino';
 
 export type AttendanceStatus = 'present' | 'absent' | 'late';
 
@@ -11,7 +15,8 @@ export interface User {
   password?: string; // Added password field
   role: UserRole;
   /**
-   * Etapa del perfil (profiles.stage). En un coordinator, null = global.
+   * Etapa del perfil (profiles.stage). En un coordinator, null = global. En
+   * un coordinador de camino siempre hay una, de catequesis.
    * En un catequista es opcional: sus etapas reales salen de sus grupos.
    */
   stage?: Stage | null;

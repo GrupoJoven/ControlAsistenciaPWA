@@ -38,6 +38,11 @@ interface StudentListProps {
   students: Student[];
   onUpdateStudent: (updatedStudent: Student) => void;
   canEditCenso?: boolean;
+  /**
+   * Solo consulta: las fichas se abren pero no se editan. Es como ve a todos
+   * los niños el coordinador de camino.
+   */
+  readOnly?: boolean;
   onAddStudent?: (s: Student) => void;
   onRemoveStudent?: (id: string) => Promise<void>;
   groups?: Group[];
@@ -69,6 +74,7 @@ const StudentList: React.FC<StudentListProps> = ({
   students,
   onUpdateStudent,
   canEditCenso,
+  readOnly = false,
   onAddStudent,
   onRemoveStudent,
   groups = [],
@@ -457,7 +463,7 @@ const StudentList: React.FC<StudentListProps> = ({
       )}
       <div className="flex items-center justify-between">
         <div className="flex gap-3">
-          {canEditCenso && (
+          {(canEditCenso || readOnly) && (
             <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-600 text-sm font-medium">
               <Filter size={16} />
               <select className="bg-transparent outline-none cursor-pointer" value={filterGroupId} onChange={(e) => setFilterGroupId(e.target.value)}>
@@ -625,13 +631,15 @@ const StudentList: React.FC<StudentListProps> = ({
             <div className="p-8 border-b flex items-center justify-between bg-slate-50 sticky top-0 z-10">
               <button onClick={() => setSelectedStudent(null)} className="p-2 hover:bg-slate-200 rounded-full"><ChevronRight className="rotate-180" size={24} /></button>
               <div className="flex gap-2">
-                <button 
-                  onClick={() => setIsEditing(!isEditing)} 
-                  className={`px-4 py-2 border rounded-lg text-sm font-medium transition-colors ${isEditing ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}
-                >
-                  {isEditing ? <X size={16} className="inline mr-1" /> : <Edit3 size={16} className="inline mr-1" />}
-                  {isEditing ? 'Cancelar' : 'Editar'}
-                </button>
+                {!readOnly && (
+                  <button 
+                    onClick={() => setIsEditing(!isEditing)} 
+                    className={`px-4 py-2 border rounded-lg text-sm font-medium transition-colors ${isEditing ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}
+                  >
+                    {isEditing ? <X size={16} className="inline mr-1" /> : <Edit3 size={16} className="inline mr-1" />}
+                    {isEditing ? 'Cancelar' : 'Editar'}
+                  </button>
+                )}
                 {!isEditing && (
                   <button 
                     onClick={() => handleContact(selectedStudent)} 
@@ -790,7 +798,7 @@ const StudentList: React.FC<StudentListProps> = ({
                             title={
                               isEditing
                                 ? on ? `Quitar ${svc.nombre}` : `Marcar ${svc.nombre}`
-                                : "Pulsa Editar para modificar"
+                                : readOnly ? svc.nombre : "Pulsa Editar para modificar"
                             }
                           >
                             {svc.label}
@@ -798,7 +806,7 @@ const StudentList: React.FC<StudentListProps> = ({
                         );
                       })}
                     </div>
-                    {!isEditing && (
+                    {!isEditing && !readOnly && (
                     <p className="mt-3 text-xs text-slate-500">
                       Para cambiar servicios, pulsa <span className="font-bold">Editar</span>.
                     </p>
@@ -808,7 +816,7 @@ const StudentList: React.FC<StudentListProps> = ({
                 <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
                   <div className="min-w-0">
                     <h4 className="text-lg font-bold">Asistencia {academicYear.label}</h4>
-                    {!canEditAttendance && (
+                    {!canEditAttendance && !readOnly && (
                       <p className="text-xs text-amber-700 mt-0.5">
                         {getAcademicYearState(academicYear) === 'future'
                           ? 'Este curso todavía no ha comenzado.'

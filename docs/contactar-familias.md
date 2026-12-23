@@ -10,6 +10,8 @@ más abajo). Quién entra decide qué cuenta usa:
 |--------------------|-------------------------|-----------------------------|------------------------------|
 | Preconfirmación    | Solo de preconfirmación | `preconfirmacion@sanpas.es` | `SMTP_PASS_PRECONFIRMACION`  |
 | Confirmación       | Solo de confirmación    | `confirmacion@sanpas.es`    | `SMTP_PASS_CONFIRMACION`     |
+| Camino de preconfirmación | Solo de preconfirmación | `camino_preconfirmacion@sanpas.es` | `SMTP_PASS_CAMINO_PRECONFIRMACION` |
+| Camino de confirmación | Solo de confirmación | `camino_confirmacion@sanpas.es` | `SMTP_PASS_CAMINO_CONFIRMACION` |
 | General (sin etapa)| Todos                   | `grupojoven@sanpas.es`      | `SMTP_PASS_GRUPOJOVEN`       |
 
 El correo sale en **copia oculta (CCO)**: ninguna familia ve las direcciones de
@@ -30,7 +32,8 @@ Para que funcione hay que hacer **una sola vez** los pasos siguientes.
 
 Hay que repetirlo en las tres cuentas (`preconfirmacion@`, `confirmacion@` y
 `grupojoven@`), y también en `comunion@` y `postcomunion@` para sus buzones en
-Supercoordinación, entrando cada vez con la cuenta correspondiente. Lo más cómodo
+Supercoordinación, y en las de camino (`camino_preconfirmacion@` y
+`camino_confirmacion@`), entrando cada vez con la cuenta correspondiente. Lo más cómodo
 es una ventana de incógnito por cuenta.
 
 1. **Activar la verificación en dos pasos** (si la cuenta no la tiene ya):
@@ -68,6 +71,8 @@ es una ventana de incógnito por cuenta.
    | `SMTP_PASS_GRUPOJOVEN`       | contraseña de `grupojoven@sanpas.es`      |
    | `SMTP_PASS_COMUNION`         | contraseña de `comunion@sanpas.es`        |
    | `SMTP_PASS_POSTCOMUNION`     | contraseña de `postcomunion@sanpas.es`    |
+   | `SMTP_PASS_CAMINO_PRECONFIRMACION` | contraseña de `camino_preconfirmacion@sanpas.es` |
+   | `SMTP_PASS_CAMINO_CONFIRMACION` | contraseña de `camino_confirmacion@sanpas.es` |
 
 3. Guarda. No hace falta tocar `SMTP_HOST` ni `SMTP_PORT` (ya existen para los
    avisos de ausencia; si no estuvieran, se usa `smtp.gmail.com` y el puerto 465).
@@ -152,6 +157,11 @@ página escribe a las familias de los niños por grupos, y esas etapas no tienen
 grupos ni niños en la app. Sus buzones siguen viéndose también desde
 Supercoordinación.
 
+El **coordinador de camino** (ver `supabase/sql/camino.sql`) tiene su propia
+cuenta, distinta de la de su etapa: ve y responde solo ese buzón, y desde él
+escribe a las familias de su etapa. Los buzones de camino no se abren desde
+Supercoordinación.
+
 - **Leído / no leído**: abrir un correo **no lo marca como leído** en Gmail. Para
   eso está el botón *Marcar como leído* (o *Marcar como no leído*) del propio
   correo, que lo cambia también en Gmail. Es lo único que la app cambia en el
@@ -183,7 +193,7 @@ Supercoordinación.
   *Mostrar imágenes*, para que nadie sepa cuándo se ha abierto un correo.
 - **Protección de datos**: cualquier coordinador de una etapa ve **todo** el
   buzón de esa cuenta, incluidas las respuestas de las familias. Los
-  coordinadores generales ven los cinco buzones.
+  coordinadores generales ven los cinco buzones que no son de camino.
 
 ### Requisito: IMAP permitido en Google Workspace
 
@@ -191,7 +201,7 @@ Si al abrir *Correo* aparece *"La cuenta ... no tiene permitido el acceso IMAP"*
 el administrador de Google Workspace de `sanpas.es` tiene que permitirlo en
 *Consola de administración → Aplicaciones → Google Workspace → Gmail → Acceso de
 usuarios finales → Acceso POP e IMAP* (marcar *Habilitar el acceso IMAP para todos
-los usuarios*, o al menos para estas cinco cuentas).
+los usuarios*, o al menos para estas siete cuentas).
 
 ### Problemas habituales
 

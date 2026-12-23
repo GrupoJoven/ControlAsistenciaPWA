@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
     }
 
     const role = profile.role;
-    if (role !== "coordinator" && role !== "catechist") {
+    if (role !== "coordinator" && role !== "catechist" && role !== "camino") {
       return jsonResponse({ ok: false, error: "forbidden" }, 403);
     }
 

@@ -537,7 +537,8 @@ serve(async (req) => {
   const role = String(prof.role ?? "");
 
   const isCoordinator = role === "coordinator";
-  const isCatechist = role === "catechist";
+  // Para los informes, un coordinador de camino es un catequista: los de sus grupos.
+  const isCatechist = role === "catechist" || role === "camino";
 
   // Comunión y postcomunión no generan informes: no tienen niños ni
   // catequistas, y dejarles stage nula les daría el alcance del coordinador
@@ -873,7 +874,7 @@ serve(async (req) => {
     const { data: allCats, error: catsErr } = await admin
       .from("profiles")
       .select("id, name, role, stage")
-      .eq("role", "catechist")
+      .in("role", ["catechist", "camino"])
       .order("name", { ascending: true });
 
     if (catsErr) return serverError("Error cargando catequistas.", { detail: catsErr.message });

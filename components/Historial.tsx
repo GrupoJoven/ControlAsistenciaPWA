@@ -27,6 +27,11 @@ interface HistorialProps {
   ) => Promise<Map<string, AttendanceRecord[]>>;
   /** false en cursos ya cerrados cuando el usuario no es coordinator. */
   canEdit: boolean;
+  /**
+   * Solo consulta sea cual sea el curso (coordinador de camino): no se ofrece
+   * editar, ni se dice que el motivo sea que el curso está cerrado.
+   */
+  readOnly?: boolean;
   /** Nombre del grupo, usado en el fichero descargado. */
   scopeLabel: string;
   onUpdate: (
@@ -52,6 +57,7 @@ const Historial: React.FC<HistorialProps> = ({
   availableAcademicYears,
   loadAttendanceForExport,
   canEdit,
+  readOnly = false,
   scopeLabel,
   onUpdate,
   warningMessage,
@@ -316,7 +322,7 @@ const Historial: React.FC<HistorialProps> = ({
         </div>
 
         <div className="w-full sm:w-auto flex justify-end">
-          {!isEditing ? (
+          {readOnly ? null : !isEditing ? (
             <button
               disabled={!isOnline || !canEdit}
               onClick={() => setIsEditing(true)}
@@ -350,7 +356,9 @@ const Historial: React.FC<HistorialProps> = ({
 
       {!isEditing && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-700 text-sm">
-          {canEdit ? (
+          {readOnly ? (
+            <>Aquí la asistencia es solo de consulta.</>
+          ) : canEdit ? (
             <>
               Pulsa <span className="font-bold">Editar asistencia</span> para
               desbloquear la revisión de este día.

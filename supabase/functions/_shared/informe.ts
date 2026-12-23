@@ -77,7 +77,7 @@ export const esFalloDeLaIA = (payload: unknown): boolean => {
  *
  * Solo un coordinador de una de las dos etapas de catequesis tiene etapa aquí.
  * Un catequista no, aunque su perfil tenga una: sus informes son de grupo, y
- * los de grupo no llevan etapa. Un coordinador global tampoco, porque sus
+ * los de grupo no llevan etapa. Uno de camino, igual que un catequista. Un coordinador global tampoco, porque sus
  * informes son de las dos etapas.
  */
 export const etapaDelCoordinador = (

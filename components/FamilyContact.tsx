@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../src/lib/supabaseClient";
 import { Group, Student, User } from "../types";
-import { CATECHESIS_STAGES, STAGE_LABELS, Stage, isGlobalCoordinator } from "../src/utils/stages";
+import { CATECHESIS_STAGES, CatechesisStage, STAGE_LABELS, Stage, isGlobalCoordinator } from "../src/utils/stages";
 import AttachmentPicker, {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENTS_MB,
@@ -36,6 +36,18 @@ export const FAMILY_EMAIL_SENDERS: Record<FamilyMailbox | "global", string> = {
   postcommunion: "postcomunion@sanpas.es",
   global: "grupojoven@sanpas.es",
 };
+
+/** Las cuentas de los coordinadores de camino, que no son las de su etapa. */
+export const CAMINO_EMAIL_SENDERS: Record<CatechesisStage, string> = {
+  preconfirmation: "camino_preconfirmacion@sanpas.es",
+  confirmation: "camino_confirmacion@sanpas.es",
+};
+
+/** La cuenta de un usuario. Misma regla que ownAccountKey en el servidor. */
+export const familySenderOf = (user: Pick<User, "role" | "stage">): string =>
+  user.role === "camino"
+    ? CAMINO_EMAIL_SENDERS[user.stage as CatechesisStage] ?? ""
+    : FAMILY_EMAIL_SENDERS[user.stage ?? "global"];
 
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_BODY_LENGTH = 20000;
@@ -142,7 +154,7 @@ const describeError = (e: unknown): string => {
 const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, students, isOnline }) => {
   const isGlobal = isGlobalCoordinator(currentUser);
   const ownStage: Stage | null = isGlobal ? null : (currentUser.stage ?? null);
-  const senderEmail = FAMILY_EMAIL_SENDERS[ownStage ?? "global"];
+  const senderEmail = familySenderOf(currentUser);
 
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [subject, setSubject] = useState("");

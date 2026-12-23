@@ -56,6 +56,8 @@ interface CatechistManagerProps {
   // Para pintar tarjetas y abrir detalle con grupos actuales:
   getUserGroupIds: (userId: string) => string[];  // lo construyes en App con groupCatechistLinks
   isOnline: boolean;
+  /** Solo consulta: ni altas, ni bajas, ni editar la ficha (coordinador de camino). */
+  readOnly?: boolean;
 }
 
 
@@ -73,6 +75,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
   onRemoveUser,
   getUserGroupIds,
   isOnline,
+  readOnly = false,
 }) => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -408,7 +411,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      {!readOnly && <div className="flex justify-end">
         <button 
           disabled={!isOnline}
           onClick={() => {
@@ -425,7 +428,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
         >
           <UserPlus size={18} /> <span className="hidden sm:inline">Añadir Catequista</span><span className="sm:hidden">Nuevo</span>
         </button>
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {catechistsToDisplay.map(cat => {
@@ -500,7 +503,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             <div className="flex items-center justify-between border-b pb-4 sticky top-0 bg-white z-10">
               <button onClick={resetForm} className="p-2"><ChevronRight className="rotate-180" size={24} /></button>
               <h2 className="text-lg lg:text-xl font-bold truncate">{isAdding ? 'Nuevo Catequista' : 'Ficha'}</h2>
-              {!isAdding && (
+              {!isAdding && !readOnly && (
                 <button onClick={() => setIsEditing(!isEditing)} className="px-3 ...">
                   {isEditing ? 'Cancelar' : 'Editar'}
                 </button>
@@ -547,14 +550,14 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ej: catequista@parroquia.es"
                   />
-                  {!isAdding && (
+                  {!isAdding && !readOnly && (
                     <p className="mt-1 text-[11px] text-slate-400">
                       El email no se puede cambiar desde aquí.
                     </p>
                   )}
                 </div>
 
-                {!isAdding && (
+                {!isAdding && !readOnly && (
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
                       Nueva Contraseña

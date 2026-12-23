@@ -29,7 +29,7 @@
 // quién llama, qué buzón le toca y qué se pide.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { ImapFlow } from "npm:imapflow@2.2.5";
-import { FAMILY_MAIL_ACCOUNTS, MAILBOXES, type Mailbox, type Stage } from "../_shared/family-mail-accounts.ts";
+import { FAMILY_MAIL_ACCOUNTS, MAILBOXES, type Mailbox, canUseFamilyMail, ownAccountKey } from "../_shared/family-mail-accounts.ts";
 import {
   type Folder,
   InboxError,
@@ -112,13 +112,12 @@ Deno.serve(async (req) => {
     if (pErr || !profile) {
       return jsonResponse({ ok: false, error: "profile_not_found", details: pErr?.message ?? null }, 403);
     }
-    if (profile.role !== "coordinator") return jsonResponse({ ok: false, error: "forbidden" }, 403);
+    if (!canUseFamilyMail(profile.role)) return jsonResponse({ ok: false, error: "forbidden" }, 403);
 
-    // Cada etapa tiene su buzón, también comunión y postcomunión.
-    const callerStage: Stage | null = MAILBOXES.includes(profile.stage as Stage)
-      ? (profile.stage as Stage)
-      : null;
-    if (profile.stage && !callerStage) {
+    // Cada etapa tiene su buzón, también comunión y postcomunión, y cada
+    // coordinador de camino el suyo.
+    const ownKey = ownAccountKey(profile);
+    if (!ownKey) {
       return jsonResponse({ ok: false, error: "unknown_stage", stage: profile.stage }, 403);
     }
 
@@ -126,15 +125,16 @@ Deno.serve(async (req) => {
     const { params, files } = await readMailRequest(req);
 
     // Qué buzón: el suyo o, si es el coordinador general, el que pida. Un
-    // coordinador de etapa solo puede pedir el suyo.
+    // coordinador de etapa solo puede pedir el suyo, y uno de camino ninguno:
+    // el de su etapa no es suyo.
     const mailbox: Mailbox | null = params?.mailbox ?? null;
     if (mailbox !== null && !MAILBOXES.includes(mailbox)) {
       return jsonResponse({ ok: false, error: "invalid_mailbox" }, 400);
     }
-    if (mailbox && callerStage && mailbox !== callerStage) {
+    if (mailbox && ownKey !== "global" && mailbox !== ownKey) {
       return jsonResponse({ ok: false, error: "mailbox_not_allowed" }, 403);
     }
-    const account = FAMILY_MAIL_ACCOUNTS[mailbox ?? callerStage ?? "global"];
+    const account = FAMILY_MAIL_ACCOUNTS[mailbox ?? ownKey];
 
     const action = params?.action;
     if (!["list", "get", "attachment", "mark", "reply", "send"].includes(action)) {

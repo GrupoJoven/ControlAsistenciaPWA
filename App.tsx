@@ -112,11 +112,13 @@ import {
   MonitorStage,
   STAGE_LABELS,
   Stage,
+  StageRole,
   getEventsForUser,
   getMonitorStage,
   getUserStageGrades,
   getUserStages,
   getVisibleEvents,
+  isCaminoCoordinator,
   isGlobalCoordinator,
   isMonitorStage,
   toCountsForAttendance,
@@ -633,8 +635,8 @@ const App: React.FC = () => {
     setIncidentUsers(incidentUsersList);
 
 
-    // Si NO eres coordinator, quédate solo con tu perfil (evita exponer datos innecesarios)
-    const usersScoped = user.role === "coordinator"
+    // Si no coordinas nada, quédate solo con tu perfil (evita exponer datos innecesarios)
+    const usersScoped = user.role === "coordinator" || isCaminoCoordinator(user)
       ? usersMapped
       : usersMapped.filter(u => u.id === user.id);
 
@@ -1246,14 +1248,19 @@ const App: React.FC = () => {
   // Supercoordinación → Coordinadores. Quién puede cambiar el papel y la
   // etapa lo decide la base de datos, no esto: ver la cabecera de
   // src/app/equipo.ts.
-  const setStageCoordinator = async (userId: string, stage: Stage, assign: boolean): Promise<boolean> => {
+  const setStageCoordinator = async (
+    userId: string,
+    stage: Stage,
+    assign: boolean,
+    papel: StageRole
+  ): Promise<boolean> => {
     // Al quitar, quien tiene grupos vuelve a ser catequista de ellos y pierde
     // la etapa que coordinaba (ver `etapaAlQuitarCoordinacion`).
     const tieneGrupos = getUserGroupIdsFromLinks(userId, groupCatechistLinks).length > 0;
 
     const updated = await escribir(
       assign ? "asignar el coordinador" : "quitar el coordinador",
-      () => fijarCoordinadorDeEtapa(userId, stage, assign, tieneGrupos)
+      () => fijarCoordinadorDeEtapa(userId, stage, assign, tieneGrupos, papel)
     );
 
     if (!updated) return false;
@@ -1425,6 +1432,11 @@ const App: React.FC = () => {
   );
 
   const isGlobal = isGlobalCoordinator(currentUser);
+
+  // El coordinador de camino ve toda su etapa, pero a los niños, el histórico
+  // y el registro de catequistas solo los consulta. Lo impone la base de datos
+  // (supabase/sql/camino.sql); aquí se evita ofrecerle lo que le va a negar.
+  const isCamino = isCaminoCoordinator(currentUser);
 
   // --- Monitores -------------------------------------------------------------
   // Etapa de monitores del usuario, si es coordinador de comunión o de
@@ -2452,7 +2464,7 @@ const App: React.FC = () => {
               <Dashboard
                 students={students}
                 events={myEvents}
-                onManageAgenda={currentUser.role === 'coordinator' ? () => setCurrentView('agenda') : undefined}
+                onManageAgenda={canSeeView(currentUser, 'agenda') ? () => setCurrentView('agenda') : undefined}
                 // Cada alumno se mide con el calendario de su etapa.
                 classDaysOf={classDaysOfStudent}
                 academicYear={selectedAcademicYear}
@@ -2494,7 +2506,8 @@ const App: React.FC = () => {
               academicYear={selectedAcademicYear}
               availableAcademicYears={availableAcademicYears}
               loadAttendanceForExport={loadAttendanceForExport}
-              canEdit={canEditSelectedYear}
+              canEdit={canEditSelectedYear && !isCamino}
+              readOnly={isCamino}
               onUpdate={updateHistoricalStudentAttendance}
               isOnline={isOnline}
             />
@@ -2562,7 +2575,8 @@ const App: React.FC = () => {
             <StudentList
               students={students.filter(s => normalizeSearchText(s.name).includes(normalizeSearchText(searchQuery)))}
               onUpdateStudent={(s) => void updateStudent(s)}
-              canEditCenso={true}
+              canEditCenso={!isCamino}
+              readOnly={isCamino}
               onAddStudent={(s) => void addStudent(s)}
               onRemoveStudent={(id) => void removeStudent(id)}
               groups={groups}
@@ -2570,13 +2584,13 @@ const App: React.FC = () => {
               academicYear={selectedAcademicYear}
               availableAcademicYears={availableAcademicYears}
               loadAttendanceForExport={loadAttendanceForExport}
-              canEditAttendance={canEditSelectedYear}
+              canEditAttendance={canEditSelectedYear && !isCamino}
               downloadScopeLabel="Todos los niños"
               enableMassServices={true}
               schoolNames={schoolNames}
               isOnline={isOnline}
               onEmailParents={
-                currentUser.role === 'coordinator'
+                canSeeView(currentUser, 'family-inbox')
                   ? (draft) => {
                       setMailDraft(draft);
                       navigateTo('family-inbox');
@@ -2621,6 +2635,7 @@ const App: React.FC = () => {
                   academicYear={selectedAcademicYear}
                   onResetPassword={(uid, pw) => resetPassword(uid, pw)}
                   isOnline={isOnline}
+                  readOnly={isCamino}
                 />
               )}
             </>
@@ -2643,7 +2658,7 @@ const App: React.FC = () => {
                   // les pasa lista como monitores, en su propia pestaña, y aquí
                   // se les apuntarían faltas de días lectivos que no son suyos.
                   users={usersWithStages.filter(
-                    u => (u.role === 'catechist' || u.role === 'coordinator') && !isMonitorStage(u.stage)
+                    u => (u.role === 'catechist' || u.role === 'coordinator' || u.role === 'camino') && !isMonitorStage(u.stage)
                   )}
                   // Un evento específico que solo invita a monitores no tiene
                   // a nadie a quien pasar lista aquí: se pasa en la pestaña de
@@ -2659,6 +2674,7 @@ const App: React.FC = () => {
                   )}
                   classDaysOf={classDaysOfUser}
                   onUpdate={updateCatechistAttendance}
+                  canEditClassDays={!isCamino}
                 />
               )}
             </>

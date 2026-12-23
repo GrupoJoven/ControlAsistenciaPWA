@@ -24,7 +24,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
 }) => {
   const groupName =
     groups.find((g) => g.id === activeGroupId)?.name ||
-    (user.role === "coordinator" ? "Coordinación" : "Sin grupo");
+    (user.role === "coordinator" || user.role === "camino" ? "Coordinación" : "Sin grupo");
 
   const roleLabel = getRoleLabel(user);
 

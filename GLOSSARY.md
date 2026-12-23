@@ -84,6 +84,15 @@ para que el estado local coincida sin volver a leer la fila.
 El de etapa lleva una (`profiles.stage`); el general no tiene etapa y lleva
 todas. La diferencia decide qué ve y qué puede gestionar.
 
+**Coordinador de camino**
+Un **catequista** (`profiles.role = 'camino'`) que además consulta toda su
+etapa, preconfirmación o confirmación según `profiles.stage`, y lleva sus
+eventos y su propio correo. No edita a los niños, los grupos, el calendario ni
+la asistencia de los días lectivos; con los grupos a los que esté vinculado
+conserva lo de cualquier catequista. **No es un coordinador de etapa**:
+`can_access_stage()` no lo incluye, y lo suyo está en
+`supabase/sql/camino.sql`.
+
 **Grupo**
 Un grupo de catequesis, en la tabla `groups`. Su **etapa** y su curso no se
 guardan: se derivan del nombre ("1º PRECONFIRMACIÓN (A)"), y `groups.stage` es

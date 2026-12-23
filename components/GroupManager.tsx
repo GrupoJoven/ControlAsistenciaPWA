@@ -93,7 +93,7 @@ const GroupManager: React.FC<GroupManagerProps> = ({
   const [newName, setNewName] = useState('');
   const [isEditingCatechists, setIsEditingCatechists] = useState(false);
 
-  const catechists = users.filter(u => u.role === 'catechist' || u.role === 'coordinator');
+  const catechists = users.filter(u => u.role === 'catechist' || u.role === 'coordinator' || u.role === 'camino');
   const groupStudents = students.filter(s => s.groupId === selectedGroup?.id);
 
   const assignedCatechists = selectedGroup

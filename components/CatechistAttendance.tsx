@@ -35,6 +35,11 @@ interface CatechistAttendanceProps {
     subType?: "catechism" | "mass",
     date?: string
   ) => void;
+  /**
+   * false para el coordinador de camino: los días lectivos los consulta, y
+   * solo pasa lista en los eventos de la agenda.
+   */
+  canEditClassDays?: boolean;
 }
 
 type ClassDayRow = { catechism: AttendanceStatus; mass: AttendanceStatus };
@@ -46,6 +51,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
   classDays,
   classDaysOf,
   onUpdate,
+  canEditClassDays = true,
 }) => {
   const [mode, setMode] = useState<"class" | "event">("class");
   const [selectedEventId, setSelectedEventId] = useState<string>("");
@@ -244,7 +250,14 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
         </div>
       )}
 
-      {mode === "class" && activeDate && activeDate !== today && (
+      {mode === "class" && activeDate && !canEditClassDays && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-700 text-sm">
+          La asistencia de los días lectivos es solo de consulta. Puedes pasar lista en{" "}
+          <span className="font-bold">Eventos Agenda</span>.
+        </div>
+      )}
+
+      {mode === "class" && activeDate && canEditClassDays && activeDate !== today && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 text-sm">
           Estás editando la asistencia del{" "}
           <span className="font-bold">{formatDate(activeDate, "long")}</span>
@@ -340,6 +353,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                       <td className="px-1 sm:px-6 py-4">
                         <div className="flex justify-center">
                           <button
+                            disabled={!canEditClassDays}
                             onClick={() =>
                               onUpdate(
                                 user.id,
@@ -350,7 +364,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                                 activeDate ?? undefined
                               )
                             }
-                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${getStatusStyle(
+                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 disabled:cursor-default disabled:pointer-events-none ${getStatusStyle(
                               row.catechism,
                               "bg-indigo-600"
                             )}`}
@@ -370,6 +384,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                       <td className="px-1 sm:px-6 py-4">
                         <div className="flex justify-center">
                           <button
+                            disabled={!canEditClassDays}
                             onClick={() =>
                               onUpdate(
                                 user.id,
@@ -380,7 +395,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                                 activeDate ?? undefined
                               )
                             }
-                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${getStatusStyle(
+                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 disabled:cursor-default disabled:pointer-events-none ${getStatusStyle(
                               row.mass,
                               "bg-amber-500"
                             )}`}

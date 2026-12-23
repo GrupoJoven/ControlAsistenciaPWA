@@ -1,0 +1,1 @@
+npx supabase functions deploy send-absence-emails-bulk

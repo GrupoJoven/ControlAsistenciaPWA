@@ -42,6 +42,8 @@ interface HistoricoGruposProps {
     years: AcademicYear[]
   ) => Promise<Map<string, AttendanceRecord[]>>;
   canEdit: boolean;
+  /** Solo consulta sea cual sea el curso: ver Historial. */
+  readOnly?: boolean;
   onUpdate: (
     date: string,
     studentId: string,
@@ -59,6 +61,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
   availableAcademicYears,
   loadAttendanceForExport,
   canEdit,
+  readOnly = false,
   onUpdate,
   isOnline,
 }) => {
@@ -187,6 +190,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
         availableAcademicYears={availableAcademicYears}
         loadAttendanceForExport={loadAttendanceForExport}
         canEdit={canEdit}
+        readOnly={readOnly}
         scopeLabel={selectedGroup.name}
         onUpdate={onUpdate}
         isOnline={isOnline}

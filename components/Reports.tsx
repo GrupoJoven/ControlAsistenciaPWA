@@ -157,7 +157,7 @@ const Reports: React.FC<ReportsProps> = ({
   }, [students, target]);
 
   const filteredCatechists = useMemo(() => {
-    return users.filter((u) => u.role === "catechist");
+    return users.filter((u) => u.role === "catechist" || u.role === "camino");
   }, [users]);
 
   // Qué informe se busca y se pide. La etapa con la que se guarda NO está

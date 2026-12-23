@@ -18,10 +18,11 @@ import {
   MONITOR_STAGES,
   STAGE_LABELS,
   Stage,
+  StageRole,
   isGlobalCoordinator,
   isMonitorStage,
 } from "../src/utils/stages";
-import { FAMILY_EMAIL_SENDERS } from "./FamilyContact";
+import { familySenderOf } from "./FamilyContact";
 
 export interface NewCoordinatorInput {
   stage: Stage;
@@ -37,8 +38,8 @@ interface StageCoordinatorsManagerProps {
   groups: Group[];
   getUserGroupIds: (userId: string) => string[];
   isOnline: boolean;
-  /** Hace (assign) o deja de hacer a un perfil coordinador de la etapa. Devuelve si se ha guardado. */
-  onSetCoordinator: (userId: string, stage: Stage, assign: boolean) => Promise<boolean>;
+  /** Hace (assign) o deja de hacer a un perfil coordinador de la etapa, o de camino en ella. Devuelve si se ha guardado. */
+  onSetCoordinator: (userId: string, stage: Stage, assign: boolean, role: StageRole) => Promise<boolean>;
   /**
    * Crea un perfil nuevo que ya entra como coordinador de la etapa. Hace falta
    * en comunión y postcomunión, donde no hay catequistas entre los que elegir:
@@ -47,18 +48,41 @@ interface StageCoordinatorsManagerProps {
   onCreateCoordinator: (input: NewCoordinatorInput) => Promise<boolean>;
 }
 
-type PendingChange = { user: User; stage: Stage; assign: boolean };
+/** Un puesto que se asigna desde aquí: coordinar una etapa, o su camino. */
+type Post = { key: string; stage: Stage; role: StageRole };
+
+const COORDINATOR_POSTS: Post[] = ALL_STAGES.map((stage) => ({ key: stage, stage, role: "coordinator" }));
+
+/** Camino solo hay en la catequesis: lo impone también la base de datos (camino.sql). */
+const CAMINO_POSTS: Post[] = CATECHESIS_STAGES.map((stage) => ({
+  key: `camino-${stage}`,
+  stage,
+  role: "camino",
+}));
+
+/** En el orden en que se pintan, de dos en dos: catequesis, camino y monitores. */
+const POSTS: Post[] = [
+  ...COORDINATOR_POSTS.filter((p) => !isMonitorStage(p.stage)),
+  ...CAMINO_POSTS,
+  ...COORDINATOR_POSTS.filter((p) => isMonitorStage(p.stage)),
+];
+
+/** "preconfirmación", "camino de preconfirmación": lo que va detrás de "coordinador de". */
+const postLabel = ({ stage, role }: Post): string =>
+  `${role === "camino" ? "camino de " : ""}${STAGE_LABELS[stage].toLowerCase()}`;
+
+type PendingChange = { user: User; post: Post; assign: boolean };
 
 /**
- * La otra etapa de la misma familia: la otra de catequesis, o la otra de
- * monitores. Se usa solo para ordenar los candidatos.
+ * Los otros puestos de la misma familia (catequesis o monitores), de los que
+ * también se puede traer a alguien.
  */
-const otherStage = (stage: Stage): Stage => {
-  const family: Stage[] = isMonitorStage(stage) ? MONITOR_STAGES : CATECHESIS_STAGES;
-  return family.find((s) => s !== stage) ?? stage;
+const otherPosts = (post: Post): Post[] => {
+  const family: Stage[] = isMonitorStage(post.stage) ? MONITOR_STAGES : CATECHESIS_STAGES;
+  return POSTS.filter((p) => p.key !== post.key && family.includes(p.stage));
 };
 
-const isCoordinatorOf = (user: User, stage: Stage) => user.role === "coordinator" && user.stage === stage;
+const holdsPost = (user: User, post: Post) => user.role === post.role && user.stage === post.stage;
 
 const byName = (a: User, b: User) => a.name.localeCompare(b.name, "es", { sensitivity: "base" });
 
@@ -75,7 +99,8 @@ const Avatar: React.FC<{ user: User }> = ({ user }) => (
  * Ser coordinador de una etapa es profiles.role = 'coordinator' con
  * profiles.stage = esa etapa. Al quitarlo pasa a catequista: si tiene grupos
  * vuelve a la etapa de sus grupos y pierde la que coordinaba; si no, conserva
- * esa etapa para seguir viéndola (ver etapaAlQuitarCoordinacion). Los
+ * esa etapa para seguir viéndola (ver etapaAlQuitarCoordinacion). El
+ * coordinador de camino es lo mismo con profiles.role = 'camino'. Los
  * coordinadores generales (sin etapa) no se tocan desde aquí.
  */
 const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
@@ -86,12 +111,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
   onSetCoordinator,
   onCreateCoordinator,
 }) => {
-  const [selectedIds, setSelectedIds] = useState<Record<Stage, string>>({
-    preconfirmation: "",
-    confirmation: "",
-    communion: "",
-    postcommunion: "",
-  });
+  const [selectedIds, setSelectedIds] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -107,17 +127,18 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
 
   const globalCoordinators = useMemo(() => users.filter(isGlobalCoordinator).sort(byName), [users]);
 
-  const coordinatorsByStage = useMemo(() => {
-    const result = {} as Record<Stage, User[]>;
-    for (const stage of ALL_STAGES) result[stage] = users.filter((u) => isCoordinatorOf(u, stage)).sort(byName);
+  const holdersByPost = useMemo(() => {
+    const result: Record<string, User[]> = {};
+    for (const post of POSTS) result[post.key] = users.filter((u) => holdsPost(u, post)).sort(byName);
     return result;
   }, [users]);
 
-  /** Quién puede pasar a coordinar la etapa: primero los perfiles que ya están en ella. */
-  const candidatesByStage = useMemo(() => {
-    const result = {} as Record<Stage, { label: string; users: User[] }[]>;
+  /** Quién puede pasar a ocupar el puesto: primero los perfiles que ya están en su etapa. */
+  const candidatesByPost = useMemo(() => {
+    const result: Record<string, { label: string; users: User[] }[]> = {};
 
-    for (const stage of ALL_STAGES) {
+    for (const post of POSTS) {
+      const { stage } = post;
       const catechists = users.filter((u) => u.role === "catechist");
       const inStage = catechists.filter((u) => (u.stages ?? []).includes(stage) || u.stage === stage);
       const inStageIds = new Set(inStage.map((u) => u.id));
@@ -126,13 +147,13 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
         ? `Perfiles de ${STAGE_LABELS[stage].toLowerCase()}`
         : `Catequistas de ${STAGE_LABELS[stage].toLowerCase()}`;
 
-      result[stage] = [
+      result[post.key] = [
         { label: inStageLabel, users: inStage.sort(byName) },
         { label: "Otros perfiles", users: catechists.filter((u) => !inStageIds.has(u.id)).sort(byName) },
-        {
-          label: `Coordinadores de ${STAGE_LABELS[otherStage(stage)].toLowerCase()}`,
-          users: users.filter((u) => isCoordinatorOf(u, otherStage(stage))).sort(byName),
-        },
+        ...otherPosts(post).map((other) => ({
+          label: `Coordinadores de ${postLabel(other)}`,
+          users: users.filter((u) => holdsPost(u, other)).sort(byName),
+        })),
       ].filter((section) => section.users.length > 0);
     }
 
@@ -184,28 +205,29 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
   // vuelve a ser catequista de ellos.
   const hasGroups = (user: User) => getUserGroupIds(user.id).length > 0;
 
-  const askAssign = (stage: Stage) => {
-    const user = users.find((u) => u.id === selectedIds[stage]);
+  const askAssign = (post: Post) => {
+    const user = users.find((u) => u.id === selectedIds[post.key]);
     if (!user) return;
     setNotice(null);
-    setPending({ user, stage, assign: true });
+    setPending({ user, post, assign: true });
   };
 
-  const askRemove = (user: User, stage: Stage) => {
+  const askRemove = (user: User, post: Post) => {
     setNotice(null);
-    setPending({ user, stage, assign: false });
+    setPending({ user, post, assign: false });
   };
 
   const confirmPending = async () => {
     if (!pending || isSaving) return;
-    const { user, stage, assign } = pending;
+    const { user, post, assign } = pending;
+    const { stage } = post;
 
     setIsSaving(true);
     try {
-      const ok = await onSetCoordinator(user.id, stage, assign);
+      const ok = await onSetCoordinator(user.id, stage, assign, post.role);
       if (!ok) return;
 
-      const label = STAGE_LABELS[stage].toLowerCase();
+      const label = postLabel(post);
       setNotice(
         assign
           ? `${user.name} ya es coordinador de ${label}.`
@@ -213,9 +235,9 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
             ? `${user.name} ya no es coordinador de ${label}: sigue en la app como catequista de sus grupos.`
             : `${user.name} ya no es coordinador de ${label}: sigue en la app como ${
                 isMonitorStage(stage) ? "monitor" : "catequista"
-              } de ${label}.`
+              } de ${STAGE_LABELS[stage].toLowerCase()}.`
       );
-      if (assign) setSelectedIds((prev) => ({ ...prev, [stage]: "" }));
+      if (assign) setSelectedIds((prev) => ({ ...prev, [post.key]: "" }));
       setPending(null);
     } finally {
       setIsSaving(false);
@@ -224,9 +246,10 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
 
   const renderConfirm = () => {
     if (!pending) return null;
-    const { user, stage, assign } = pending;
-    const label = STAGE_LABELS[stage].toLowerCase();
-    const movingFrom = assign && user.role === "coordinator" && user.stage ? user.stage : null;
+    const { user, post, assign } = pending;
+    const { stage } = post;
+    const label = postLabel(post);
+    const movingFrom = assign ? POSTS.find((p) => holdsPost(user, p)) ?? null : null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -238,19 +261,20 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
           {assign ? (
             <div className="text-slate-600 space-y-3 text-sm">
               <p>
-                <span className="font-semibold text-slate-800">{user.name}</span> pasará a ser coordinador de {label}.
-                Podrá gestionar{" "}
-                {isMonitorStage(stage)
-                  ? `los monitores de ${label}, su calendario de actividades y sus reuniones`
-                  : `los grupos, niños y catequistas de ${label}`}{" "}
-                y usar el correo <span className="font-semibold">{FAMILY_EMAIL_SENDERS[stage]}</span>.
+                <span className="font-semibold text-slate-800">{user.name}</span> pasará a ser coordinador de {label}.{" "}
+                {post.role === "camino"
+                  ? `Podrá consultar los niños, el histórico y los catequistas de ${STAGE_LABELS[stage].toLowerCase()}, llevar sus eventos de la agenda`
+                  : isMonitorStage(stage)
+                    ? `Podrá gestionar los monitores de ${label}, su calendario de actividades y sus reuniones`
+                    : `Podrá gestionar los grupos, niños y catequistas de ${label}`}{" "}
+                y usar el correo <span className="font-semibold">{familySenderOf(post)}</span>.
               </p>
               {movingFrom && (
                 <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 flex gap-2">
                   <AlertTriangle size={16} className="shrink-0 mt-0.5" />
                   <span>
-                    Ahora coordina {STAGE_LABELS[movingFrom].toLowerCase()}: dejará de hacerlo, porque cada
-                    coordinador lleva una sola etapa.
+                    Ahora es coordinador de {postLabel(movingFrom)}: dejará de serlo, porque cada persona
+                    solo puede llevar una coordinación.
                   </span>
                 </p>
               )}
@@ -266,7 +290,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                   }.`
                 : isMonitorStage(stage)
                   ? ` Seguirá entrando en la app como monitor de ${label}, pero sin la coordinación: su ficha y su asistencia se quedan como están.`
-                  : ` Seguirá en la app como catequista de ${label}.`}
+                  : ` Seguirá en la app como catequista de ${STAGE_LABELS[stage].toLowerCase()}.`}
             </p>
           )}
 
@@ -315,6 +339,10 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
               Registro Catequistas.
             </p>
             <p>
+              El coordinador de camino es un catequista que además consulta todo lo de su etapa y lleva sus eventos,
+              con su propio correo. No edita a los niños, los grupos ni el calendario.
+            </p>
+            <p>
               En comunión y postcomunión sus monitores no tienen usuario de la app, así que aquí mismo se puede crear
               el coordinador desde cero.
             </p>
@@ -344,20 +372,21 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
         )}
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {ALL_STAGES.map((stage) => {
-            const coordinators = coordinatorsByStage[stage];
-            const candidateSections = candidatesByStage[stage];
-            const selectedId = selectedIds[stage];
+          {POSTS.map((post) => {
+            const { stage } = post;
+            const coordinators = holdersByPost[post.key];
+            const candidateSections = candidatesByPost[post.key];
+            const selectedId = selectedIds[post.key] ?? "";
 
             return (
               <section
-                key={stage}
+                key={post.key}
                 className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col"
               >
                 <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                      {STAGE_LABELS[stage]}
+                      {post.role === "camino" ? `Camino · ${STAGE_LABELS[stage]}` : STAGE_LABELS[stage]}
                       {isMonitorStage(stage) && (
                         <span className="px-2 py-0.5 rounded-full bg-violet-50 text-[9px] font-bold uppercase tracking-wide text-violet-600">
                           Monitores
@@ -366,7 +395,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                     </h3>
                     <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1 min-w-0">
                       <Mail size={12} className="shrink-0" />
-                      <span className="truncate">{FAMILY_EMAIL_SENDERS[stage]}</span>
+                      <span className="truncate">{familySenderOf(post)}</span>
                     </p>
                   </div>
                   <span className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">
@@ -376,7 +405,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
 
                 {coordinators.length === 0 ? (
                   <p className="p-4 sm:p-6 text-sm text-slate-500">
-                    Todavía no hay coordinadores de {STAGE_LABELS[stage].toLowerCase()}.
+                    Todavía no hay coordinadores de {postLabel(post)}.
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
@@ -396,7 +425,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                           </div>
                           <button
                             type="button"
-                            onClick={() => askRemove(user, stage)}
+                            onClick={() => askRemove(user, post)}
                             disabled={!isOnline || isSaving}
                             className="shrink-0 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center gap-1.5 disabled:opacity-40"
                             aria-label={`Quitar a ${user.name} como coordinador`}
@@ -413,7 +442,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
 
                 <div className="mt-auto p-4 sm:p-6 border-t border-slate-100 bg-slate-50/60 space-y-2">
                   <label
-                    htmlFor={`add-coordinator-${stage}`}
+                    htmlFor={`add-coordinator-${post.key}`}
                     className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1"
                   >
                     Añadir coordinador
@@ -423,10 +452,10 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                   ) : (
                     <div className="flex flex-col sm:flex-row gap-2">
                       <select
-                        id={`add-coordinator-${stage}`}
+                        id={`add-coordinator-${post.key}`}
                         className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm"
                         value={selectedId}
-                        onChange={(e) => setSelectedIds((prev) => ({ ...prev, [stage]: e.target.value }))}
+                        onChange={(e) => setSelectedIds((prev) => ({ ...prev, [post.key]: e.target.value }))}
                         disabled={!isOnline || isSaving}
                       >
                         <option value="">Elige un perfil…</option>
@@ -442,7 +471,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                       </select>
                       <button
                         type="button"
-                        onClick={() => askAssign(stage)}
+                        onClick={() => askAssign(post)}
                         disabled={!selectedId || !isOnline || isSaving}
                         className="px-4 py-2 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-500"
                       >

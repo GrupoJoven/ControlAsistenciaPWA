@@ -63,6 +63,11 @@ const COORDINACION_DE_MONITORES: View[] = [
   "agenda",
 ];
 
+/** Al coordinador de camino le falta editar los grupos y gestionar el calendario. */
+const COORDINACION_DE_CAMINO = COORDINACION.filter(
+  (vista) => vista !== "coordinator-edit-groups" && vista !== "class-days"
+);
+
 const CASOS: { nombre: string; usuario: User; vistas: View[] }[] = [
   {
     nombre: "catequista",
@@ -78,6 +83,16 @@ const CASOS: { nombre: string; usuario: User; vistas: View[] }[] = [
     nombre: "coordinador de confirmación",
     usuario: perfil("coordinator", "confirmation"),
     vistas: [...GENERAL, ...MI_GRUPO, ...COORDINACION, "reports", ...CUENTA],
+  },
+  {
+    nombre: "coordinador de camino de preconfirmación",
+    usuario: perfil("camino", "preconfirmation"),
+    vistas: [...GENERAL, ...MI_GRUPO, ...COORDINACION_DE_CAMINO, "reports", ...CUENTA],
+  },
+  {
+    nombre: "coordinador de camino de confirmación",
+    usuario: perfil("camino", "confirmation"),
+    vistas: [...GENERAL, ...MI_GRUPO, ...COORDINACION_DE_CAMINO, "reports", ...CUENTA],
   },
   {
     // Sin "Mi Grupo", sin informes y sin lo de la coordinación que va de niños:

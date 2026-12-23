@@ -56,7 +56,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { urlDeFoto } from "./fotos";
 import { getOfflineData } from "../utils/offlineStorage";
-import type { Stage } from "../utils/stages";
+import type { Stage, StageRole } from "../utils/stages";
 import type { User, UserRole } from "../../types";
 import { bien, mal, type Resultado } from "./resultado";
 import {
@@ -210,8 +210,8 @@ export const actualizarPerfil = async (
 };
 
 /**
- * Nombrar o quitar al coordinador de una etapa. Solo lo puede hacer el
- * coordinador general, y de eso se encarga la base de datos (ver la cabecera).
+ * Nombrar o quitar al coordinador de una etapa, o a su coordinador de camino
+ * (`papel`). Solo lo puede hacer el coordinador general, y de eso se encarga la base de datos (ver la cabecera).
  *
  * Los filtros son la parte que no se puede mover: evitan tocar a un
  * coordinador general (`stage.not.is.null` al nombrar) o a alguien que ya no
@@ -228,12 +228,13 @@ export const fijarCoordinadorDeEtapa = async (
   userId: string,
   stage: Stage,
   nombrar: boolean,
-  tieneGrupos = false
+  tieneGrupos = false,
+  papel: StageRole = "coordinator"
 ): Promise<Resultado<{ id: string; role: UserRole; stage: Stage | null }>> => {
   const consulta = nombrar
     ? supabase
         .from("profiles")
-        .update({ role: "coordinator", stage })
+        .update({ role: papel, stage })
         .eq("id", userId)
         .or("role.eq.catechist,stage.not.is.null")
     : supabase
@@ -243,7 +244,7 @@ export const fijarCoordinadorDeEtapa = async (
           stage: etapaAlQuitarCoordinacion(stage, tieneGrupos),
         })
         .eq("id", userId)
-        .eq("role", "coordinator")
+        .eq("role", papel)
         .eq("stage", stage);
 
   const { data, error } = await consulta.select("id, role, stage");
@@ -260,7 +261,7 @@ export const fijarCoordinadorDeEtapa = async (
 
   return bien({
     id: fila.id,
-    // La columna solo guarda 'catechist' o 'coordinator'; el que lo sabe es
+    // La columna solo guarda 'catechist', 'coordinator' o 'camino'; el que lo sabe es
     // este módulo, así que es aquí donde se dice y no en quien llama.
     role: fila.role as UserRole,
     stage: (fila.stage as Stage | null) ?? null,

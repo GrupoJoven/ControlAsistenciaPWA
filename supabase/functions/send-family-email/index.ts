@@ -15,7 +15,7 @@
 // subir en cada tanda.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildFamilyEmailHtml } from "../_shared/family-email-signature.ts";
-import { FAMILY_MAIL_ACCOUNTS, type Stage } from "../_shared/family-mail-accounts.ts";
+import { FAMILY_MAIL_ACCOUNTS, type Stage, canUseFamilyMail, ownAccountKey } from "../_shared/family-mail-accounts.ts";
 import { FamilyMailError } from "../_shared/family-mail-error.ts";
 import { getLogoUrl, readAttachments, readMailRequest, sendFamilyMail } from "../_shared/family-mail-outbox.ts";
 
@@ -82,14 +82,17 @@ Deno.serve(async (req) => {
     if (pErr || !profile) {
       return jsonResponse({ ok: false, error: "profile_not_found", details: pErr?.message ?? null }, 403);
     }
-    if (profile.role !== "coordinator") return jsonResponse({ ok: false, error: "forbidden" }, 403);
+    if (!canUseFamilyMail(profile.role)) return jsonResponse({ ok: false, error: "forbidden" }, 403);
 
     const callerStage: Stage | null =
       profile.stage === "preconfirmation" || profile.stage === "confirmation" ? profile.stage : null;
-    if (profile.stage && !callerStage) {
+    const ownKey = ownAccountKey(profile);
+    // Sin callerStage se puede escribir a todos los grupos, así que solo vale
+    // para el general: cualquier otro sin etapa de catequesis se queda fuera.
+    if (!ownKey || (!callerStage && ownKey !== "global")) {
       return jsonResponse({ ok: false, error: "unknown_stage", stage: profile.stage }, 403);
     }
-    const sender = FAMILY_MAIL_ACCOUNTS[callerStage ?? "global"];
+    const sender = FAMILY_MAIL_ACCOUNTS[ownKey];
 
     // 2) Parámetros (y adjuntos, si los hay)
     const { params, files } = await readMailRequest(req);
@@ -112,7 +115,7 @@ Deno.serve(async (req) => {
     if (cleanSubject.length > MAX_SUBJECT_LENGTH) return jsonResponse({ ok: false, error: "subject_too_long" }, 400);
     if (cleanBody.length > MAX_BODY_LENGTH) return jsonResponse({ ok: false, error: "body_too_long" }, 400);
 
-    // 3) Grupos: tienen que existir y, si es coordinador de etapa, ser de su etapa
+    // 3) Grupos: tienen que existir y, si es coordinador de etapa o de camino, ser de su etapa
     const { data: groups, error: gErr } = await admin
       .from("groups")
       .select("id, stage")

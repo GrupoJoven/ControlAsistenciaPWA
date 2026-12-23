@@ -397,7 +397,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
     const profiles: InviteeCandidate[] = isMonitorAgenda
       ? []
       : users
-          .filter((u) => u.role === "catechist" || u.role === "coordinator")
+          .filter((u) => u.role === "catechist" || u.role === "coordinator" || u.role === "camino")
           // Los de comunión y postcomunión se invitan por su ficha de monitor.
           .filter((u) => !isMonitorStage(u.stage))
           .sort(byName)

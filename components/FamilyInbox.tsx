@@ -27,8 +27,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../src/lib/supabaseClient";
 import { User } from "../types";
-import { Stage, isGlobalCoordinator } from "../src/utils/stages";
-import { FAMILY_EMAIL_SENDERS, type FamilyMailbox } from "./FamilyContact";
+import { FAMILY_EMAIL_SENDERS, familySenderOf, type FamilyMailbox } from "./FamilyContact";
 import AttachmentPicker, {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENTS_MB,
@@ -320,9 +319,7 @@ const addressFull = (a: Address) => (a.name ? `${a.name} <${a.address}>` : a.add
 // ---------------------------------------------------------------------------
 
 const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbox, initialDraft, onDraftUsed }) => {
-  const isGlobal = isGlobalCoordinator(currentUser);
-  const ownStage: Stage | null = isGlobal ? null : (currentUser.stage ?? null);
-  const accountEmail = FAMILY_EMAIL_SENDERS[mailbox ?? ownStage ?? "global"];
+  const accountEmail = mailbox ? FAMILY_EMAIL_SENDERS[mailbox] : familySenderOf(currentUser);
 
   /** Todas las llamadas llevan el buzón pedido, si no es el propio. */
   const callInbox = (payload: Record<string, unknown>, files?: File[]) =>

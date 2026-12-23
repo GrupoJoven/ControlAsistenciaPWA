@@ -204,6 +204,24 @@ export const isStageCoordinator = (user: User | null | undefined): boolean =>
   !!user && user.role === "coordinator" && !!user.stage;
 
 /**
+ * Coordinador de camino: un catequista que además ve toda su etapa y lleva sus
+ * eventos, pero no edita a los niños, ni los grupos, ni el calendario. Qué
+ * puede y qué no lo decide la base de datos (supabase/sql/camino.sql).
+ */
+export const isCaminoCoordinator = (user: User | null | undefined): boolean =>
+  !!user && user.role === "camino";
+
+/** Los dos papeles que se tienen sobre una etapa concreta. */
+export type StageRole = "coordinator" | "camino";
+
+/**
+ * La etapa que lleva entera, sea como coordinador de etapa o de camino. Null
+ * en el general, que las lleva todas, y en un catequista.
+ */
+const getLedStage = (user: User | null | undefined): Stage | null =>
+  isStageCoordinator(user) || isCaminoCoordinator(user) ? user!.stage ?? null : null;
+
+/**
  * Etapas efectivas de un usuario (misma regla que profile_stages() en SQL):
  * el coordinador global tiene las dos; el resto, su profiles.stage más las de
  * sus grupos.
@@ -232,8 +250,9 @@ export const getUserStages = (
  * Etapas y cursos efectivos de un usuario (misma regla que
  * profile_stage_grades() en SQL). Dentro de cada una de sus etapas:
  *
- *   - el coordinador global y el de esa etapa llevan los dos cursos, aunque
- *     tengan grupos de uno solo: son quienes gestionan sus eventos;
+ *   - el coordinador global, el de esa etapa y su coordinador de camino llevan
+ *     los dos cursos, aunque tengan grupos de uno solo: son quienes gestionan
+ *     sus eventos;
  *   - el resto, los cursos de sus grupos de esa etapa;
  *   - quien llega a la etapa sin grupos (solo por profiles.stage), los dos:
  *     sin grupo no hay curso con el que afinar.
@@ -267,7 +286,7 @@ export const getUserStageGrades = (
 
   for (const stage of getUserStages(user, groups, links)) {
     const own = gradesByStage.get(stage);
-    const coordinatesStage = isStageCoordinator(user) && user.stage === stage;
+    const coordinatesStage = getLedStage(user) === stage;
     const grades =
       own?.size && !coordinatesStage ? ALL_GRADES.filter((g) => own.has(g)) : ALL_GRADES;
 
@@ -360,13 +379,13 @@ export const getVisibleEvents = (events: ParishEvent[], user: User): ParishEvent
 
 /**
  * Qué eventos puede crear/borrar el usuario (misma regla que
- * can_manage_event_stage() en SQL): el global cualquiera; el de etapa solo los
- * de su etapa, nunca los de 'all'. El curso no cambia quién los gestiona.
+ * can_manage_event_stage() en SQL): el global cualquiera; el de etapa y el de
+ * camino solo los de su etapa, nunca los de 'all'. El curso no cambia quién los
+ * gestiona.
  */
 export const canManageEventStage = (user: User | null | undefined, stage: EventStage): boolean => {
   if (isGlobalCoordinator(user)) return true;
-  if (!isStageCoordinator(user)) return false;
-  return stage !== "all" && stage === user!.stage;
+  return stage !== "all" && stage === getLedStage(user);
 };
 
 /**
@@ -397,6 +416,9 @@ export const isTargetedEvent = (event: EventAudience): boolean =>
 export const getRoleLabel = (user: User): string => {
   if (user.role === "coordinator") {
     return user.stage ? `Coordinador · ${STAGE_LABELS[user.stage]}` : "Coordinador";
+  }
+  if (user.role === "camino") {
+    return user.stage ? `Coord. de camino · ${STAGE_LABELS[user.stage]}` : "Coord. de camino";
   }
   // Un perfil de comunión o postcomunión que ya no coordina la etapa: no es
   // catequista de nada, es un monitor con acceso a la app.

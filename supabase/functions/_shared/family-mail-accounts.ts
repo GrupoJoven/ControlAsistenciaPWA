@@ -4,6 +4,7 @@
 // es el buzón que se ve y se responde en "Correo". El coordinador de etapa usa
 // la de su etapa (también los de comunión y postcomunión); el general (sin
 // etapa), la del Grupo Joven, y desde Supercoordinación puede abrir cualquiera.
+// El coordinador de camino tiene la suya, distinta de la de su etapa.
 //
 // Debe coincidir con FAMILY_EMAIL_SENDERS en components/FamilyContact.tsx.
 // La contraseña de aplicación de cada cuenta va en su secret y sirve tanto para
@@ -16,9 +17,16 @@ export type Mailbox = Stage;
 
 export const MAILBOXES: readonly Mailbox[] = ["preconfirmation", "confirmation", "communion", "postcommunion"];
 
+/** Las cuentas: los buzones de etapa, la del general y las de camino. */
+export type FamilyMailAccountKey =
+  | Mailbox
+  | "global"
+  | "camino_preconfirmation"
+  | "camino_confirmation";
+
 export type FamilyMailAccount = { email: string; name: string; passwordSecret: string };
 
-export const FAMILY_MAIL_ACCOUNTS: Record<Mailbox | "global", FamilyMailAccount> = {
+export const FAMILY_MAIL_ACCOUNTS: Record<FamilyMailAccountKey, FamilyMailAccount> = {
   preconfirmation: {
     email: "preconfirmacion@sanpas.es",
     name: "Preconfirmación San Pascual Baylón",
@@ -44,6 +52,41 @@ export const FAMILY_MAIL_ACCOUNTS: Record<Mailbox | "global", FamilyMailAccount>
     name: "Grupo Joven San Pascual Baylón",
     passwordSecret: "SMTP_PASS_GRUPOJOVEN",
   },
+  camino_preconfirmation: {
+    email: "camino_preconfirmacion@sanpas.es",
+    name: "Camino Preconfirmación San Pascual Baylón",
+    passwordSecret: "SMTP_PASS_CAMINO_PRECONFIRMACION",
+  },
+  camino_confirmation: {
+    email: "camino_confirmacion@sanpas.es",
+    name: "Camino Confirmación San Pascual Baylón",
+    passwordSecret: "SMTP_PASS_CAMINO_CONFIRMACION",
+  },
+};
+
+/** ¿Tiene este papel acceso al correo? Un catequista no. */
+export const canUseFamilyMail = (role: string | null | undefined): boolean =>
+  role === "coordinator" || role === "camino";
+
+/**
+ * La cuenta de quien llama, según su papel y su etapa. Null si no le toca
+ * ninguna: un papel sin correo o una etapa que no se reconoce. Un coordinador
+ * de camino sin etapa también da null, y nunca la del general.
+ */
+export const ownAccountKey = (
+  profile: { role?: string | null; stage?: string | null }
+): FamilyMailAccountKey | null => {
+  const stage = profile.stage || null;
+
+  if (profile.role === "camino") {
+    if (stage === "preconfirmation") return "camino_preconfirmation";
+    if (stage === "confirmation") return "camino_confirmation";
+    return null;
+  }
+
+  if (profile.role !== "coordinator") return null;
+  if (!stage) return "global";
+  return MAILBOXES.includes(stage as Mailbox) ? (stage as Mailbox) : null;
 };
 
 /**

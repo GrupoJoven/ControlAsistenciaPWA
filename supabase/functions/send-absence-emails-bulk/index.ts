@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     if (pErr || !profile) {
       return jsonResponse({ ok: false, error: "profile_not_found", details: pErr?.message ?? null }, 403);
     }
-    if (profile.role !== "coordinator" && profile.role !== "catechist") {
+    if (profile.role !== "coordinator" && profile.role !== "catechist" && profile.role !== "camino") {
       return jsonResponse({ ok: false, error: "forbidden" }, 403);
     }
 

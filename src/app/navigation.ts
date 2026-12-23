@@ -19,11 +19,14 @@ import {
   LucideIcon,
 } from "lucide-react";
 import { View } from "../types/app";
-import type { User } from "../../types";
+import type { User, UserRole } from "../../types";
 import { isGlobalCoordinator, isMonitorStageUser } from "../utils/stages";
 
 
-type Role = "coordinator" | "catechist";
+type Role = UserRole;
+
+/** Coordinación, incluido el coordinador de camino. */
+const COORDINACION: Role[] = ["coordinator", "camino"];
 
 export type NavigationSection = {
   id: string;
@@ -91,36 +94,36 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         view: "coordinator-groups",
         label: "Todos los Niños",
         icon: ShieldCheck,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         hiddenForMonitorStage: true,
       },
       {
         view: "catechists",
         label: "Registro Catequistas",
         icon: Briefcase,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         monitorLabel: "Registro Monitores",
       },
       {
         view: "catechist-attendance",
         label: "Asistencia Equipo",
         icon: CheckCircle2,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         monitorLabel: "Asistencia Monitores",
       },
       {
         view: "family-contact",
         label: "Contactar familias",
         icon: Send,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         hiddenForMonitorStage: true,
       },
-      { view: "family-inbox", label: "Correo", icon: Inbox, roles: ["coordinator"] },
+      { view: "family-inbox", label: "Correo", icon: Inbox, roles: COORDINACION },
       {
         view: "group-history",
         label: "Histórico Grupos",
         icon: CalendarDays,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         hiddenForMonitorStage: true,
       },
       {
@@ -141,7 +144,7 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         view: "agenda",
         label: "Gestión Agenda",
         icon: Calendar,
-        roles: ["coordinator"],
+        roles: COORDINACION,
         monitorLabel: "Gestión de Reuniones",
       },
     ],

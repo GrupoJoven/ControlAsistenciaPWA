@@ -4,7 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 type BirthdayTarget = {
   notification_day: string;
   recipient_id: string;
-  recipient_role: "catechist" | "coordinator";
+  recipient_role: "catechist" | "coordinator" | "camino";
   notification_kind:
     | "student_birthdays_my_groups"
     | "student_birthdays_other_groups"
