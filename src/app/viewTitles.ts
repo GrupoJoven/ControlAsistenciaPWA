@@ -21,6 +21,8 @@ export const VIEW_TITLES: Record<View, string> = {
   "super-inbox-postcommunion": "Correo de postcomunión",
   "super-inbox-preconfirmation": "Correo de preconfirmación",
   "super-inbox-confirmation": "Correo de confirmación",
+  "super-inbox-camino-preconfirmation": "Correo de camino preconfirmación",
+  "super-inbox-camino-confirmation": "Correo de camino confirmación",
   "super-coordinators": "Coordinadores de etapa",
   "coordinator-edit-groups": "Administración de Grupos",
   agenda: "Planificador de Eventos",

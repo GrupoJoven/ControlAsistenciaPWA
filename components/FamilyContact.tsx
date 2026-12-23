@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../src/lib/supabaseClient";
 import { Group, Student, User } from "../types";
-import { CATECHESIS_STAGES, CatechesisStage, STAGE_LABELS, Stage, isGlobalCoordinator } from "../src/utils/stages";
+import { CATECHESIS_STAGES, STAGE_LABELS, Stage, isGlobalCoordinator } from "../src/utils/stages";
 import AttachmentPicker, {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENTS_MB,
@@ -21,12 +21,11 @@ import AttachmentPicker, {
 } from "./AttachmentPicker";
 
 /** Buzones que el coordinador general puede abrir en Supercoordinación. */
-export type FamilyMailbox = Stage | "communion" | "postcommunion";
+export type FamilyMailbox = Stage | "camino_preconfirmation" | "camino_confirmation";
 
 /**
  * Cuenta desde la que escribe cada coordinador (y cuyo buzón ve en "Correo").
- * Comunión y postcomunión no tienen coordinadores: solo se abren desde
- * Supercoordinación. Debe coincidir con FAMILY_MAIL_ACCOUNTS en
+ * Las de camino son de sus coordinadores, no de la etapa. Debe coincidir con FAMILY_MAIL_ACCOUNTS en
  * supabase/functions/_shared/family-mail-accounts.ts, que es quien decide de verdad.
  */
 export const FAMILY_EMAIL_SENDERS: Record<FamilyMailbox | "global", string> = {
@@ -34,19 +33,15 @@ export const FAMILY_EMAIL_SENDERS: Record<FamilyMailbox | "global", string> = {
   confirmation: "confirmacion@sanpas.es",
   communion: "comunion@sanpas.es",
   postcommunion: "postcomunion@sanpas.es",
+  camino_preconfirmation: "camino_preconfirmacion@sanpas.es",
+  camino_confirmation: "camino_confirmacion@sanpas.es",
   global: "grupojoven@sanpas.es",
-};
-
-/** Las cuentas de los coordinadores de camino, que no son las de su etapa. */
-export const CAMINO_EMAIL_SENDERS: Record<CatechesisStage, string> = {
-  preconfirmation: "camino_preconfirmacion@sanpas.es",
-  confirmation: "camino_confirmacion@sanpas.es",
 };
 
 /** La cuenta de un usuario. Misma regla que ownAccountKey en el servidor. */
 export const familySenderOf = (user: Pick<User, "role" | "stage">): string =>
   user.role === "camino"
-    ? CAMINO_EMAIL_SENDERS[user.stage as CatechesisStage] ?? ""
+    ? FAMILY_EMAIL_SENDERS[`camino_${user.stage}` as FamilyMailbox] ?? ""
     : FAMILY_EMAIL_SENDERS[user.stage ?? "global"];
 
 const MAX_SUBJECT_LENGTH = 200;

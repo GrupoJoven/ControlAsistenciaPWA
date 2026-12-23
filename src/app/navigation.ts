@@ -158,6 +158,8 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
       { view: "super-inbox-postcommunion", label: "Correo de postcomunión", icon: Inbox, globalCoordinatorOnly: true },
       { view: "super-inbox-preconfirmation", label: "Correo de preconfirmación", icon: Inbox, globalCoordinatorOnly: true },
       { view: "super-inbox-confirmation", label: "Correo de confirmación", icon: Inbox, globalCoordinatorOnly: true },
+      { view: "super-inbox-camino-preconfirmation", label: "Correo de camino preconfirmación", icon: Inbox, globalCoordinatorOnly: true },
+      { view: "super-inbox-camino-confirmation", label: "Correo de camino confirmación", icon: Inbox, globalCoordinatorOnly: true },
       { view: "super-coordinators", label: "Coordinadores", icon: UserCog, globalCoordinatorOnly: true },
     ],
   },

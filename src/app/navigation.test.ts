@@ -50,6 +50,8 @@ const SUPERCOORDINACION: View[] = [
   "super-inbox-postcommunion",
   "super-inbox-preconfirmation",
   "super-inbox-confirmation",
+  "super-inbox-camino-preconfirmation",
+  "super-inbox-camino-confirmation",
   "super-coordinators",
 ];
 const CUENTA: View[] = ["account", "my-account"];

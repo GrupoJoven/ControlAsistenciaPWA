@@ -4,6 +4,7 @@
 // misma desde la que envía "Contactar familias" (ver _shared/family-mail-accounts.ts).
 // En Supercoordinación, el coordinador general puede pedir además otro buzón
 // con mailbox: "preconfirmation" | "confirmation" | "communion" | "postcommunion"
+// | "camino_preconfirmation" | "camino_confirmation"
 // en cualquier acción.
 //
 // - action "list": una página de Recibidos o Enviados, con búsqueda opcional
@@ -125,8 +126,8 @@ Deno.serve(async (req) => {
     const { params, files } = await readMailRequest(req);
 
     // Qué buzón: el suyo o, si es el coordinador general, el que pida. Un
-    // coordinador de etapa solo puede pedir el suyo, y uno de camino ninguno:
-    // el de su etapa no es suyo.
+    // coordinador de etapa o de camino solo puede pedir el suyo: el de camino no
+    // abre el de su etapa, ni al revés.
     const mailbox: Mailbox | null = params?.mailbox ?? null;
     if (mailbox !== null && !MAILBOXES.includes(mailbox)) {
       return jsonResponse({ ok: false, error: "invalid_mailbox" }, 400);

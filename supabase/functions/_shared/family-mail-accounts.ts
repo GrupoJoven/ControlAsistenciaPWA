@@ -12,17 +12,15 @@
 
 export type Stage = "preconfirmation" | "confirmation" | "communion" | "postcommunion";
 
-/** Los buzones. Cada etapa tiene el suyo y el general usa el del Grupo Joven. */
-export type Mailbox = Stage;
+const STAGES: readonly Stage[] = ["preconfirmation", "confirmation", "communion", "postcommunion"];
 
-export const MAILBOXES: readonly Mailbox[] = ["preconfirmation", "confirmation", "communion", "postcommunion"];
+/** Los buzones que el general abre desde Supercoordinación: los de etapa y los de camino. */
+export type Mailbox = Stage | "camino_preconfirmation" | "camino_confirmation";
 
-/** Las cuentas: los buzones de etapa, la del general y las de camino. */
-export type FamilyMailAccountKey =
-  | Mailbox
-  | "global"
-  | "camino_preconfirmation"
-  | "camino_confirmation";
+export const MAILBOXES: readonly Mailbox[] = [...STAGES, "camino_preconfirmation", "camino_confirmation"];
+
+/** Las cuentas: esos buzones y la del general, que es la del Grupo Joven. */
+export type FamilyMailAccountKey = Mailbox | "global";
 
 export type FamilyMailAccount = { email: string; name: string; passwordSecret: string };
 
@@ -86,7 +84,7 @@ export const ownAccountKey = (
 
   if (profile.role !== "coordinator") return null;
   if (!stage) return "global";
-  return MAILBOXES.includes(stage as Mailbox) ? (stage as Mailbox) : null;
+  return STAGES.includes(stage as Stage) ? (stage as Stage) : null;
 };
 
 /**

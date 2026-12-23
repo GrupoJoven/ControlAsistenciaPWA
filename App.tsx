@@ -2727,6 +2727,22 @@ const App: React.FC = () => {
               mailbox="confirmation"
             />
           )}
+          {currentView === 'super-inbox-camino-preconfirmation' && (
+            <FamilyInbox
+              key="super-inbox-camino-preconfirmation"
+              currentUser={currentUser}
+              isOnline={isOnline}
+              mailbox="camino_preconfirmation"
+            />
+          )}
+          {currentView === 'super-inbox-camino-confirmation' && (
+            <FamilyInbox
+              key="super-inbox-camino-confirmation"
+              currentUser={currentUser}
+              isOnline={isOnline}
+              mailbox="camino_confirmation"
+            />
+          )}
           {currentView === 'super-coordinators' && (
             <StageCoordinatorsManager
               users={usersWithStages}

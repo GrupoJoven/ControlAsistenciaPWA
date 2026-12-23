@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { canManageEventStage, getRoleLabel, getUserStageGrades, isGlobalCoordinator, isStageCoordinator } from "./stages";
 import type { Stage } from "./stages";
 import type { User } from "../../types";
-import { familySenderOf } from "../../components/FamilyContact";
+import { FAMILY_EMAIL_SENDERS, familySenderOf } from "../../components/FamilyContact";
 import {
   FAMILY_MAIL_ACCOUNTS,
+  MAILBOXES,
   canUseFamilyMail,
   ownAccountKey,
 } from "../../supabase/functions/_shared/family-mail-accounts";
@@ -65,6 +66,14 @@ describe("la cuenta de correo de cada papel", () => {
   it("un catequista no tiene correo", () => {
     expect(canUseFamilyMail("catechist")).toBe(false);
     expect(ownAccountKey({ role: "catechist", stage: "confirmation" })).toBeNull();
+  });
+
+  it("Supercoordinación abre los buzones de camino, con las cuentas del servidor", () => {
+    expect(MAILBOXES).toContain("camino_preconfirmation");
+    expect(MAILBOXES).toContain("camino_confirmation");
+    for (const buzon of MAILBOXES) {
+      expect(FAMILY_EMAIL_SENDERS[buzon]).toBe(FAMILY_MAIL_ACCOUNTS[buzon].email);
+    }
   });
 
   it("la app anuncia la misma cuenta que usa el servidor", () => {

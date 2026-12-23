@@ -28,6 +28,8 @@ export const TODAS_LAS_VISTAS = [
   "super-inbox-postcommunion",
   "super-inbox-preconfirmation",
   "super-inbox-confirmation",
+  "super-inbox-camino-preconfirmation",
+  "super-inbox-camino-confirmation",
   "super-coordinators",
   "drive",
   "account",

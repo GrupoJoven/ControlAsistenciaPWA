@@ -144,9 +144,11 @@ crear nada nuevo. Cada coordinador ve solo el buzón de su cuenta, igual que en
 la tabla de arriba.
 
 El coordinador general tiene además, en **Supercoordinación**, las páginas
-*Correo de comunión*, *Correo de postcomunión*, *Correo de preconfirmación* y
-*Correo de confirmación*: son la misma página Correo, pero con el buzón de esa
-cuenta (`comunion@`, `postcomunion@`, `preconfirmacion@` o `confirmacion@`),
+*Correo de comunión*, *Correo de postcomunión*, *Correo de preconfirmación*,
+*Correo de confirmación*, *Correo de camino preconfirmación* y *Correo de camino
+confirmación*: son la misma página Correo, pero con el buzón de esa
+cuenta (`comunion@`, `postcomunion@`, `preconfirmacion@`, `confirmacion@`,
+`camino_preconfirmacion@` o `camino_confirmacion@`),
 igual que la vería su coordinador. Lo que responda o envíe desde ahí sale de esa
 cuenta. Un coordinador de etapa no puede abrir el buzón de la otra.
 
@@ -159,8 +161,8 @@ Supercoordinación.
 
 El **coordinador de camino** (ver `supabase/sql/camino.sql`) tiene su propia
 cuenta, distinta de la de su etapa: ve y responde solo ese buzón, y desde él
-escribe a las familias de su etapa. Los buzones de camino no se abren desde
-Supercoordinación.
+escribe a las familias de su etapa. El coordinador general abre también estos
+dos buzones desde Supercoordinación; el de etapa, no.
 
 - **Leído / no leído**: abrir un correo **no lo marca como leído** en Gmail. Para
   eso está el botón *Marcar como leído* (o *Marcar como no leído*) del propio
@@ -193,7 +195,7 @@ Supercoordinación.
   *Mostrar imágenes*, para que nadie sepa cuándo se ha abierto un correo.
 - **Protección de datos**: cualquier coordinador de una etapa ve **todo** el
   buzón de esa cuenta, incluidas las respuestas de las familias. Los
-  coordinadores generales ven los cinco buzones que no son de camino.
+  coordinadores generales ven los siete buzones.
 
 ### Requisito: IMAP permitido en Google Workspace
 
