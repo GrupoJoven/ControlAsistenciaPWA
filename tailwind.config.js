@@ -66,6 +66,8 @@ export default {
         olivo,
         llama,
         baja,
+        // Solo para las bandejas, en los servicios de misa.
+        marron: "#b45309",
         linea: "#d9d9d6",
         campo: "#8c8c8c",
         punto: "#a9a9a9",

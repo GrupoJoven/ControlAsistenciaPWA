@@ -165,6 +165,8 @@ Azul cielo y blanco con tinta negra; los demás colores solo aparecen cuando sig
 
 **The Color con Significado Rule.** Verde, amarillo y rojo quieren decir siempre lo mismo. No se usan para decorar ni para distinguir secciones.
 
+**Excepción: los servicios de misa.** Marcados, cada uno lleva su color para distinguirlos de un vistazo, siempre con su letra: bandejas (B) en marrón (`marron`, #b45309), lecturas (L) en llama con letra negra y peticiones (P) en olivo. Están en `components/ui/coloresDeServicio.ts`.
+
 **Dónde informa el color.** Siempre con palabras o un icono al lado:
 
 - **Asistencia media:** el número, el anillo, cada mes de la gráfica y cada día del histórico («Vinieron 9 de 12») van en olivo, llama o baja con los mismos cortes.

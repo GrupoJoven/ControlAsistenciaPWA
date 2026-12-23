@@ -12,6 +12,7 @@ import {
   type ServiciosPorAlumno,
   type TipoDeServicio,
 } from "../src/app/serviciosDeMisa";
+import { COLOR_DE_SERVICIO } from "./ui/coloresDeServicio";
 
 type Props = {
   currentUser: { id: string; role: string; name?: string } | null;
@@ -21,23 +22,13 @@ type Props = {
   isOnline: boolean;
 };
 
-/**
- * El color de cada tipo. Los tipos y su orden son del dominio y viven en
- * `serviciosDeMisaMapeo`; esto es solo cómo se pintan, que es de la pantalla.
- */
-const COLOR: Record<TipoDeServicio, string> = {
-  B: "bg-olivo text-white",
-  L: "bg-olivo text-white",
-  P: "bg-olivo text-white",
-};
-
 // `label` es lo que se pinta, la inicial. `nombre` es lo que se lee al pasar
 // por encima: el `title` decía «Marcar B», que no es ni una cosa ni la otra.
 const SERVICES = TIPOS.map((key) => ({
   key,
   label: key,
   nombre: NOMBRES[key],
-  onClasses: COLOR[key],
+  onClasses: COLOR_DE_SERVICIO[key],
 }));
 
 function offClasses() {
