@@ -17,8 +17,6 @@ import {
   Filter,
   School,
   Cake,
-  BookOpen,
-  Church,
   Save,
   Trash2,
   X,
@@ -26,13 +24,15 @@ import {
   Edit3,
   Camera,
   Image as ImageIcon,
-  Clock,
   Mail
 } from 'lucide-react';
 import { Student, AttendanceRecord, Group, AttendanceStatus } from '../types';
 import { tasaDeAlumno } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, getAcademicYearState } from '../src/utils/academicYear';
 import AttendanceDownloadButton from './AttendanceDownloadButton';
+import Banda from './ui/Banda';
+import MarcaAsistencia from './ui/MarcaAsistencia';
+import Retrato, { textoDeTasa } from './ui/Retrato';
 
 interface StudentListProps {
   students: Student[];
@@ -121,9 +121,9 @@ const StudentList: React.FC<StudentListProps> = ({
   // Los tipos y su orden son del dominio y viven en serviciosDeMisaMapeo;
   // aquí solo está cómo se pintan.
   const COLOR: Record<TipoDeServicio, string> = {
-    B: "bg-amber-700 text-white border-amber-700",
-    L: "bg-yellow-400 text-slate-900 border-yellow-500",
-    P: "bg-emerald-600 text-white border-emerald-600",
+    B: "bg-olivo text-white",
+    L: "bg-olivo text-white",
+    P: "bg-olivo text-white",
   };
 
   // `label` es lo que se pinta, la inicial. `nombre` es lo que se lee al pasar
@@ -135,7 +135,7 @@ const StudentList: React.FC<StudentListProps> = ({
     onClasses: COLOR[key],
   }));
 
-  const offClasses = "bg-slate-100 text-slate-400 border-slate-200";
+  const offClasses = "border-[3px] border-dotted border-punto bg-white text-suave";
 
   // Sin fecha: la tabla guarda "lo ha hecho", no "lo hizo hoy". Antes esto se
   // llamaba `servicesToday` y había un `getTodayStr()` que no se usaba.
@@ -456,24 +456,16 @@ const StudentList: React.FC<StudentListProps> = ({
 
   return (
     <div className="space-y-6">
-      {warningMessage && (
-        <div className="mb-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
-          <span className="font-bold">Aviso:</span> {warningMessage}
-        </div>
-      )}
-      <div className="flex items-center justify-between">
-        <div className="flex gap-3">
+      <Banda>
           {(canEditCenso || readOnly) && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-600 text-sm font-medium">
-              <Filter size={16} />
-              <select className="bg-transparent outline-none cursor-pointer" value={filterGroupId} onChange={(e) => setFilterGroupId(e.target.value)}>
+            <div className="flex h-[46px] items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-black focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-black">
+              <Filter size={18} className="shrink-0" />
+              <select aria-label="Grupo" className="min-w-0 flex-1 cursor-pointer bg-transparent outline-none focus-visible:outline-none" value={filterGroupId} onChange={(e) => setFilterGroupId(e.target.value)}>
                 <option value="all">Todos los grupos</option>
                 {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </div>
           )}
-        </div>
-        <div className="flex items-center gap-2">
           <AttendanceDownloadButton
             students={filteredStudents}
             classDaysOf={classDaysOf}
@@ -493,53 +485,54 @@ const StudentList: React.FC<StudentListProps> = ({
           <button
             disabled={!isOnline}
             onClick={() => setIsAddingNew(true)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm ${
-              isOnline
-                ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                : "bg-slate-200 text-slate-500 cursor-not-allowed"
-            }`}
+            className="boton-principal"
           >
             <UserPlus size={18} /> Nuevo Niño
           </button>
         )}
-        </div>
-      </div>
+      </Banda>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {warningMessage && (
+        <div className="p-4 rounded-2xl bg-llama-tenue text-black text-sm">
+          <span className="font-bold">Aviso:</span> {warningMessage}
+        </div>
+      )}
+
+      {filteredStudents.length > 0 && (
+      <ul className="grid grid-cols-1 gap-x-9 rounded-2xl bg-white px-5 py-2 md:grid-cols-2 lg:px-7 2xl:grid-cols-3">
         {filteredStudents.map(student => {
           const rate = tasaDeAlumno(student, classDaysOf(student), academicYear).media;
           const groupName = groups.find(g => g.id === student.groupId)?.name || 'SIN GRUPO';
 
           return (
-            <div key={student.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow p-6 group cursor-pointer border-l-4 border-l-indigo-600 relative" onClick={() => handleOpenDetail(student)}>
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center font-bold text-indigo-700 overflow-hidden shrink-0">
-                  {student.photo ? <img src={student.photo} className="w-full h-full object-cover" /> : student.name[0]}
-                </div>
-                {canEditCenso && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setConfirmDeleteStudent(student);
-                    }}
-                    className="p-2 text-slate-200 hover:text-red-500 transition-colors"
-                    title="Eliminar alumno"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                )}
-
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 truncate">{student.name}</h3>
-              <p className="text-[10px] font-bold text-indigo-500 uppercase mb-2">{groupName}</p>
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase mb-1.5"><span>Asistencia Real</span><span>{rate}%</span></div>
-                <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className={`h-full rounded-full transition-all duration-1000 ${rate > 80 ? 'bg-green-500' : rate > 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${rate}%` }} /></div>
-              </div>
-            </div>
+            <li key={student.id} className="flex items-center gap-1 border-b-[3px] border-dotted border-linea last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+              <button
+                type="button"
+                className="group flex min-w-0 flex-1 items-center gap-4 py-3.5 text-left"
+                onClick={() => handleOpenDetail(student)}
+              >
+                <Retrato nombre={student.name} foto={student.photo} tasa={rate} className="h-[84px] w-[84px] text-[1.7rem]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-extrabold leading-tight text-black decoration-2 underline-offset-4 group-hover:underline">{student.name}</span>
+                  <span className="mt-0.5 block text-xs text-suave">{groupName}</span>
+                  <span className="mt-0.5 block text-sm">Asistencia Real <strong className={`text-lg ${textoDeTasa(rate)}`}>{rate}%</strong></span>
+                </span>
+              </button>
+              {canEditCenso && (
+                <button
+                  onClick={() => setConfirmDeleteStudent(student)}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-suave transition-colors hover:bg-baja-tenue hover:text-baja"
+                  title="Eliminar alumno"
+                  aria-label={`Eliminar a ${student.name}`}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
+      )}
 
       {isAddingNew && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -549,7 +542,7 @@ const StudentList: React.FC<StudentListProps> = ({
               <input
                 type="text"
                 placeholder="Nombre completo"
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
               />
@@ -557,13 +550,13 @@ const StudentList: React.FC<StudentListProps> = ({
               <input
                 type="text"
                 placeholder="DNI"
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newDni}
                 onChange={e => setNewDni(e.target.value)}
               />
 
               <select
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newGender}
                 onChange={e => setNewGender(e.target.value)}
               >
@@ -573,7 +566,7 @@ const StudentList: React.FC<StudentListProps> = ({
               </select>
 
               <select
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newSchool ?? ""}
                 onChange={(e) => setNewSchool(e.target.value)}
               >
@@ -587,7 +580,7 @@ const StudentList: React.FC<StudentListProps> = ({
 
               <input
                 type="date"
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newBirthDate}
                 onChange={e => setNewBirthDate(e.target.value)}
               />
@@ -595,7 +588,7 @@ const StudentList: React.FC<StudentListProps> = ({
               <input
                 type="email"
                 placeholder="Email del niño (si tiene)"
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newEmail}
                 onChange={e => setNewEmail(e.target.value)}
               />
@@ -603,13 +596,13 @@ const StudentList: React.FC<StudentListProps> = ({
               <input
                 type="email"
                 placeholder="Email de los padres"
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newParentEmail}
                 onChange={e => setNewParentEmail(e.target.value)}
               />
 
               <select
-                className="w-full px-4 py-2 border rounded-xl"
+                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
                 value={newGroup}
                 onChange={e => setNewGroup(e.target.value)}
               >
@@ -628,13 +621,13 @@ const StudentList: React.FC<StudentListProps> = ({
       {selectedStudent && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-end">
           <div className="bg-white w-full max-w-xl h-full shadow-2xl overflow-y-auto flex flex-col">
-            <div className="p-8 border-b flex items-center justify-between bg-slate-50 sticky top-0 z-10">
-              <button onClick={() => setSelectedStudent(null)} className="p-2 hover:bg-slate-200 rounded-full"><ChevronRight className="rotate-180" size={24} /></button>
+            <div className="px-5 py-4 lg:px-8 flex items-center justify-between gap-3 bg-cielo sticky top-0 z-10">
+              <button onClick={() => setSelectedStudent(null)} aria-label="Volver" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-black hover:bg-white"><ChevronRight className="rotate-180" size={24} /></button>
               <div className="flex gap-2">
                 {!readOnly && (
                   <button 
                     onClick={() => setIsEditing(!isEditing)} 
-                    className={`px-4 py-2 border rounded-lg text-sm font-medium transition-colors ${isEditing ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}
+                    className={isEditing ? "boton-principal" : "boton"}
                   >
                     {isEditing ? <X size={16} className="inline mr-1" /> : <Edit3 size={16} className="inline mr-1" />}
                     {isEditing ? 'Cancelar' : 'Editar'}
@@ -643,7 +636,7 @@ const StudentList: React.FC<StudentListProps> = ({
                 {!isEditing && (
                   <button 
                     onClick={() => handleContact(selectedStudent)} 
-                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center gap-2"
+                    className="boton-principal"
                   >
                     <Mail size={16} />
                     Email Padres
@@ -651,14 +644,17 @@ const StudentList: React.FC<StudentListProps> = ({
                 )}
               </div>
             </div>
-            <div className="p-8 space-y-8 flex-1">
-              <div className="flex items-center gap-6">
-                <div className="relative group/photo shrink-0 w-24 h-24">
-                  <div className="w-full h-full rounded-3xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-3xl shadow-inner overflow-hidden">
-                    {tempPhoto ? <img src={tempPhoto} className="w-full h-full object-cover" /> : selectedStudent.name[0]}
-                  </div>
+            <div className="px-5 pb-10 lg:px-8 space-y-8 flex-1">
+              <div className="-mx-5 lg:-mx-8 bg-cielo px-5 pb-6 pt-1 lg:px-8 flex flex-col items-start gap-5 sm:flex-row">
+                <div className="relative group/photo shrink-0 h-[124px] w-[124px] rounded-full bg-white p-[7px]">
+                  <Retrato
+                    nombre={selectedStudent.name}
+                    foto={tempPhoto}
+                    tasa={tasaDeAlumno(selectedStudent, classDaysOf(selectedStudent), academicYear).media}
+                    className="h-full w-full text-[2.4rem]"
+                  />
                   {isEditing && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-3xl opacity-0 group-hover/photo:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover/photo:opacity-100 transition-opacity">
                       <div className="flex items-center gap-2">
                         <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-white text-indigo-600 rounded-full"><Camera size={20} /></button>
                         {tempPhoto && (
@@ -676,12 +672,12 @@ const StudentList: React.FC<StudentListProps> = ({
                     </div>
                   )}
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0 w-full">
                   {isEditing ? (
                     <div className="space-y-2">
                       <input
                         type="text"
-                        className="w-full px-3 py-2 border rounded-xl text-lg font-bold"
+                        className="w-full px-3 py-2 border-2 border-campo rounded-xl text-lg font-bold"
                         value={tempName}
                         onChange={e => setTempName(e.target.value)}
                       />
@@ -695,7 +691,7 @@ const StudentList: React.FC<StudentListProps> = ({
                       </p>
 
                       <select
-                        className="w-full px-3 py-2 border rounded-xl"
+                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
                         value={tempGender}
                         onChange={e => setTempGender(e.target.value)}
                       >
@@ -705,7 +701,7 @@ const StudentList: React.FC<StudentListProps> = ({
                       </select>
 
                       <select
-                        className="w-full px-3 py-2 border rounded-xl"
+                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
                         value={tempSchool ?? ""}
                         onChange={(e) => setTempSchool(e.target.value)}
                       >
@@ -718,7 +714,7 @@ const StudentList: React.FC<StudentListProps> = ({
                       </select>
                       <input
                         type="email"
-                        className="w-full px-3 py-2 border rounded-xl"
+                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
                         value={tempEmail}
                         onChange={e => setTempEmail(e.target.value)}
                         placeholder="Email del niño"
@@ -726,7 +722,7 @@ const StudentList: React.FC<StudentListProps> = ({
 
                       <input
                         type="email"
-                        className="w-full px-3 py-2 border rounded-xl"
+                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
                         value={tempParentEmail}
                         onChange={e => setTempParentEmail(e.target.value)}
                         placeholder="Email de padres"
@@ -735,19 +731,19 @@ const StudentList: React.FC<StudentListProps> = ({
                     </div>
                   ) : (
                     <>
-                      <h2 className="text-2xl font-bold text-slate-900">{selectedStudent.name}</h2>
+                      <h2 className="mb-2 text-2xl font-black leading-tight">{selectedStudent.name}</h2>
 
-                      <p className="text-sm text-slate-500">
-                        ID público: <span className="font-semibold text-slate-700">{selectedStudent.publicId || "No asignado"}</span>
+                      <p className="text-sm text-black [overflow-wrap:anywhere]">
+                        ID público: <span className="font-extrabold">{selectedStudent.publicId || "No asignado"}</span>
                       </p>
 
-                      <p className="text-sm text-slate-500">
-                        DNI: <span className="font-semibold text-slate-700">{selectedStudent.dni || "No consta"}</span>
+                      <p className="text-sm text-black [overflow-wrap:anywhere]">
+                        DNI: <span className="font-extrabold">{selectedStudent.dni || "No consta"}</span>
                       </p>
 
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-black [overflow-wrap:anywhere]">
                         Género:{" "}
-                        <span className="font-semibold text-slate-700">
+                        <span className="font-extrabold">
                           {selectedStudent.gender === "male"
                             ? "Masculino"
                             : selectedStudent.gender === "female"
@@ -756,10 +752,10 @@ const StudentList: React.FC<StudentListProps> = ({
                         </span>
                       </p>
 
-                      <p className="text-slate-500">{selectedStudent.school || "SIN COLEGIO REGISTRADO"}</p>
-                      <p className="text-slate-500 text-sm">{selectedStudent.email}</p>
+                      <p className="text-sm text-black [overflow-wrap:anywhere]">{selectedStudent.school || "SIN COLEGIO REGISTRADO"}</p>
+                      <p className="text-sm text-black [overflow-wrap:anywhere]">{selectedStudent.email}</p>
                       {selectedStudent.parentEmail && (
-                        <p className="text-slate-500 text-sm">Padres: {selectedStudent.parentEmail}</p>
+                        <p className="text-sm text-black [overflow-wrap:anywhere]">Padres: {selectedStudent.parentEmail}</p>
                       )}
                     </>
                   )}
@@ -768,9 +764,9 @@ const StudentList: React.FC<StudentListProps> = ({
               <div>
 
               {enableMassServices && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-6">
+                <div className="bg-white mb-8">
                   <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-sm font-extrabold text-slate-700 uppercase tracking-widest">
+                    <h4 className="text-lg font-extrabold">
                       Servicios
                     </h4>
                     {servicesLoading && (
@@ -790,9 +786,9 @@ const StudentList: React.FC<StudentListProps> = ({
                             disabled={disabled}
                             onClick={() => void alternarServicio(svc.key)}
                             className={[
-                              "w-11 h-11 rounded-xl border font-bold flex items-center justify-center transition-all select-none",
+                              "w-[52px] h-[52px] rounded-full text-lg font-extrabold flex items-center justify-center transition-transform select-none",
                               on ? svc.onClasses : offClasses,
-                              disabled ? "opacity-80 cursor-default" : "hover:scale-[1.02]",
+                              disabled ? "cursor-default" : "active:scale-90",
                               servicesToggling === svc.key ? "opacity-60" : "",
                             ].join(" ")}
                             title={
@@ -841,39 +837,29 @@ const StudentList: React.FC<StudentListProps> = ({
                   {isEditing && <button
                     onClick={handleSave}
                     disabled={!isOnline}
-                    className={`text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 ${
-                      isOnline
-                        ? "text-green-600 bg-green-50"
-                        : "text-slate-400 bg-slate-100 cursor-not-allowed"
-                    }`}
+                    className="boton-principal"
                   ><Save size={14} />Guardar</button>}
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="puntos-entre">
                   {tempHistory.map((record, i) => (
-                    <div key={i} className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl">
-                      <span className="font-semibold text-slate-700 text-sm">{new Date(record.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                      <div className="flex items-center gap-3">
-                        <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-slate-400 mb-1">CAT</span>
-                          <button
-                            disabled={!isEditing || !canEditAttendance}
-                            onClick={() => { const h = [...tempHistory]; h[i].catechism = cycleStatus(h[i].catechism); setTempHistory(h); }}
-                            className={`p-2 rounded-lg ${record.catechism === 'present' ? 'bg-indigo-600 text-white' : record.catechism === 'late' ? 'bg-amber-100 text-amber-700 border border-amber-400' : 'bg-slate-50 text-slate-300'}`}
-                          >
-                            {record.catechism === 'late' ? <Clock size={16} /> : <BookOpen size={16} />}
-                          </button>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-slate-400 mb-1">MISA</span>
-                          <button
-                            disabled={!isEditing || !canEditAttendance}
-                            onClick={() => { const h = [...tempHistory]; h[i].mass = cycleStatus(h[i].mass); setTempHistory(h); }}
-                            className={`p-2 rounded-lg ${record.mass === 'present' ? 'bg-amber-500 text-white' : record.mass === 'late' ? 'bg-amber-100 text-amber-700 border border-amber-400' : 'bg-slate-50 text-slate-300'}`}
-                          >
-                            {record.mass === 'late' ? <Clock size={16} /> : <Church size={16} />}
-                          </button>
-                        </div>
+                    <div key={i} className="flex items-center justify-between gap-3 py-2">
+                      <span className="font-bold text-black">{new Date(record.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                      <div className="flex items-center gap-4">
+                        <MarcaAsistencia
+                          compacta
+                          tipo="catequesis"
+                          estado={record.catechism}
+                          disabled={!isEditing || !canEditAttendance}
+                          onClick={() => { const h = [...tempHistory]; h[i].catechism = cycleStatus(h[i].catechism); setTempHistory(h); }}
+                        />
+                        <MarcaAsistencia
+                          compacta
+                          tipo="misa"
+                          estado={record.mass}
+                          disabled={!isEditing || !canEditAttendance}
+                          onClick={() => { const h = [...tempHistory]; h[i].mass = cycleStatus(h[i].mass); setTempHistory(h); }}
+                        />
                       </div>
                     </div>
                   ))}
@@ -891,7 +877,7 @@ const StudentList: React.FC<StudentListProps> = ({
             onClick={() => setConfirmDeleteStudent(null)}
           />
 
-          <div className="relative w-full max-w-xl mx-4 bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="relative w-full max-w-xl mx-4 bg-white rounded-3xl shadow-2xl overflow-hidden">
             <div className="p-6 sm:p-8 border-b border-slate-100 bg-red-50">
               <h3 className="text-lg sm:text-xl font-extrabold text-red-700">
                 Acción irreversible
@@ -907,7 +893,7 @@ const StudentList: React.FC<StudentListProps> = ({
             <div className="p-6 sm:p-8 flex flex-col sm:flex-row gap-3 sm:justify-end">
               <button
                 onClick={() => setConfirmDeleteStudent(null)}
-                className="px-5 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50"
+                className="min-h-11 px-5 py-3 rounded-full border-2 border-black bg-white text-black font-bold hover:bg-cielo-tenue"
               >
                 Cancelar
               </button>
@@ -924,7 +910,7 @@ const StudentList: React.FC<StudentListProps> = ({
                     alert(e?.message ?? "Error eliminando alumno.");
                   }
                 }}
-                className={`px-5 py-3 rounded-2xl font-extrabold ${
+                className={`min-h-11 px-5 py-3 rounded-full font-extrabold ${
                   isOnline
                     ? "bg-red-600 text-white hover:bg-red-700"
                     : "bg-slate-200 text-slate-500 cursor-not-allowed"

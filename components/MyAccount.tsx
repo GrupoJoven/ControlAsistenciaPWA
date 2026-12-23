@@ -154,8 +154,8 @@ const MyAccount: React.FC<MyAccountProps> = ({
   };
 
   return (
-    <div className="max-w-md mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-slate-200 shadow-sm">
+    <div className="max-w-xl space-y-6">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl">
         <div className="flex items-center gap-4 mb-6">
           <div className="p-1 bg-indigo-50 text-indigo-600 rounded-xl w-[48px] h-[48px] flex items-center justify-center overflow-hidden">
             {user.photo ? (
@@ -177,7 +177,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Nombre
             </label>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
@@ -186,7 +186,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Rol
             </label>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
@@ -195,7 +195,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Grupo asignado
             </label>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
@@ -204,7 +204,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Correo
             </label>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
@@ -213,7 +213,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Fecha de nacimiento
             </label>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
@@ -222,7 +222,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Google Drive
             </label>
             <div className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl">
@@ -265,10 +265,10 @@ const MyAccount: React.FC<MyAccountProps> = ({
                   type="button"
                   disabled={driveLoading || driveLinking || !isOnline}
                   onClick={() => void handleLinkGoogleDrive()}
-                  className={`shrink-0 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                  className={`shrink-0 min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                     driveLoading || driveLinking || !isOnline
                       ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                      : "bg-indigo-600 text-white hover:bg-indigo-700"
+                      : "bg-indigo-600 text-white hover:bg-neutral-800"
                   }`}
                 >
                   {driveLinking
@@ -283,7 +283,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
 
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Notificaciones
             </label>
 
@@ -314,12 +314,12 @@ const MyAccount: React.FC<MyAccountProps> = ({
                       void handleEnablePush();
                     }
                   }}
-                  className={`shrink-0 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                  className={`shrink-0 min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                     pushLoading || !isOnline
                       ? "bg-slate-200 text-slate-500 cursor-not-allowed"
                       : pushEnabled
                         ? "bg-red-50 text-red-600 hover:bg-red-100"
-                        : "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "bg-indigo-600 text-white hover:bg-neutral-800"
                   }`}
                 >
                   {pushLoading ? "Procesando..." : pushEnabled ? "Desactivar" : "Activar"}

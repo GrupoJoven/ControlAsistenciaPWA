@@ -301,7 +301,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
               type="button"
               onClick={() => setPending(null)}
               disabled={isSaving}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="min-h-11 px-4 py-2 rounded-full border-2 border-black text-black hover:bg-cielo-tenue disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -309,8 +309,8 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
               type="button"
               onClick={() => void confirmPending()}
               disabled={isSaving || !isOnline}
-              className={`px-4 py-2 rounded-lg text-white flex items-center justify-center gap-2 disabled:opacity-60 ${
-                assign ? "bg-indigo-600 hover:bg-indigo-700" : "bg-red-600 hover:bg-red-700"
+              className={`min-h-11 px-4 py-2 rounded-full text-white flex items-center justify-center gap-2 disabled:opacity-60 ${
+                assign ? "bg-indigo-600 hover:bg-neutral-800" : "bg-red-600 hover:bg-red-700"
               }`}
             >
               {isSaving && <Loader2 size={16} className="animate-spin" />}
@@ -327,7 +327,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
       {renderConfirm()}
 
       <div className="space-y-6">
-        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex items-start gap-3">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
             <UserCog size={20} />
           </div>
@@ -381,14 +381,14 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
             return (
               <section
                 key={post.key}
-                className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col"
+                className="bg-white rounded-2xl overflow-hidden flex flex-col"
               >
                 <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="font-bold text-slate-800 flex items-center gap-2">
                       {post.role === "camino" ? `Camino · ${STAGE_LABELS[stage]}` : STAGE_LABELS[stage]}
                       {isMonitorStage(stage) && (
-                        <span className="px-2 py-0.5 rounded-full bg-violet-50 text-[9px] font-bold uppercase tracking-wide text-violet-600">
+                        <span className="px-2 py-0.5 rounded-full bg-violet-50 text-xs font-bold text-violet-600">
                           Monitores
                         </span>
                       )}
@@ -408,7 +408,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                     Todavía no hay coordinadores de {postLabel(post)}.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="puntos-entre">
                     {coordinators.map((user) => {
                       const groupNames = groupNamesOf(user);
                       return (
@@ -418,7 +418,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                             <p className="font-semibold text-slate-800 truncate">{user.name || user.email}</p>
                             <p className="text-xs text-slate-500 truncate">{user.email}</p>
                             {groupNames.length > 0 && (
-                              <p className="text-[11px] text-slate-400 truncate" title={groupNames.join(", ")}>
+                              <p className="text-xs text-slate-400 truncate" title={groupNames.join(", ")}>
                                 {groupNames.join(" · ")}
                               </p>
                             )}
@@ -427,7 +427,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                             type="button"
                             onClick={() => askRemove(user, post)}
                             disabled={!isOnline || isSaving}
-                            className="shrink-0 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center gap-1.5 disabled:opacity-40"
+                            className="shrink-0 p-2 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center gap-1.5 disabled:opacity-40"
                             aria-label={`Quitar a ${user.name} como coordinador`}
                             title="Quitar como coordinador"
                           >
@@ -443,7 +443,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                 <div className="mt-auto p-4 sm:p-6 border-t border-slate-100 bg-slate-50/60 space-y-2">
                   <label
                     htmlFor={`add-coordinator-${post.key}`}
-                    className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1"
+                    className="text-xs font-bold text-slate-400 ml-1"
                   >
                     Añadir coordinador
                   </label>
@@ -453,7 +453,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                     <div className="flex flex-col sm:flex-row gap-2">
                       <select
                         id={`add-coordinator-${post.key}`}
-                        className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm"
+                        className="flex-1 min-w-0 px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                         value={selectedId}
                         onChange={(e) => setSelectedIds((prev) => ({ ...prev, [post.key]: e.target.value }))}
                         disabled={!isOnline || isSaving}
@@ -473,7 +473,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                         type="button"
                         onClick={() => askAssign(post)}
                         disabled={!selectedId || !isOnline || isSaving}
-                        className="px-4 py-2 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-500"
+                        className="min-h-11 px-4 py-2 rounded-full font-bold text-sm bg-indigo-600 text-white hover:bg-neutral-800 flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-500"
                       >
                         <UserPlus size={16} /> Asignar
                       </button>
@@ -486,14 +486,14 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                     <div className="pt-2">
                       {creatingStage === stage ? (
                         <div className="space-y-2 rounded-xl border border-violet-100 bg-white p-3">
-                          <p className="text-[10px] font-bold text-violet-600 uppercase tracking-widest">
+                          <p className="text-xs font-bold text-violet-600">
                             Nuevo coordinador de {STAGE_LABELS[stage].toLowerCase()}
                           </p>
 
                           <input
                             type="text"
                             placeholder="Nombre y apellidos"
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                            className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                           />
@@ -501,7 +501,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                             type="email"
                             placeholder="Correo de acceso"
                             autoComplete="off"
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                            className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                             value={newEmail}
                             onChange={(e) => setNewEmail(e.target.value)}
                           />
@@ -509,14 +509,14 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                             type="text"
                             placeholder="Contraseña inicial (mínimo 6)"
                             autoComplete="off"
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                            className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                           />
                           <input
                             type="date"
                             aria-label="Fecha de nacimiento"
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                            className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                             value={newBirthDate}
                             onChange={(e) => setNewBirthDate(e.target.value)}
                           />
@@ -526,7 +526,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                               type="button"
                               onClick={resetCreateForm}
                               disabled={isSaving}
-                              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50"
+                              className="flex-1 px-3 py-2 rounded-full border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50"
                             >
                               Cancelar
                             </button>
@@ -534,14 +534,14 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                               type="button"
                               onClick={() => void handleCreate()}
                               disabled={!canCreate || !isOnline || isSaving}
-                              className="flex-1 px-3 py-2 rounded-xl bg-violet-600 text-white text-sm font-bold hover:bg-violet-700 flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-500"
+                              className="flex-1 px-3 py-2 rounded-full bg-violet-600 text-white text-sm font-bold hover:bg-neutral-800 flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-500"
                             >
                               {isSaving && <Loader2 size={14} className="animate-spin" />}
                               Crear
                             </button>
                           </div>
 
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-xs text-slate-500">
                             Entrará con ese correo y esa contraseña, y podrá cambiarla luego en Seguridad.
                           </p>
                         </div>
@@ -554,7 +554,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
                             setCreatingStage(stage);
                           }}
                           disabled={!isOnline || isSaving}
-                          className="w-full px-3 py-2 rounded-xl border border-dashed border-violet-200 text-violet-700 text-sm font-bold hover:bg-violet-50 flex items-center justify-center gap-2 disabled:opacity-40"
+                          className="w-full px-3 py-2 rounded-full border border-dashed border-violet-200 text-violet-700 text-sm font-bold hover:bg-violet-50 flex items-center justify-center gap-2 disabled:opacity-40"
                         >
                           <UserPlus size={16} /> Crear coordinador nuevo
                         </button>
@@ -567,7 +567,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
           })}
         </div>
 
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <section className="bg-white rounded-2xl overflow-hidden">
           <div className="p-4 sm:p-6 border-b border-slate-100">
             <h3 className="font-bold text-slate-800 flex items-center gap-2">
               <Crown size={16} className="text-violet-600" /> Coordinadores generales
@@ -576,7 +576,7 @@ const StageCoordinatorsManager: React.FC<StageCoordinatorsManagerProps> = ({
               Ven y gestionan todo, también esta sección. No se cambian desde aquí.
             </p>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="puntos-entre">
             {globalCoordinators.map((user) => (
               <li key={user.id} className="px-4 sm:px-6 py-3 flex items-center gap-3">
                 <Avatar user={user} />

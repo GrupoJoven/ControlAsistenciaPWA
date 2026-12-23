@@ -123,35 +123,35 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
   const todayYmd = useMemo(() => toYmdLocal(new Date()), []);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-slate-200 shadow-sm">
+    <div className="max-w-3xl space-y-6">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 capitalize">{monthLabel}</h2>
+            <h2 className="text-2xl font-extrabold first-letter:uppercase">{monthLabel}</h2>
             <p className="text-slate-500 text-sm">
               Días lectivos marcados por el coordinador.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={goPrev}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition-colors"
+              className="boton"
             >
               Mes anterior
             </button>
             <button
               type="button"
               onClick={goToday}
-              className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-sm font-semibold transition-colors"
+              className="boton"
             >
               Ir a hoy
             </button>
             <button
               type="button"
               onClick={goNext}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition-colors"
+              className="boton"
             >
               Mes siguiente
             </button>
@@ -159,11 +159,11 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
         </div>
 
         {/* Cabecera días semana */}
-        <div className="grid grid-cols-7 gap-2 mb-2">
+        <div className="grid grid-cols-7 mb-1">
           {WEEKDAYS.map((w) => (
             <div
               key={w}
-              className="text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center py-2"
+              className="py-2 text-center text-sm text-suave"
             >
               {w}
             </div>
@@ -171,46 +171,32 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
         </div>
 
         {/* Rejilla calendario (solo lectura: no botones por día) */}
-        <div className="grid grid-rows-6 gap-2">
+        <div className="space-y-1.5">
           {monthGrid.map((week, wi) => (
-            <div key={wi} className="grid grid-cols-7 gap-2">
+            <div key={wi} className="grid grid-cols-7">
               {week.map((cell, ci) => {
                 if (!cell.date) {
-                  return (
-                    <div
-                      key={ci}
-                      className="h-16 sm:h-20 rounded-2xl border border-slate-100 bg-slate-50"
-                    />
-                  );
+                  return <div key={ci} />;
                 }
 
                 const day = cell.date.getDate();
                 const ymd = cell.ymd!;
                 const isToday = ymd === todayYmd;
 
-                const base =
-                  "h-16 sm:h-20 rounded-2xl border p-2 flex flex-col justify-between select-none";
-                const border = cell.isClassDay ? "border-emerald-200" : "border-slate-200";
-                const bg = cell.isClassDay ? "bg-emerald-50" : "bg-white";
-                const ring = isToday ? "ring-2 ring-indigo-300" : "";
-                const dayColor = cell.isClassDay ? "text-emerald-900" : "text-slate-800";
-
                 return (
-                  <div key={ci} className={`${base} ${border} ${bg} ${ring}`}>
-                    <div className={`text-sm font-bold ${dayColor}`}>{day}</div>
-
-                    {/* Marcador discreto */}
-                    <div className="flex items-center justify-end">
-                      {cell.isClassDay ? (
-                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full">
-                          Lectivo
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-full">
-                          No lectivo
-                        </span>
-                      )}
-                    </div>
+                  <div
+                    key={ci}
+                    title={cell.isClassDay ? "Lectivo" : "No lectivo"}
+                    aria-label={`${day}: ${cell.isClassDay ? "lectivo" : "no lectivo"}${isToday ? ", hoy" : ""}`}
+                    className={`mx-auto grid h-11 w-11 place-items-center rounded-full text-lg select-none sm:h-14 sm:w-14 ${
+                      cell.isClassDay ? "bg-olivo font-extrabold text-white" : ""
+                    } ${
+                      isToday
+                        ? "font-extrabold outline-dotted outline-[3px] outline-offset-2 outline-black"
+                        : ""
+                    }`}
+                  >
+                    {day}
                   </div>
                 );
               })}
@@ -218,9 +204,18 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
           ))}
         </div>
 
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <span className="flex items-center gap-2">
+            <i className="h-4 w-4 rounded-full bg-olivo" /> Lectivo
+          </span>
+          <span className="flex items-center gap-2">
+            <i className="h-4 w-4 rounded-full border-2 border-campo" /> No lectivo
+          </span>
+        </div>
+
         {/* Resumen del mes */}
         <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="text-sm text-slate-600">
+          <div className="shrink-0 text-sm text-slate-600">
             Total días lectivos este mes:{" "}
             <span className="font-bold text-slate-900">{monthClassDays.length}</span>
           </div>
@@ -232,8 +227,8 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
       </div>
 
       {/* Lista opcional (útil para móviles y ver fechas exactas) */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-800 mb-3">Días lectivos del mes</h3>
+      <div className="bg-white p-6 rounded-3xl">
+        <h3 className="text-lg font-extrabold mb-3">Días lectivos del mes</h3>
 
         {monthClassDays.length === 0 ? (
           <div className="text-sm text-slate-500">No hay días lectivos marcados en este mes.</div>

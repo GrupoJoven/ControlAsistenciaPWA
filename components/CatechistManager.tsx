@@ -11,18 +11,16 @@ import {
   Mail, 
   Cake, 
   Camera, 
-  X, 
   Save, 
   ChevronRight,
   Briefcase,
-  Clock,
-  Check,
   Calendar,
   BookOpen,
-  Church,
   Key
 } from 'lucide-react';
 import { User, Group, CatechistAttendanceRecord, AttendanceStatus, ParishEvent } from '../types';
+import MarcaAsistencia from './ui/MarcaAsistencia';
+import Retrato, { textoDeTasa } from './ui/Retrato';
 import { tasaDeCatequista } from '../src/domain/tasas';
 import {
   guardarDiasDeCatequista,
@@ -395,7 +393,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
               className={[
                 "px-3 py-1 rounded-full text-xs font-bold border transition-all",
                 active
-                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                  ? "bg-indigo-600 text-white border-indigo-600"
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50",
                 !isEditing ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
               ].join(" ")}
@@ -420,17 +418,13 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             setName(''); setEmail(''); setPassword(''); setBirthDate('');
             setPhoto(undefined); setSelectedGroupIds([]); setTempHistory([]);
           }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold shadow-sm ${
-            isOnline
-              ? "bg-indigo-600 text-white"
-              : "bg-slate-200 text-slate-500 cursor-not-allowed"
-          }`}
+          className="boton-principal"
         >
           <UserPlus size={18} /> <span className="hidden sm:inline">Añadir Catequista</span><span className="sm:hidden">Nuevo</span>
         </button>
       </div>}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-x-9 rounded-2xl bg-white px-5 py-2 lg:grid-cols-2 lg:px-7 2xl:grid-cols-3">
         {catechistsToDisplay.map(cat => {
           const ids = getUserGroupIds(cat.id);
           const names = ids
@@ -448,46 +442,35 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
           const rate = tasaDeCatequista(cat, classDaysOf(cat), events, academicYear).media;
 
           return (
-            <div 
-              key={cat.id} 
+            <button
+              type="button"
+              key={cat.id}
               onClick={() => { void handleOpenDetail(cat); }}
-              className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col items-center text-center group"
+              className="group flex min-w-0 items-center gap-4 border-b-[3px] border-dotted border-linea py-3.5 text-left last:border-b-0 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
             >
-              <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center font-bold text-indigo-700 text-xl overflow-hidden mb-4 shrink-0 group-hover:scale-105 transition-transform">
-                {cat.photo ? <img src={cat.photo} className="w-full h-full object-cover" /> : cat.name[0]}
-              </div>
-              <h3 className="font-bold text-slate-900 truncate w-full">{cat.name}</h3>
-              <p className="text-xs text-indigo-600 font-bold uppercase mt-1">{catGroupLabel}</p>
-              
-              {isMonitorProfile ? (
-                <div className="w-full mt-3 px-2">
-                  <p className="text-[10px] font-bold text-violet-600 uppercase bg-violet-50 rounded-lg py-1.5">
-                    Equipo de monitores
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-1 leading-tight">
-                    Su asistencia está en Asistencia Monitores
-                  </p>
-                </div>
-              ) : (
-                <div className="w-full mt-3 px-2">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase mb-1">
-                    <span>Asistencia Media</span>
-                    <span className={rate > 80 ? 'text-green-600' : rate > 50 ? 'text-amber-600' : 'text-red-600'}>{rate}%</span>
-                  </div>
-                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${rate > 80 ? 'bg-green-500' : rate > 50 ? 'bg-amber-500' : 'bg-red-500'}`}
-                      style={{ width: `${rate}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-4 w-full pt-4 border-t border-slate-50 space-y-1">
-                <div className="flex items-center justify-center gap-2 text-xs text-slate-500 truncate"><Mail size={12}/> {cat.email}</div>
-                <div className="flex items-center justify-center gap-2 text-xs text-slate-500"><Cake size={12}/> {cat.birthDate || 'No registrada'}</div>
-              </div>
-            </div>
+              <Retrato
+                nombre={cat.name}
+                foto={cat.photo}
+                tasa={isMonitorProfile ? undefined : rate}
+                className="h-[84px] w-[84px] text-[1.7rem]"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-extrabold leading-tight text-black decoration-2 underline-offset-4 group-hover:underline">{cat.name}</span>
+                <span className="mt-0.5 block text-sm text-suave">{catGroupLabel}</span>
+                {isMonitorProfile ? (
+                  <span className="mt-0.5 block text-sm">
+                    <strong className="block text-black">Equipo de monitores</strong>
+                    <span className="block text-suave">Su asistencia está en Asistencia Monitores</span>
+                  </span>
+                ) : (
+                  <span className="mt-0.5 block text-sm">
+                    Asistencia Media <strong className={`text-lg ${textoDeTasa(rate)}`}>{rate}%</strong>
+                  </span>
+                )}
+                <span className="mt-0.5 flex items-center gap-2 text-sm text-suave"><Mail size={16} className="shrink-0"/> <span className="truncate">{cat.email}</span></span>
+                <span className="flex items-center gap-2 text-sm text-suave"><Cake size={16} className="shrink-0"/> {cat.birthDate || 'No registrada'}</span>
+              </span>
+            </button>
           );
         })}
         {catechistsToDisplay.length === 0 && (
@@ -499,32 +482,39 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
       {(isAdding || selectedUser) && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-end">
-          <div className="bg-white w-full max-w-lg h-full shadow-2xl overflow-y-auto flex flex-col p-6 lg:p-8 space-y-8">
-            <div className="flex items-center justify-between border-b pb-4 sticky top-0 bg-white z-10">
-              <button onClick={resetForm} className="p-2"><ChevronRight className="rotate-180" size={24} /></button>
-              <h2 className="text-lg lg:text-xl font-bold truncate">{isAdding ? 'Nuevo Catequista' : 'Ficha'}</h2>
+          <div className="bg-white w-full max-w-lg h-full shadow-2xl overflow-y-auto flex flex-col px-5 pb-6 lg:px-8 lg:pb-8 space-y-8">
+            <div className="-mx-5 flex items-center justify-between gap-3 bg-cielo px-5 py-4 lg:-mx-8 lg:px-8 sticky top-0 z-10">
+              <button onClick={resetForm} aria-label="Volver" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-black hover:bg-white"><ChevronRight className="rotate-180" size={24} /></button>
+              <h2 className="text-xl font-black truncate">{isAdding ? 'Nuevo Catequista' : 'Ficha'}</h2>
               {!isAdding && !readOnly && (
-                <button onClick={() => setIsEditing(!isEditing)} className="px-3 ...">
+                <button onClick={() => setIsEditing(!isEditing)} className={isEditing ? "boton-principal" : "boton"}>
                   {isEditing ? 'Cancelar' : 'Editar'}
                 </button>
               )}
 
             </div>
 
-            <div className="flex flex-col items-center gap-4">
-              <div className="relative group">
-                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-indigo-50 flex items-center justify-center text-2xl sm:text-3xl font-bold text-indigo-700 overflow-hidden shadow-inner">
-                  {photo ? <img src={photo} className="w-full h-full object-cover" /> : name[0] || '?'}
-                </div>
+            <div className="-mx-5 !mt-0 flex flex-col items-center gap-4 bg-cielo px-5 pb-6 lg:-mx-8">
+              <div className="relative group h-[148px] w-[148px] rounded-full bg-white p-2">
+                <Retrato
+                  nombre={name}
+                  foto={photo}
+                  tasa={
+                    selectedUser && !isMonitorStage(selectedUser.stage)
+                      ? tasaDeCatequista(selectedUser, classDaysOf(selectedUser), events, academicYear).media
+                      : undefined
+                  }
+                  className="h-full w-full text-5xl"
+                />
                 {isEditing && (
                   <>
                     <div className="absolute bottom-[-4px] right-[-4px] flex items-center gap-2">
-                      <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-indigo-600 text-white rounded-xl shadow-lg hover:bg-indigo-700 transition-colors"><Camera size={16} /></button>
+                      <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-neutral-800 transition-colors"><Camera size={16} /></button>
                       {photo && (
                         <button
                           type="button"
                           onClick={() => void handlePhotoDelete()}
-                          className="p-2 bg-white text-red-600 rounded-xl shadow-lg hover:bg-slate-50 transition-colors"
+                          className="p-2 bg-white text-red-600 rounded-xl hover:bg-slate-50 transition-colors"
                           title="Eliminar foto"
                         >
                           <Trash2 size={16} />
@@ -538,20 +528,20 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             </div>
 
             <div className="space-y-4">
-              <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label><input disabled={!isEditing} className="w-full px-4 py-2 border rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm" value={name} onChange={e => setName(e.target.value)} /></div>
+              <div><label className="text-xs font-bold text-slate-400 ml-1">Nombre Completo</label><input disabled={!isEditing} className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm" value={name} onChange={e => setName(e.target.value)} /></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email</label>
+                  <label className="text-xs font-bold text-slate-400 ml-1">Email</label>
                   <input
                     type="email"
                     disabled={!isAdding}
-                    className="w-full px-4 py-2 border rounded-xl disabled:bg-slate-50 text-sm"
+                    className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 text-sm"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ej: catequista@parroquia.es"
                   />
                   {!isAdding && !readOnly && (
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-xs text-slate-400">
                       El email no se puede cambiar desde aquí.
                     </p>
                   )}
@@ -559,13 +549,13 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
                 {!isAdding && !readOnly && (
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                    <label className="text-xs font-bold text-slate-400 ml-1">
                       Nueva Contraseña
                     </label>
                     <input
                       type="password"
                       disabled={!isEditing}
-                      className="w-full px-4 py-2 border rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono text-sm"
+                      className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Escribe una nueva..."
@@ -598,13 +588,13 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
                 {isAdding && (
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                    <label className="text-xs font-bold text-slate-400 ml-1">
                       Contraseña Inicial
                     </label>
                     <input
                       type="password"
                       disabled={!isEditing}
-                      className="w-full px-4 py-2 border rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono text-sm"
+                      className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Contraseña..."
@@ -614,9 +604,9 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div><label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Fecha Nacimiento</label><input type="date" disabled={!isEditing} className="w-full px-4 py-2 border rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></div>
+                <div><label className="text-xs font-bold text-slate-400 ml-1">Fecha Nacimiento</label><input type="date" disabled={!isEditing} className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                  <label className="text-xs font-bold text-slate-400 ml-1">
                     Grupos asignados
                   </label>
                   <div className="mt-2 rounded-xl border border-slate-200 p-3 bg-white">
@@ -644,62 +634,50 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
               <div className="space-y-4 pt-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-lg font-bold text-slate-800">Historial</h4>
-                  {isEditing && <span className="text-[9px] font-bold text-amber-600 uppercase bg-amber-50 px-2 py-1 rounded">Edición</span>}
+                  {isEditing && <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded">Edición</span>}
                 </div>
-                <div className="space-y-3">
+                <div className="puntos-entre">
                   {tempHistory.map((record, i) => {
                     const eventTitle = record.type === 'event' ? events.find(e => e.id === record.refId)?.title : 'Día Lectivo';
                     return (
-                      <div key={i} className={`flex items-center justify-between p-3 sm:p-4 bg-white border border-slate-100 rounded-2xl ${record.type === 'event' ? 'border-l-4 border-l-amber-400' : 'border-l-4 border-l-indigo-400'}`}>
+                      <div key={i} className="flex items-center justify-between gap-3 py-2">
                         <div className="flex flex-col min-w-0">
-                          <span className="font-semibold text-slate-700 text-xs sm:text-sm capitalize truncate">
+                          <span className="font-extrabold text-black first-letter:uppercase">
                             {new Date(record.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
                           </span>
-                          <span className="text-[9px] sm:text-[10px] text-slate-400 flex items-center gap-1 truncate">
-                            {record.type === 'event' ? <Calendar size={10}/> : <BookOpen size={10}/>}
+                          <span className="text-xs text-slate-400 flex items-center gap-1 truncate">
+                            {record.type === 'event' ? <Calendar size={14} className="shrink-0"/> : <BookOpen size={14} className="shrink-0"/>}
                             {eventTitle}
                           </span>
                         </div>
                         
-                        <div className="flex gap-1 sm:gap-2 shrink-0">
+                        <div className="flex shrink-0 gap-4">
                           {record.type === 'class' ? (
                             <>
-                              <div className="flex flex-col items-center">
-                                <span className="text-[7px] font-bold text-slate-400 uppercase">Cat</span>
-                                <button 
-                                  disabled={!isEditing}
-                                  onClick={() => cycleStatus(i, 'catechism')}
-                                  className={`p-1.5 sm:p-2 rounded-lg text-[10px] font-bold transition-all ${record.catechism === 'present' ? 'bg-indigo-600 text-white shadow-md' : record.catechism === 'late' ? 'bg-amber-100 text-amber-700 border-2 border-amber-400' : 'bg-slate-100 text-slate-400'}`}
-                                >
-                                  {record.catechism === 'late' ? <Clock size={12}/> : <BookOpen size={12}/>}
-                                </button>
-                              </div>
-                              <div className="flex flex-col items-center">
-                                <span className="text-[7px] font-bold text-slate-400 uppercase">Misa</span>
-                                <button 
-                                  disabled={!isEditing}
-                                  onClick={() => cycleStatus(i, 'mass')}
-                                  className={`p-1.5 sm:p-2 rounded-lg text-[10px] font-bold transition-all ${record.mass === 'present' ? 'bg-amber-500 text-white shadow-md' : record.mass === 'late' ? 'bg-amber-100 text-amber-700 border-2 border-amber-400' : 'bg-slate-100 text-slate-400'}`}
-                                >
-                                  {record.mass === 'late' ? <Clock size={12}/> : <Church size={12}/>}
-                                </button>
-                              </div>
+                              <MarcaAsistencia
+                                compacta
+                                tipo="catequesis"
+                                estado={record.catechism ?? "absent"}
+                                disabled={!isEditing}
+                                onClick={() => cycleStatus(i, 'catechism')}
+                              />
+                              <MarcaAsistencia
+                                compacta
+                                tipo="misa"
+                                estado={record.mass ?? "absent"}
+                                disabled={!isEditing}
+                                onClick={() => cycleStatus(i, 'mass')}
+                              />
                             </>
                           ) : (
-                            <button 
+                            <MarcaAsistencia
+                              compacta
+                              tipo="evento"
+                              estado={record.status ?? "absent"}
+                              textos={{ present: "Sí", late: "Tarde", absent: "No" }}
                               disabled={!isEditing}
                               onClick={() => cycleStatus(i)}
-                              className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all ${
-                                record.status === "present"
-                                  ? "bg-green-600 text-white shadow-md"
-                                  : record.status === "late"
-                                    ? "bg-amber-100 text-amber-700 border-2 border-amber-400"
-                                    : "bg-slate-100 text-slate-400"
-                              }`}
-                            >
-                              {record.status === "present" ? <Check size={12}/> : record.status === "late" ? <Clock size={12}/> : <X size={12}/>}
-                              {record.status === "present" ? "SI" : record.status === "late" ? "TARDE" : "NO"}
-                            </button>
+                            />
                           )}
                         </div>
                       </div>
@@ -717,7 +695,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                   disabled={!isOnline}
                   className={`w-full py-3 font-bold rounded-2xl flex items-center justify-center gap-2 text-sm ${
                     isOnline
-                      ? "bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 transition-all"
+                      ? "bg-indigo-600 text-white hover:bg-neutral-800 transition-all"
                       : "bg-slate-200 text-slate-500 cursor-not-allowed"
                   }`}
                 ><Save size={18} /> {isAdding ? 'Inscribir' : 'Guardar'}

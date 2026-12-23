@@ -38,8 +38,8 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ isOnline }) => {
   };
 
   return (
-    <div className="max-w-md mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-slate-200 shadow-sm">
+    <div className="max-w-xl space-y-8">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl">
         <div className="flex items-center gap-4 mb-8">
           <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
             <Key size={24} />
@@ -52,30 +52,30 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ isOnline }) => {
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Nueva Contraseña
             </label>
             <input
               type="password"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full px-4 py-3 bg-white border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Confirmar Contraseña
             </label>
             <input
               type="password"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full px-4 py-3 bg-white border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
           <button
             onClick={() => void handleUpdatePassword()}
-            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg transition-all mt-4"
+            className="w-full py-4 bg-indigo-600 hover:bg-neutral-800 text-white font-bold rounded-2xl transition-all mt-4"
           >
             Actualizar Contraseña
           </button>

@@ -62,7 +62,7 @@ const AttachmentPicker: React.FC<{ files: File[]; onChange: (files: File[]) => v
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all flex items-center gap-1.5 disabled:opacity-50"
+          className="px-3 py-1.5 rounded-full text-xs font-bold border-2 border-black text-black hover:bg-cielo-tenue transition-all flex items-center gap-1.5 disabled:opacity-50"
         >
           <Paperclip size={14} /> Adjuntar archivos
         </button>

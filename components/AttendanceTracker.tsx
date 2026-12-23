@@ -1,16 +1,9 @@
 
 import React, { useState } from 'react';
-import { 
-  Check, 
-  X, 
-  Mail, 
-  Send,
-  MoreVertical,
-  Church,
-  BookOpen,
-  AlertTriangle,
-  Clock
-} from 'lucide-react';
+import { X, Mail, AlertTriangle } from 'lucide-react';
+import Banda from './ui/Banda';
+import MarcaAsistencia from './ui/MarcaAsistencia';
+import Retrato from './ui/Retrato';
 import { Student, getTodayStr, AttendanceStatus } from '../types';
 import { supabase } from "../src/lib/supabaseClient";
 
@@ -52,12 +45,6 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
     if (current === 'absent') return 'present';
     if (current === 'present') return 'late';
     return 'absent';
-  };
-
-  const getStatusStyle = (status: AttendanceStatus, activeColor: string) => {
-    if (status === 'present') return `${activeColor} text-white shadow-md`;
-    if (status === 'late') return `bg-amber-100 text-amber-700 border-2 border-amber-400`;
-    return 'bg-slate-100 text-slate-400 hover:bg-slate-200';
   };
 
   const sendStandardEmailOne = async () => {
@@ -138,34 +125,19 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
   if (!isClassDay) {
     return (
       <div className="flex flex-col items-center justify-center py-20 px-6 text-center animate-in fade-in duration-500">
-        <div className="w-16 h-16 lg:w-20 lg:h-20 bg-amber-100 text-amber-600 rounded-2xl lg:rounded-3xl flex items-center justify-center mb-6 shadow-sm">
+        <div className="w-16 h-16 lg:w-20 lg:h-20 bg-amber-100 text-amber-600 rounded-2xl lg:rounded-full flex items-center justify-center mb-6">
           <AlertTriangle size={32} />
         </div>
         <h2 className="text-xl lg:text-2xl font-bold text-slate-900">Hoy no es día de clase</h2>
         <p className="text-sm text-slate-500 mt-2 max-w-md">El registro de asistencia solo está disponible en días lectivos. Tan solo el coordinador/a puede modificar qué días son lectivos.</p>
-        <p className="text-indigo-600 font-semibold mt-4 text-sm lg:text-base capitalize">{todayPretty}</p>
+        <p className="text-indigo-600 font-semibold mt-4 text-sm lg:text-base first-letter:uppercase">{todayPretty}</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {warningMessage && (
-        <div className="mb-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
-          <span className="font-bold">Aviso:</span> {warningMessage}
-        </div>
-      )}
-      <div className="bg-gradient-to-r from-indigo-700 to-blue-600 rounded-2xl p-6 lg:p-8 text-white flex items-center justify-between shadow-lg">
-        <div>
-          <h2 className="text-xl lg:text-2xl font-bold flex items-center gap-2">
-            <Church size={24} className="shrink-0" />
-            Control Diario
-          </h2>
-          <p className="text-indigo-100 opacity-90 text-xs lg:text-sm mt-1 capitalize">
-            {todayPretty}
-          </p>
-        </div>
-      
+      <Banda titulo="Control Diario" subtitulo={todayPretty}>
         {(() => {
           const targets = students.filter(st => {
             const r = st.attendanceHistory.find(h => h.date === todayRaw);
@@ -186,30 +158,33 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
               onClick={() => {
                 setConfirmAll({ totalTargets: targets.length });
               }}
-              className={`font-bold text-[10px] sm:text-xs px-3 py-2 rounded-xl transition-colors border ${
-                isOnline
-                  ? "bg-white/15 hover:bg-white/25 border-white/20 text-white"
-                  : "bg-white/10 border-white/10 text-white/50 cursor-not-allowed"
-              }`}
+              className="boton"
             >
-              INFORMAR A TODOS LOS PADRES ({targets.length})
+              <Mail size={20} className="shrink-0" />
+              Informar a todos los padres ({targets.length})
             </button>
           );
         })()}
-      </div>
+      </Banda>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {warningMessage && (
+        <div className="p-4 rounded-2xl bg-llama-tenue text-black text-sm">
+          <span className="font-bold">Aviso:</span> {warningMessage}
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl overflow-hidden">
         <div className="w-full overflow-x-hidden">
           <table className="w-full text-left table-fixed">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-3 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest w-[40%] sm:w-[35%]">Alumno</th>
-                <th className="px-1 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Cat.</th>
-                <th className="px-1 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Misa</th>
-                <th className="px-2 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right w-10 sm:w-auto"></th>
+                <th className="px-3 lg:px-6 py-4 text-xs font-bold text-slate-500 w-[40%] sm:w-[35%]">Alumno</th>
+                <th className="px-1 lg:px-6 py-4 text-xs font-bold text-slate-500 text-center">Cat.</th>
+                <th className="px-1 lg:px-6 py-4 text-xs font-bold text-slate-500 text-center">Misa</th>
+                <th className="px-2 lg:px-6 py-4 text-xs font-bold text-slate-500 text-right w-12 sm:w-24"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="puntos-entre">
               {students.map(student => {
                 const record = student.attendanceHistory.find(h => h.date === todayRaw);
                 const statusCat = record?.catechism || 'absent';
@@ -220,39 +195,35 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                 return (
                   <tr key={student.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-3 lg:px-6 py-4">
-                      <div className="flex items-center gap-2 lg:gap-3">
-                        <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold overflow-hidden shrink-0 text-[10px] sm:text-sm">
-                          {student.photo ? <img src={student.photo} className="w-full h-full object-cover" /> : student.name[0]}
-                        </div>
+                      <div className="flex items-center gap-3">
+                        <Retrato
+                          nombre={student.name}
+                          foto={student.photo}
+                          className={`h-11 w-11 text-lg ${student.photo ? "" : "hidden sm:flex"}`}
+                        />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 text-[11px] sm:text-sm truncate">{student.name}</p>
-                          <p className="hidden sm:block text-[10px] text-slate-500 truncate">{student.school}</p>
+                          <p className="font-extrabold text-black leading-tight">{student.name}</p>
+                          <p className="text-xs text-suave truncate">{student.school}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-1 lg:px-6 py-4">
-                      <div className="flex justify-center">
-                        <button 
-                          onClick={() => onUpdate(student.id, 'catechism', cycleStatus(statusCat))}
-                          className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${getStatusStyle(statusCat, 'bg-indigo-600')}`}
-                        >
-                          {statusCat === 'late' ? <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                          <span className="text-[7px] sm:text-[8px] font-bold uppercase">{statusCat === 'absent' ? 'NO' : statusCat === 'present' ? 'SÍ' : 'T'}</span>
-                        </button>
-                      </div>
+                    <td className="px-0.5 lg:px-6 py-3 text-center">
+                      <MarcaAsistencia
+                        tipo="catequesis"
+                        estado={statusCat}
+                        nombre={student.name}
+                        onClick={() => onUpdate(student.id, 'catechism', cycleStatus(statusCat))}
+                      />
                     </td>
-                    <td className="px-1 lg:px-6 py-4">
-                      <div className="flex justify-center">
-                        <button 
-                          onClick={() => onUpdate(student.id, 'mass', cycleStatus(statusMass))}
-                          className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${getStatusStyle(statusMass, 'bg-amber-500')}`}
-                        >
-                          {statusMass === 'late' ? <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Church className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                          <span className="text-[7px] sm:text-[8px] font-bold uppercase">{statusMass === 'absent' ? 'NO' : statusMass === 'present' ? 'SÍ' : 'T'}</span>
-                        </button>
-                      </div>
+                    <td className="px-0.5 lg:px-6 py-3 text-center">
+                      <MarcaAsistencia
+                        tipo="misa"
+                        estado={statusMass}
+                        nombre={student.name}
+                        onClick={() => onUpdate(student.id, 'mass', cycleStatus(statusMass))}
+                      />
                     </td>
-                    <td className="px-2 lg:px-6 py-4 text-right">
+                    <td className="pl-0 pr-1.5 lg:px-6 py-3 text-right">
                       {showAviso && (
                         <button
                           disabled={!isOnline}
@@ -263,14 +234,11 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                             const absenceLabel = getAbsenceLabel(statusCat, statusMass);
                             setConfirmOne({ student, absenceLabel });
                           }}
-                          className={`p-1.5 rounded-lg transition-colors inline-flex items-center ${
-                            isOnline
-                              ? "text-indigo-600 hover:bg-indigo-50"
-                              : "text-slate-300 cursor-not-allowed"
-                          }`}
+                          className="inline-grid h-11 w-11 place-items-center rounded-full text-suave transition-colors hover:bg-cielo-suelo hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label={`Enviar aviso a los padres de ${student.name}`}
                           title={isOnline ? "Enviar aviso a los padres" : "Sin conexión"}
                         >
-                          <Mail size={16} />
+                          <Mail size={20} />
                         </button>
                       )}
                     </td>
@@ -301,11 +269,11 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
             </div>
 
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-              <button onClick={() => setConfirmOne(null)} className="px-6 py-2 rounded-xl text-slate-600 font-bold text-sm">Cancelar</button>
+              <button onClick={() => setConfirmOne(null)} className="min-h-11 px-6 py-2 rounded-full text-slate-600 font-bold text-sm">Cancelar</button>
               <button
                 onClick={() => void sendStandardEmailOne()}
                 disabled={isSendingOne || !isOnline}
-                className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold rounded-xl text-sm"
+                className="min-h-11 px-6 py-2 bg-indigo-600 hover:bg-neutral-800 disabled:opacity-60 text-white font-bold rounded-full text-sm"
               >
                 {isSendingOne ? "Enviando..." : "Enviar"}
               </button>
@@ -332,11 +300,11 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
             </div>
 
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-              <button onClick={() => setConfirmAll(null)} className="px-6 py-2 rounded-xl text-slate-600 font-bold text-sm">Cancelar</button>
+              <button onClick={() => setConfirmAll(null)} className="min-h-11 px-6 py-2 rounded-full text-slate-600 font-bold text-sm">Cancelar</button>
               <button
                 onClick={() => void sendStandardEmailAll()}
                 disabled={isSendingAll || confirmAll.totalTargets === 0 || !isOnline}
-                className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold rounded-xl text-sm"
+                className="min-h-11 px-6 py-2 bg-indigo-600 hover:bg-neutral-800 disabled:opacity-60 text-white font-bold rounded-full text-sm"
               >
                 {isSendingAll ? "Enviando..." : "Enviar a todos"}
               </button>

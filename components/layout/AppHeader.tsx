@@ -1,5 +1,5 @@
 import React from "react";
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { getViewTitle } from "../../src/app/viewTitles";
 import { Group, User } from "../../types";
 import { View } from "../../src/types/app";
@@ -12,7 +12,6 @@ interface AppHeaderProps {
   myGroups: Group[];
   activeGroupId: string | null;
   onChangeActiveGroup: (groupId: string | null) => void;
-  onOpenSidebar: () => void;
   isSearchView: boolean;
   searchQuery: string;
   onSearchChange: (value: string) => void;
@@ -29,7 +28,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   myGroups,
   activeGroupId,
   onChangeActiveGroup,
-  onOpenSidebar,
   isSearchView,
   searchQuery,
   onSearchChange,
@@ -43,75 +41,85 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const title =
     currentView === "students" ? currentGroupName || viewTitle : viewTitle;
 
+  const esResumen = currentView === "dashboard";
+  const selector =
+    "h-11 max-w-full rounded-full border-0 px-4 text-sm font-bold text-black cursor-pointer";
+
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 lg:px-8 py-3 lg:py-4 flex items-center justify-between min-h-[64px]">
-      <div className="flex items-center gap-3 lg:gap-4 flex-1 min-w-0">
-        <button
-          onClick={onOpenSidebar}
-          className="lg:hidden p-2 bg-slate-100 rounded-lg text-slate-600 hover:bg-slate-200 transition-colors shrink-0"
-        >
-          <Menu size={20} />
-        </button>
-
-        <h1 className="text-[15px] sm:text-lg lg:text-xl font-semibold text-slate-800 leading-tight line-clamp-2 max-h-[3rem]">
-          {title}
-        </h1>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {myGroups.length > 1 && (
-            <select
-              className="px-3 py-2 bg-slate-100 rounded-xl text-sm"
-              value={activeGroupId ?? ""}
-              onChange={(e) => onChangeActiveGroup(e.target.value || null)}
-            >
-              {myGroups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          )}
-
+    <header
+      className={`bg-cielo px-4 pt-5 lg:px-10 ${
+        esResumen
+          ? "sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,410px)] sm:gap-x-6"
+          : "pb-5"
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-2.5 sm:col-span-2">
+        {myGroups.length > 1 && (
           <select
-            className={`px-3 py-2 rounded-xl text-sm font-bold outline-none cursor-pointer border transition-colors ${
-              isCurrentAcademicYear
-                ? "bg-slate-100 border-transparent text-slate-700"
-                : "bg-amber-100 border-amber-300 text-amber-800"
-            }`}
-            value={selectedAcademicYear.key}
-            onChange={(e) => onChangeAcademicYear(e.target.value)}
-            title={
-              isCurrentAcademicYear
-                ? "Curso académico en curso"
-                : "Estás consultando un curso académico pasado"
-            }
+            aria-label="Grupo"
+            className={`${selector} bg-white`}
+            value={activeGroupId ?? ""}
+            onChange={(e) => onChangeActiveGroup(e.target.value || null)}
           >
-            {academicYears.map((year) => (
-              <option key={year.key} value={year.key}>
-                {year.label}
+            {myGroups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        )}
 
-      <div className="hidden sm:flex items-center gap-4 ml-4">
+        <select
+          aria-label="Curso académico"
+          className={`${selector} ${isCurrentAcademicYear ? "bg-white" : "bg-llama"}`}
+          value={selectedAcademicYear.key}
+          onChange={(e) => onChangeAcademicYear(e.target.value)}
+          title={
+            isCurrentAcademicYear
+              ? "Curso académico en curso"
+              : "Estás consultando un curso académico pasado"
+          }
+        >
+          {academicYears.map((year) => (
+            <option key={year.key} value={year.key}>
+              {year.label}
+            </option>
+          ))}
+        </select>
+
         {isSearchView && (
-          <div className="relative">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={18}
-            />
+          <label className="flex h-11 w-full items-center gap-2 rounded-full bg-white px-4 text-black focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-black sm:ml-auto sm:w-64">
+            <Search size={18} className="shrink-0" aria-hidden="true" />
             <input
               type="text"
               placeholder="Buscar..."
-              className="pl-10 pr-4 py-2 bg-slate-100 border-none rounded-full text-sm focus:ring-2 focus:ring-indigo-500 w-48 lg:w-64 transition-all"
+              aria-label="Buscar"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:outline-none placeholder:text-suave"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
             />
-          </div>
+          </label>
         )}
       </div>
+
+      {esResumen ? (
+        <>
+          <h1 className="self-end pt-5 text-[2.1rem] font-black leading-none tracking-[-0.01em] sm:pb-9 lg:text-[3.3rem]">
+            {title}
+          </h1>
+          <img
+            src="/marca/dibujo.svg"
+            alt=""
+            width={430}
+            height={215}
+            className="mx-auto mt-3 block w-full max-w-[340px] sm:mt-[-30px] sm:max-w-none"
+          />
+        </>
+      ) : (
+        <h1 className="pt-4 text-[1.9rem] font-black leading-[1.05] tracking-[-0.01em] lg:text-[2.5rem]">
+          {title}
+        </h1>
+      )}
     </header>
   );
 };

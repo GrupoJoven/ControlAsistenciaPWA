@@ -214,6 +214,35 @@ export const getNavigationSections = (user: User): NavigationSection[] => {
     .filter((section) => section.items.length > 0);
 };
 
+/**
+ * Los accesos de la barra inferior del móvil: hasta cuatro pantallas de las que
+ * el usuario ya tiene en su menú, con un nombre que quepa. Las de "Mi Grupo"
+ * van primero; quien no las tiene (comunión y postcomunión) ve las de su
+ * equipo.
+ */
+const QUICK_ACCESS: { view: View; label: string; monitorsOnly?: boolean }[] = [
+  { view: "dashboard", label: "Resumen" },
+  { view: "attendance", label: "Pasar Lista" },
+  { view: "students", label: "Catecúmenos" },
+  { view: "incidents", label: "Incidencias" },
+  { view: "catechist-attendance", label: "Asistencia", monitorsOnly: true },
+  { view: "catechists", label: "Monitores", monitorsOnly: true },
+  { view: "agenda", label: "Reuniones", monitorsOnly: true },
+];
+
+export const getQuickAccess = (
+  user: User
+): { view: View; label: string; icon: LucideIcon }[] => {
+  const items = getNavigationSections(user).flatMap((section) => section.items);
+  const isMonitorUser = isMonitorStageUser(user);
+
+  return QUICK_ACCESS.flatMap(({ view, label, monitorsOnly }) => {
+    if (monitorsOnly && !isMonitorUser) return [];
+    const item = items.find((i) => i.view === view);
+    return item ? [{ view, label, icon: item.icon }] : [];
+  });
+};
+
 /** ¿Puede este usuario abrir esta pantalla? Se usa al volver del menú. */
 export const canSeeView = (user: User, view: View): boolean =>
   getNavigationSections(user).some((section) =>

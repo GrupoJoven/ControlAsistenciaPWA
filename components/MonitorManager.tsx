@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import Retrato from "./ui/Retrato";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -65,10 +66,11 @@ interface MonitorManagerProps {
   onResetPassword: (profileId: string, password: string) => Promise<void>;
 }
 
-const rateColor = (rate: number): string => {
-  if (rate >= 80) return "text-green-600 bg-green-50";
-  if (rate >= 60) return "text-amber-600 bg-amber-50";
-  return "text-red-600 bg-red-50";
+// Los monitores tienen sus propios cortes: 80 y 60, no los de los niños.
+const rateColor = (rate: number): { texto: string; anillo: string } => {
+  if (rate >= 80) return { texto: "text-olivo-tinta", anillo: "#47702b" };
+  if (rate >= 60) return { texto: "text-llama-tinta", anillo: "#f5bd2b" };
+  return { texto: "text-baja", anillo: "#b3261e" };
 };
 
 const formatDay = (date: string) =>
@@ -368,7 +370,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
   const isFormOpen = isAdding || !!selected;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6">
       {notice && (
         <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-green-800 text-sm flex items-center gap-2">
           <Check size={16} />
@@ -376,7 +378,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
         </div>
       )}
 
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="p-3 bg-violet-50 text-violet-600 rounded-xl shrink-0">
             <Users size={24} />
@@ -395,7 +397,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
         <button
           onClick={openAdd}
           disabled={!isOnline}
-          className="px-4 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          className="min-h-11 px-4 py-2.5 bg-violet-600 text-white rounded-full text-sm font-bold hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <UserPlus size={18} />
           Añadir monitor
@@ -417,7 +419,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
               {visibleMonitors.map((monitor) => {
                 const rate = rateOf(monitor);
 
@@ -425,35 +427,35 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   <button
                     key={monitor.id}
                     onClick={() => openDetail(monitor)}
-                    className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-violet-300 hover:shadow-md transition-all text-left flex items-center gap-4"
+                    className="bg-white p-4 rounded-2xl transition-shadow hover:ring-2 hover:ring-black text-left flex items-center gap-4"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-violet-50 flex items-center justify-center font-bold text-violet-700 overflow-hidden shrink-0">
-                      {monitor.photo ? (
-                        <img src={monitor.photo} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        monitor.name.charAt(0) || "?"
-                      )}
-                    </div>
+                    <Retrato
+                      nombre={monitor.name}
+                      foto={monitor.photo}
+                      tasa={rate}
+                      color={rateColor(rate).anillo}
+                      className="h-[84px] w-[84px] text-[1.7rem]"
+                    />
 
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-slate-800 text-sm truncate">{monitor.name}</p>
+                      <p className="text-lg font-extrabold leading-tight text-black">{monitor.name}</p>
                       <p className="text-xs text-slate-400 truncate">
                         {monitor.email || "Sin correo"}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         {monitor.role === "coordinator" && (
-                          <span className="px-2 py-0.5 rounded-full bg-violet-50 text-[9px] font-bold uppercase tracking-wide text-violet-600">
+                          <span className="px-2 py-0.5 rounded-full bg-violet-50 text-xs font-bold text-violet-600">
                             Coordinador
                           </span>
                         )}
                         {monitor.profileId && (
-                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-[9px] font-bold uppercase tracking-wide text-indigo-600 flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-bold text-indigo-600 flex items-center gap-1">
                             <BadgeCheck size={10} />
                             Con acceso
                           </span>
                         )}
                         {!monitor.active && (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[9px] font-bold uppercase tracking-wide text-slate-500">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-xs font-bold text-slate-500">
                             Inactivo
                           </span>
                         )}
@@ -461,11 +463,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${rateColor(rate)}`}
-                      >
-                        {rate}%
-                      </span>
+                      <span className={`text-lg font-extrabold ${rateColor(rate).texto}`}>{rate}%</span>
                       <ChevronRight size={18} className="text-slate-300" />
                     </div>
                   </button>
@@ -477,24 +475,24 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
       )}
 
       {isFormOpen && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               <div className="relative">
-                <div className="w-14 h-14 rounded-2xl bg-violet-50 flex items-center justify-center font-bold text-violet-700 text-xl overflow-hidden">
-                  {selected?.photo ? (
-                    <img src={selected.photo} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    name.charAt(0) || "?"
-                  )}
-                </div>
+                <Retrato
+                  nombre={name}
+                  foto={selected?.photo}
+                  tasa={selected ? rateOf(selected) : undefined}
+                  color={selected ? rateColor(rateOf(selected)).anillo : undefined}
+                  className="h-[84px] w-[84px] text-[1.7rem]"
+                />
 
                 {selected && (
                   <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={!isOnline}
                     title="Cambiar foto"
-                    className="absolute -bottom-1 -right-1 p-1.5 bg-white border border-slate-200 rounded-full text-slate-500 hover:text-violet-600 shadow-sm disabled:opacity-50"
+                    className="absolute -bottom-1 -right-1 p-1.5 bg-white border border-slate-200 rounded-full text-slate-500 hover:text-violet-600 disabled:opacity-50"
                   >
                     <Camera size={12} />
                   </button>
@@ -532,7 +530,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
           <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Nombre
                   {isAdding && <span className="text-violet-600 ml-1">*</span>}
                 </label>
@@ -543,13 +541,13 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value.toUpperCase())}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
                   placeholder="NOMBRE Y APELLIDOS"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   <Mail size={12} className="inline mr-1" />
                   Correo
                   {isAdding && <span className="text-violet-600 ml-1">*</span>}
@@ -558,11 +556,11 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
                   placeholder={isAdding ? "nombre@correo.es" : "opcional"}
                 />
                 {isAdding && !!email.trim() && !isValidEmail(email) && (
-                  <p className="text-[11px] text-red-500 mt-1">
+                  <p className="text-xs text-red-500 mt-1">
                     Ese correo no tiene buena pinta: revísalo.
                   </p>
                 )}
@@ -570,7 +568,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  <label className="block text-xs font-bold text-slate-500 mb-1.5">
                     <Phone size={12} className="inline mr-1" />
                     Teléfono
                   </label>
@@ -578,13 +576,13 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
                     placeholder="opcional"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                  <label className="block text-xs font-bold text-slate-500 mb-1.5">
                     <Calendar size={12} className="inline mr-1" />
                     Cumpleaños
                     {isAdding && <span className="text-violet-600 ml-1">*</span>}
@@ -593,20 +591,20 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                     type="date"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Etapa
                 </label>
                 {canMoveStage ? (
                   <select
                     value={formStage}
                     onChange={(e) => setFormStage(e.target.value as MonitorStage)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
                   >
                     {MONITOR_STAGES.map((s) => (
                       <option key={s} value={s}>
@@ -623,14 +621,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Notas
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500 resize-none"
                   placeholder="opcional"
                 />
               </div>
@@ -661,7 +659,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       ? "El nombre, el correo y el cumpleaños son obligatorios"
                       : undefined
                   }
-                  className="flex-1 py-3 px-4 bg-violet-600 text-white font-bold rounded-xl hover:bg-violet-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="flex-1 py-3 min-h-11 px-4 bg-violet-600 text-white font-bold rounded-full hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <Save size={18} />
                   {isAdding ? "Añadir" : "Guardar"}
@@ -671,7 +669,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   <button
                     onClick={() => setMonitorToDelete(selected)}
                     disabled={!isOnline}
-                    className="py-3 px-4 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="py-3 min-h-11 px-4 bg-red-50 text-red-600 font-bold rounded-full hover:bg-red-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <Trash2 size={18} />
                     Eliminar
@@ -704,7 +702,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+                      <h3 className="text-xs font-bold text-slate-500">
                         Acceso a la app
                       </h3>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -723,7 +721,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                     </div>
 
                     {selected.profileId && (
-                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-indigo-50 text-[9px] font-bold uppercase tracking-wide text-indigo-600 flex items-center gap-1">
+                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-bold text-indigo-600 flex items-center gap-1">
                         <BadgeCheck size={10} />
                         Con acceso
                       </span>
@@ -740,7 +738,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                         setIsAccessOpen(true);
                       }}
                       disabled={!isOnline}
-                      className="w-full px-3 py-2 rounded-xl border border-dashed border-indigo-200 text-indigo-700 text-sm font-bold hover:bg-indigo-50 flex items-center justify-center gap-2 disabled:opacity-40"
+                      className="w-full px-3 py-2 rounded-full border border-dashed border-indigo-200 text-indigo-700 text-sm font-bold hover:bg-indigo-50 flex items-center justify-center gap-2 disabled:opacity-40"
                     >
                       <KeyRound size={16} />
                       {selected.profileId ? "Restablecer contraseña" : "Crear usuario de la app"}
@@ -752,7 +750,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                           type="email"
                           placeholder="Correo de acceso"
                           autoComplete="off"
-                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                          className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                           value={accessEmail}
                           onChange={(e) => setAccessEmail(e.target.value)}
                         />
@@ -766,7 +764,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                             : "Contraseña inicial (mínimo 6)"
                         }
                         autoComplete="off"
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+                        className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
                         value={accessPassword}
                         onChange={(e) => setAccessPassword(e.target.value)}
                       />
@@ -776,7 +774,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                           type="button"
                           onClick={() => resetAccessForm(selected)}
                           disabled={isSaving}
-                          className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50"
+                          className="flex-1 px-3 py-2 rounded-full border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50"
                         >
                           Cancelar
                         </button>
@@ -792,14 +790,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                             !isOnline ||
                             (selected.profileId ? accessPassword.length < 6 : !canGrantAccess)
                           }
-                          className="flex-1 px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+                          className="flex-1 px-3 py-2 rounded-full bg-indigo-600 text-white text-sm font-bold hover:bg-neutral-800 disabled:bg-slate-200 disabled:text-slate-500"
                         >
                           {selected.profileId ? "Cambiar" : "Crear usuario"}
                         </button>
                       </div>
 
                       {!selected.profileId && (
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
+                        <p className="text-xs text-slate-500 leading-relaxed">
                           Se le crea un perfil de {STAGE_LABELS[selected.stage].toLowerCase()} con
                           el nombre y el cumpleaños de su ficha. Verá el resumen, el calendario de
                           actividades y las reuniones, pero no coordinará nada. Su asistencia se
@@ -812,15 +810,15 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
                 <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+                  <h3 className="text-xs font-bold text-slate-500">
                     Histórico · {academicYear.label}
                   </h3>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     Se edita en Asistencia Monitores
                   </span>
                 </div>
 
-                <div className="max-h-[28rem] overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
+                <div className="max-h-[28rem] overflow-y-auto rounded-xl border border-slate-100 puntos-entre">
                   {history.length === 0 && (
                     <p className="px-4 py-8 text-xs text-slate-400 text-center">
                       Todavía no hay {config.dayLabelPlural} ni{" "}
@@ -834,14 +832,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       className="px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-700 capitalize">
+                        <p className="text-sm font-semibold text-slate-700 first-letter:uppercase">
                           {row.label}
                         </p>
                         <p className="text-xs text-slate-400 truncate">{row.detail}</p>
                       </div>
 
                       <span
-                        className={`px-2 py-1 rounded-lg text-[10px] font-bold shrink-0 ${
+                        className={`px-2 py-1 rounded-lg text-xs font-bold shrink-0 ${
                           row.weight >= 1
                             ? "bg-green-50 text-green-600"
                             : row.weight > 0
@@ -907,14 +905,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={() => setMonitorToDelete(null)}
-                className="order-2 sm:order-1 flex-1 py-3 px-4 bg-slate-100 text-slate-600 font-bold rounded-2xl hover:bg-slate-200 transition-colors"
+                className="order-2 sm:order-1 flex-1 py-3 min-h-11 px-4 bg-slate-100 text-slate-600 font-bold rounded-full hover:bg-slate-200 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmDelete}
                 disabled={isSaving}
-                className="order-1 sm:order-2 flex-1 py-3 px-4 bg-red-600 text-white font-bold rounded-2xl hover:bg-red-700 transition-colors disabled:opacity-50"
+                className="order-1 sm:order-2 flex-1 py-3 min-h-11 px-4 bg-red-600 text-white font-bold rounded-full hover:bg-red-700 transition-colors disabled:opacity-50"
               >
                 Eliminar
               </button>

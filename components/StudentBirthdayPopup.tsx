@@ -79,7 +79,7 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
 
       {/* modal */}
       <div className="absolute inset-0 flex items-center justify-center p-4">
-        <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
           {/* header */}
           <div className="p-6 sm:p-7 border-b border-slate-100 flex items-start justify-between gap-4">
             <div className="flex items-start gap-4">
@@ -112,7 +112,7 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
 
           {/* body */}
           <div className="p-6 sm:p-7">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
+            <p className="text-xs font-bold text-slate-500 mb-3">
               Cumpleañeros
             </p>
 
@@ -144,7 +144,7 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={onClose}
-                className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg transition-colors"
+                className="min-h-11 px-5 py-3 rounded-full bg-indigo-600 hover:bg-neutral-800 text-white font-bold transition-colors"
               >
                 Cerrar
               </button>

@@ -134,7 +134,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-4 shrink-0">
           <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <UserPlus size={22} className="text-indigo-600" />
@@ -154,7 +154,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
         <div className="px-6 py-6 space-y-6 overflow-y-auto">
           {/* --- Nombre --- */}
           <div>
-            <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+            <label className="text-xs font-bold text-slate-500">
               Nombre del grupo
             </label>
             <input
@@ -162,10 +162,10 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={`${validPrefixes[0]} (A)`}
-              className={`mt-2 w-full px-4 py-3 border rounded-2xl text-sm font-semibold outline-none focus:ring-2 ${
+              className={`mt-2 w-full px-4 py-3 border-2 rounded-xl text-sm font-semibold focus:ring-2 ${
                 nameError
                   ? "border-red-300 focus:ring-red-400"
-                  : "border-slate-200 focus:ring-indigo-500"
+                  : "border-campo focus:ring-indigo-500"
               }`}
             />
             {nameError ? (
@@ -179,11 +179,11 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
 
           {/* --- Catequistas --- */}
           <div>
-            <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+            <label className="text-xs font-bold text-slate-500">
               Catequistas asignados ({selectedCatechistIds.length})
             </label>
 
-            <div className="mt-2 border border-slate-200 rounded-2xl max-h-44 overflow-y-auto divide-y divide-slate-100">
+            <div className="mt-2 border border-slate-200 rounded-2xl max-h-44 overflow-y-auto puntos-entre">
               {catechists.length === 0 && (
                 <p className="px-4 py-3 text-sm text-slate-500">No hay catequistas disponibles.</p>
               )}
@@ -220,7 +220,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
           {/* --- Fichero --- */}
           <div>
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+              <label className="text-xs font-bold text-slate-500">
                 Fichero de alumnos
               </label>
 
@@ -316,7 +316,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
             type="button"
             onClick={onClose}
             disabled={isCreating}
-            className="px-5 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-50"
+            className="min-h-11 px-5 py-3 rounded-full border-2 border-black bg-white text-black font-bold hover:bg-cielo-tenue disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -325,14 +325,14 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
             type="button"
             onClick={() => void handleCreate()}
             disabled={!canCreate}
-            className={`px-6 py-3 rounded-2xl font-extrabold flex items-center justify-center gap-2 ${
+            className={`min-h-11 px-6 py-3 rounded-full font-extrabold flex items-center justify-center gap-2 ${
               canCreate
-                ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                ? "bg-indigo-600 text-white hover:bg-neutral-800"
                 : "bg-slate-200 text-slate-500 cursor-not-allowed"
             }`}
           >
             {isCreating && <Loader2 size={16} className="animate-spin" />}
-            {isCreating ? "Creando..." : "CREAR"}
+            {isCreating ? "Creando..." : "Crear"}
           </button>
         </div>
       </div>

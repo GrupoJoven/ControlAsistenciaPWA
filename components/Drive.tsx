@@ -469,8 +469,8 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
 
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-slate-200 shadow-sm">
+    <div className="max-w-5xl space-y-6">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl">
         <div className="flex items-center gap-4 mb-6">
           <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
             <HardDrive size={24} />
@@ -525,10 +525,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
               type="button"
               onClick={() => void handleLink()}
               disabled={linking || !isOnline}
-              className={`inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              className={`inline-flex items-center gap-2 min-h-11 px-4 py-3 rounded-full text-sm font-bold transition-all ${
                 linking || !isOnline
                   ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                  : "bg-indigo-600 text-white hover:bg-indigo-700"
+                  : "bg-indigo-600 text-white hover:bg-neutral-800"
               }`}
             >
               <LinkIcon size={16} />
@@ -559,7 +559,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
                     placeholder="Buscar en el índice de Drive"
-                    className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm text-slate-800"
+                    className="w-full pl-10 pr-4 py-2 rounded-xl border-2 border-campo text-sm text-slate-800"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         void handleIndexedSearch();
@@ -574,10 +574,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                   type="button"
                   onClick={() => void handleIndexedSearch()}
                   disabled={searching || !isOnline}
-                  className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                  className={`min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                     searching || !isOnline
                       ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                      : "bg-indigo-600 text-white hover:bg-indigo-700"
+                      : "bg-indigo-600 text-white hover:bg-neutral-800"
                   }`}
                 >
                   {searching ? "Buscando..." : "Buscar"}
@@ -588,7 +588,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     type="button"
                     onClick={handleClearSearch}
                     disabled={searching}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                   >
                     <X size={16} />
                     Limpiar
@@ -608,7 +608,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     type="button"
                     onClick={() => void handleGoToRoot()}
                     disabled={loadingFiles}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                   >
                     Drive
                   </button>
@@ -624,7 +624,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                           setFolderStack(newStack);
                           void loadFiles(folder.id);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                        className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                       >
                         {folder.name}
                       </button>
@@ -636,7 +636,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                       type="button"
                       onClick={() => void handleGoBackOneLevel()}
                       disabled={loadingFiles}
-                      className="ml-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:text-slate-400"
+                      className="ml-2 px-3 py-1.5 rounded-full bg-white border-2 border-black text-black hover:bg-cielo-tenue disabled:text-slate-400"
                     >
                       Subir un nivel
                     </button>
@@ -655,10 +655,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                       type="button"
                       onClick={() => setShowCreateFolderInput((v) => !v)}
                       disabled={creatingFolder || uploading || syncingDrive || indexingDrive || !isOnline}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                      className={`inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                         creatingFolder || uploading || syncingDrive || indexingDrive || !isOnline
                           ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                          : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                          : "bg-cielo-tenue text-black hover:bg-cielo"
                       }`}
                     >
                       <FolderPlus size={16} />
@@ -666,10 +666,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     </button>
                     <label
                       htmlFor={fileInputId}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                      className={`inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                         uploading || creatingFolder || syncingDrive || indexingDrive || !isOnline
                           ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                          : "bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+                          : "bg-indigo-600 text-white hover:bg-neutral-800 cursor-pointer"
                       }`}
                     >
                       <Upload size={16} />
@@ -692,7 +692,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                       type="button"
                       onClick={() => void loadFiles(currentFolderId)}
                       disabled={loadingFiles || uploading || creatingFolder || syncingDrive || indexingDrive || !isOnline}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                      className={`inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                         loadingFiles || uploading || creatingFolder || syncingDrive || indexingDrive || !isOnline
                           ? "bg-slate-200 text-slate-500 cursor-not-allowed"
                           : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -712,7 +712,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
                         placeholder="Nombre de la nueva carpeta"
-                        className="flex-1 min-w-[240px] px-4 py-2 rounded-xl border border-slate-300 text-sm text-slate-800"
+                        className="flex-1 min-w-[240px] px-4 py-2 rounded-xl border-2 border-campo text-sm text-slate-800"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             void handleCreateFolder();
@@ -728,10 +728,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                         type="button"
                         onClick={() => void handleCreateFolder()}
                         disabled={creatingFolder}
-                        className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                        className={`min-h-11 px-4 py-2 rounded-full text-sm font-bold transition-all ${
                           creatingFolder
                             ? "bg-slate-200 text-slate-500 cursor-not-allowed"
-                            : "bg-indigo-600 text-white hover:bg-indigo-700"
+                            : "bg-indigo-600 text-white hover:bg-neutral-800"
                         }`}
                       >
                         {creatingFolder ? "Creando..." : "Crear"}
@@ -744,7 +744,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                           setNewFolderName("");
                         }}
                         disabled={creatingFolder}
-                        className="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                        className="min-h-11 px-4 py-2 rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                       >
                         Cancelar
                       </button>
@@ -766,12 +766,12 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
   
                 {items.length > 0 && (
                   <div className="overflow-hidden rounded-2xl border border-slate-200">
-                    <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500">
                       <div className="col-span-11">Nombre</div>
                       
                     </div>
   
-                    <div className="divide-y divide-slate-200">
+                    <div className="puntos-entre">
                       {items.map((item) => {
                         const isFolder = item.mimeType === GOOGLE_FOLDER_MIME;
                         const canRename = !!item.capabilities?.canRename;
@@ -792,7 +792,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                         type="text"
                                         value={editingName}
                                         onChange={(e) => setEditingName(e.target.value)}
-                                        className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800"
+                                        className="w-full min-w-0 px-3 py-2 rounded-xl border-2 border-campo text-sm font-semibold text-slate-800"
                                         autoFocus
                                         onKeyDown={(e) => {
                                           if (e.key === "Enter") {
@@ -806,7 +806,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                         type="button"
                                         onClick={() => void handleConfirmRename(item)}
                                         disabled={renaming}
-                                        className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:bg-slate-300"
+                                        className="px-3 py-2 rounded-full bg-indigo-600 text-white text-xs font-bold hover:bg-neutral-800 disabled:bg-slate-300"
                                       >
                                         OK
                                       </button>
@@ -814,7 +814,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                         type="button"
                                         onClick={handleCancelRename}
                                         disabled={renaming}
-                                        className="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                                        className="px-3 py-2 rounded-full bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                                       >
                                         Cancelar
                                       </button>
@@ -889,12 +889,12 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
   
                 {searchResults.length > 0 && (
                   <div className="overflow-hidden rounded-2xl border border-slate-200">
-                    <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500">
                       <div className="col-span-5">Nombre</div>
                       <div className="col-span-7">Ruta</div>
                     </div>
   
-                    <div className="divide-y divide-slate-200">
+                    <div className="puntos-entre">
                       {searchResults.map((item) => {
                         const isFolder = item.is_folder;
                         const icon = getFileIcon(item);

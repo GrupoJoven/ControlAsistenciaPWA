@@ -11,6 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.95.3",
     "dompurify": "^3.4.16",
     "lucide-react": "^0.563.0",

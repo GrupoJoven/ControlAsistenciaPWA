@@ -1,10 +1,14 @@
+@import "@fontsource/alegreya-sans/latin-400.css";
+@import "@fontsource/alegreya-sans/latin-500.css";
+@import "@fontsource/alegreya-sans/latin-700.css";
+@import "@fontsource/alegreya-sans/latin-800.css";
+@import "@fontsource/alegreya-sans/latin-900.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Helvetica, Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -17,8 +21,11 @@ body,
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: theme("colors.cielo.suelo");
+  color: #262626;
+  font-weight: 500;
+  /* Números alineados: la letra trae por defecto los de estilo antiguo. */
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 button,
@@ -26,4 +33,62 @@ input,
 select,
 textarea {
   font: inherit;
+  font-variant-numeric: inherit;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: #000;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid #000;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* La línea de puntos del círculo del logo, que separa filas y secciones. */
+  .puntos-arriba {
+    border-top: 3px dotted theme("colors.linea");
+  }
+
+  .puntos-entre > * + * {
+    border-top: 3px dotted theme("colors.linea");
+  }
+
+  /* Botones de la app. */
+  .boton,
+  .boton-principal {
+    @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-extrabold leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .boton {
+    @apply bg-white text-black hover:bg-cielo-tenue;
+    box-shadow: inset 0 0 0 2px #000;
+  }
+
+  .boton-principal {
+    @apply bg-black text-white hover:bg-neutral-800;
+  }
+}
+
+/* Un diálogo a pantalla completa dentro de un `space-y-*` heredaba su margen y
+   dejaba una rendija arriba. */
+.fixed.inset-0 {
+  margin-top: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,6 +1,7 @@
 // components/IncidentsManager.tsx
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Filter, X, AlertTriangle } from "lucide-react";
+import Banda from "./ui/Banda";
+import { Plus, Trash2, X, AlertTriangle } from "lucide-react";
 import { Group, Student, User } from "../types";
 import {
   avisosDeAlta,
@@ -358,55 +359,36 @@ const IncidentsManager: React.FC<Props> = ({
   const groupFilterDisabled = !isCoordinator;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-4 justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
-              <Filter size={20} />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">Incidencias</h2>
-          </div>
-          <p className="text-sm text-slate-500 mt-1">{headerSubtitle}</p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={clearFilters}
-            className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50"
-          >
+      <Banda subtitulo={headerSubtitle}>
+          <button onClick={clearFilters} className="boton">
             Limpiar filtros
           </button>
 
           <button
             onClick={openCreate}
             disabled={!canOpenCreate || !isOnline}
-            className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 ${
-              canOpenCreate && isOnline
-                ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                : "bg-slate-200 text-slate-500 cursor-not-allowed"
-            }`}
+            className="boton-principal"
           >
             <Plus size={18} />
             Nueva incidencia
           </button>
-        </div>
-      </div>
+      </Banda>
 
       {/* Filtros */}
-      <div className="bg-white border border-slate-200 rounded-3xl shadow-sm p-4 lg:p-6">
+      <div className="bg-white rounded-3xl p-4 lg:p-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Grupo (solo coordinator) */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Grupo
             </label>
             <select
-              className={`w-full px-4 py-3 rounded-2xl border text-sm ${
+              className={`w-full px-4 py-3 rounded-xl border-2 text-sm ${
                 groupFilterDisabled
-                  ? "bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed"
-                  : "bg-white border-slate-200"
+                  ? "bg-white border-campo text-slate-500 cursor-not-allowed"
+                  : "bg-white border-campo"
               }`}
               value={isCoordinator ? filterGroupId : (activeGroupId ?? "")}
               onChange={(e) => setFilterGroupId(e.target.value)}
@@ -423,11 +405,11 @@ const IncidentsManager: React.FC<Props> = ({
 
           {/* Alumno */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Alumno
             </label>
             <select
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm"
+              className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
               value={filterStudentId}
               onChange={(e) => setFilterStudentId(e.target.value)}
             >
@@ -442,11 +424,11 @@ const IncidentsManager: React.FC<Props> = ({
 
           {/* Catequista */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
               Catequista
             </label>
             <select
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm"
+              className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
               value={filterProfileId}
               onChange={(e) => setFilterProfileId(e.target.value)}
             >
@@ -471,9 +453,9 @@ const IncidentsManager: React.FC<Props> = ({
       </div>
 
       {/* Lista */}
-      <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div className="text-sm font-bold text-slate-800">
+      <div className="bg-white rounded-3xl overflow-hidden">
+        <div className="px-5 pt-5 pb-2 lg:px-7 flex flex-wrap items-baseline justify-between gap-x-4">
+          <div className="text-lg font-extrabold text-black">
             {loading ? "Cargando..." : `Resultados: ${rows.length}`}
           </div>
           <div className="text-xs text-slate-500">
@@ -486,7 +468,7 @@ const IncidentsManager: React.FC<Props> = ({
             No hay incidencias con los filtros actuales.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="puntos-entre">
             {rows.map((r) => {
               const studentName = nombreDelAlumno(r, studentsById);
 
@@ -497,20 +479,20 @@ const IncidentsManager: React.FC<Props> = ({
               const reporterName = r.reporter?.name ?? "—";
 
               return (
-                <div key={r.incident_id} className="p-5 hover:bg-slate-50">
+                <div key={r.incident_id} className="px-5 py-[18px] lg:px-7">
                   <div className="flex flex-col lg:flex-row lg:items-start gap-4 justify-between">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">{studentName}</span>
+                        <span className="mr-1 text-lg font-extrabold text-black">{studentName}</span>
                         {groupName && (
-                          <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">
+                          <span className="text-xs font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">
                             {groupName}
                           </span>
                         )}
-                        <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-700">
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-700">
                           {soloElDia(r.incident_date)}
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-500">
+                        <span className="text-xs font-semibold text-slate-500">
                           Registrado: {soloElDia(r.registration_date)}
                         </span>
                       </div>
@@ -519,7 +501,7 @@ const IncidentsManager: React.FC<Props> = ({
                         Registrado por: <span className="font-semibold text-slate-700">{reporterName}</span>
                       </div>
 
-                      <div className="mt-2 text-sm text-slate-800 whitespace-pre-wrap">
+                      <div className="pt-1 max-w-[68ch] text-base text-black whitespace-pre-wrap">
                         {r.description}
                       </div>
                     </div>
@@ -528,7 +510,7 @@ const IncidentsManager: React.FC<Props> = ({
                       {puedeBorrar(r, currentUser) && (
                         <button
                           onClick={() => void deleteIncident(r)}
-                          className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 flex items-center gap-2"
+                          className="px-3 py-2 rounded-full bg-white border-2 border-black text-black text-sm font-semibold hover:bg-cielo-tenue flex items-center gap-2"
                         >
                           <Trash2 size={16} />
                           Eliminar
@@ -551,7 +533,7 @@ const IncidentsManager: React.FC<Props> = ({
             onClick={() => setIsCreateOpen(false)}
           />
           <div className="absolute inset-x-0 top-10 mx-auto max-w-xl px-4">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
               <div className="p-5 border-b border-slate-100 flex items-center justify-between">
                 <div>
                   <div className="text-lg font-bold text-slate-900">Nueva incidencia</div>
@@ -569,11 +551,11 @@ const IncidentsManager: React.FC<Props> = ({
 
               <div className="p-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
                     Alumno
                   </label>
                   <select
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm"
+                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
                     value={newStudentId}
                     onChange={(e) => setNewStudentId(e.target.value)}
                   >
@@ -589,23 +571,23 @@ const IncidentsManager: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
                     Fecha de la incidencia
                   </label>
                   <input
                     type="date"
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm"
+                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
                     value={newIncidentDate}
                     onChange={(e) => setNewIncidentDate(e.target.value)}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
                     Descripción
                   </label>
                   <textarea
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm min-h-[120px]"
+                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm min-h-[120px]"
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     placeholder="Describe brevemente la incidencia..."
@@ -624,15 +606,15 @@ const IncidentsManager: React.FC<Props> = ({
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     onClick={() => setIsCreateOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+                    className="min-h-11 px-4 py-2 rounded-full bg-white border-2 border-black text-black text-sm font-semibold hover:bg-cielo-tenue"
                   >
                     Cancelar
                   </button>
                   <button
                     onClick={() => void createIncident()}
                     disabled={loading}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold ${
-                      loading ? "bg-slate-200 text-slate-500 cursor-not-allowed" : "bg-indigo-600 text-white hover:bg-indigo-700"
+                    className={`min-h-11 px-4 py-2 rounded-full text-sm font-bold ${
+                      loading ? "bg-slate-200 text-slate-500 cursor-not-allowed" : "bg-indigo-600 text-white hover:bg-neutral-800"
                     }`}
                   >
                     Guardar

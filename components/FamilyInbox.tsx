@@ -681,12 +681,12 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
   return (
     <div ref={topRef} className="space-y-6 scroll-mt-24">
       {/* Cuenta */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex items-start gap-3">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
           <Inbox size={20} />
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Buzón de</p>
+          <p className="text-xs font-bold text-slate-400">Buzón de</p>
           <p className="font-bold text-slate-800 truncate">{accountEmail}</p>
           <p className="text-xs text-slate-500 mt-1">
             Abrir un correo aquí no lo marca como leído en Gmail: hazlo con el botón del propio correo. Desde la app
@@ -704,7 +704,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
 
       {/* Carpeta y búsqueda */}
       {openUid === null && !isComposing && (
-        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex gap-2">
               {(["inbox", "sent"] as Folder[]).map((f) => {
@@ -717,7 +717,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                     aria-pressed={active}
                     className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${
                       active
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                        ? "bg-indigo-600 text-white border-indigo-600"
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
@@ -725,7 +725,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                     {f === "inbox" ? "Recibidos" : "Enviados"}
                     {f === "inbox" && !!inboxBadge && (
                       <span
-                        className={`ml-0.5 px-1.5 rounded-full text-[10px] ${
+                        className={`ml-0.5 px-1.5 rounded-full text-xs ${
                           active ? "bg-white/20 text-white" : "bg-indigo-50 text-indigo-700"
                         }`}
                       >
@@ -751,7 +751,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                 type="button"
                 onClick={openCompose}
                 disabled={!isOnline}
-                className="p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm flex items-center gap-1.5 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+                className="p-2 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white hover:bg-neutral-800 flex items-center gap-1.5 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
                 aria-label="Redactar"
                 title="Redactar un correo nuevo"
               >
@@ -765,7 +765,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                className="w-full pl-9 pr-9 py-2 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+                className="w-full pl-9 pr-9 py-2 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
                 value={queryInput}
                 maxLength={200}
                 onChange={(e) => setQueryInput(e.target.value)}
@@ -786,7 +786,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
             <button
               type="submit"
               disabled={!isOnline}
-              className="px-4 py-2 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+              className="min-h-11 px-4 py-2 rounded-full font-bold text-sm bg-indigo-600 text-white hover:bg-neutral-800 disabled:bg-slate-200 disabled:text-slate-500"
             >
               Buscar
             </button>
@@ -807,7 +807,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                         type="button"
                         onClick={() => changeInboxTab(key)}
                         aria-pressed={active}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${
                           active
                             ? "bg-indigo-50 text-indigo-700 border-indigo-200"
                             : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -816,7 +816,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                         <Icon size={14} />
                         {label}
                         {!!count && (
-                          <span className="px-1.5 rounded-full text-[10px] bg-indigo-600 text-white">{count}</span>
+                          <span className="px-1.5 rounded-full text-xs bg-indigo-600 text-white">{count}</span>
                         )}
                       </button>
                     );
@@ -833,7 +833,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                 aria-pressed={unreadOnly}
                 className={`w-fit px-3 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${
                   unreadOnly
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -861,7 +861,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
 
       {/* Lista */}
       {openUid === null && !isComposing && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl overflow-hidden">
           {listError && (
             <div className="m-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 space-y-1">
               <p className="font-bold flex items-center gap-2">
@@ -888,7 +888,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
           )}
 
           {list && list.messages.length > 0 && (
-            <ul className={`divide-y divide-slate-100 ${isListLoading ? "opacity-60" : ""}`}>
+            <ul className={`puntos-entre ${isListLoading ? "opacity-60" : ""}`}>
               {list.messages.map((m) => {
                 const who =
                   folder === "sent"
@@ -965,13 +965,13 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
 
       {/* Mensaje */}
       {openUid !== null && (
-        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
           <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={closeMessage}
               disabled={isReplying}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1.5 disabled:opacity-40"
+              className="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1.5 disabled:opacity-40"
             >
               <ArrowLeft size={14} /> {folder === "inbox" ? "Recibidos" : "Enviados"}
             </button>
@@ -981,7 +981,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                 type="button"
                 onClick={() => void handleToggleSeen()}
                 disabled={isMarking || !isOnline}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-1.5 rounded-full text-xs font-bold border-2 border-black text-black hover:bg-cielo-tenue transition-all flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isMarking ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -1035,7 +1035,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                       type="button"
                       onClick={() => void handleDownload(att)}
                       disabled={!!downloadingPart || !isOnline}
-                      className="max-w-full px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 disabled:opacity-60"
+                      className="max-w-full px-3 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 disabled:opacity-60"
                       title={`Descargar ${att.filename}`}
                     >
                       {downloadingPart === att.part ? (
@@ -1096,7 +1096,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                         setReplySentTo(null);
                       }}
                       disabled={!isOnline}
-                      className="px-4 py-2.5 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 shadow-md flex items-center gap-2 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+                      className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-indigo-600 text-white hover:bg-neutral-800 flex items-center gap-2 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
                     >
                       <Reply size={16} /> Responder
                     </button>
@@ -1106,11 +1106,11 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                         <div className="p-3 rounded-xl bg-slate-50 min-w-0">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Desde</p>
+                          <p className="text-xs font-bold text-slate-400">Desde</p>
                           <p className="font-bold text-slate-800 truncate">{accountEmail}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50 min-w-0">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Para</p>
+                          <p className="text-xs font-bold text-slate-400">Para</p>
                           <p className="font-bold text-slate-800 truncate" title={addressFull(message.reply_to)}>
                             {addressFull(message.reply_to)}
                           </p>
@@ -1118,7 +1118,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                       </div>
 
                       <textarea
-                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm min-h-[180px] resize-y"
+                        className="w-full px-4 py-3 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm min-h-[180px] resize-y"
                         value={replyBody}
                         maxLength={MAX_BODY_LENGTH}
                         onChange={(e) => setReplyBody(e.target.value)}
@@ -1146,7 +1146,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                             setReplyError(null);
                           }}
                           disabled={isReplying}
-                          className="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                          className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50"
                         >
                           Cancelar
                         </button>
@@ -1154,9 +1154,9 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
                           type="button"
                           onClick={() => void handleReply()}
                           disabled={isReplying || !replyBody.trim() || !isOnline}
-                          className={`px-4 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 ${
+                          className={`min-h-11 px-4 py-2.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 ${
                             !isReplying && replyBody.trim() && isOnline
-                              ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-md"
+                              ? "bg-indigo-600 text-white hover:bg-neutral-800"
                               : "bg-slate-200 text-slate-500 cursor-not-allowed"
                           }`}
                         >
@@ -1175,7 +1175,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
 
       {/* Correo nuevo */}
       {isComposing && (
-        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
               <SquarePen size={18} className="text-indigo-600" /> Nuevo correo
@@ -1192,17 +1192,17 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 min-w-0 text-sm">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Desde</p>
+            <p className="text-xs font-bold text-slate-400">Desde</p>
             <p className="font-bold text-slate-800 truncate">{accountEmail}</p>
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Para</label>
+            <label className="text-xs font-bold text-slate-400 ml-1">Para</label>
             <input
               type="text"
               inputMode="email"
               autoComplete="off"
-              className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+              className="w-full px-4 py-2 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
               value={composeTo}
               onChange={(e) => setComposeTo(e.target.value)}
               ref={composeToRef}
@@ -1243,9 +1243,9 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Asunto</label>
+            <label className="text-xs font-bold text-slate-400 ml-1">Asunto</label>
             <input
-              className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+              className="w-full px-4 py-2 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
               value={composeSubject}
               maxLength={MAX_SUBJECT_LENGTH}
               onChange={(e) => setComposeSubject(e.target.value)}
@@ -1253,9 +1253,9 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Mensaje</label>
+            <label className="text-xs font-bold text-slate-400 ml-1">Mensaje</label>
             <textarea
-              className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm min-h-[220px] resize-y"
+              className="w-full px-4 py-3 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm min-h-[220px] resize-y"
               value={composeBody}
               maxLength={MAX_BODY_LENGTH}
               onChange={(e) => setComposeBody(e.target.value)}
@@ -1281,7 +1281,7 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
               type="button"
               onClick={discardCompose}
               disabled={isSending}
-              className="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+              className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50"
             >
               Descartar
             </button>
@@ -1289,9 +1289,9 @@ const FamilyInbox: React.FC<FamilyInboxProps> = ({ currentUser, isOnline, mailbo
               type="button"
               onClick={() => void handleSend()}
               disabled={!canSend}
-              className={`px-4 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 ${
+              className={`min-h-11 px-4 py-2.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 ${
                 canSend
-                  ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-md"
+                  ? "bg-indigo-600 text-white hover:bg-neutral-800"
                   : "bg-slate-200 text-slate-500 cursor-not-allowed"
               }`}
             >

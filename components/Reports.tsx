@@ -413,8 +413,8 @@ const Reports: React.FC<ReportsProps> = ({
   }, [groups]);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+    <div className="space-y-8">
+      <div className="bg-white p-6 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="flex gap-4 items-center">
           <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
             {reportType === "students" ? <Users size={24} /> : <Briefcase size={24} />}
@@ -440,7 +440,7 @@ const Reports: React.FC<ReportsProps> = ({
                 }}
                 className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
                   reportType === "students"
-                    ? "bg-indigo-600 text-white shadow-md"
+                    ? "bg-indigo-600 text-white"
                     : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                 }`}
               >
@@ -458,7 +458,7 @@ const Reports: React.FC<ReportsProps> = ({
                   }}
                   className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
                     reportType === "catechists"
-                      ? "bg-indigo-600 text-white shadow-md"
+                      ? "bg-indigo-600 text-white"
                       : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                   }`}
                 >
@@ -473,7 +473,7 @@ const Reports: React.FC<ReportsProps> = ({
           {canSelectGroup && (
             <div className="relative">
               <select
-                className="appearance-none pl-4 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-600 outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                className="appearance-none pl-4 pr-10 py-2 bg-white border-2 border-campo rounded-xl text-sm font-medium text-slate-600 focus:ring-2 focus:ring-indigo-500 transition-all"
                 value={
                   target.scope === "all_students"
                     ? "all_students"
@@ -505,7 +505,7 @@ const Reports: React.FC<ReportsProps> = ({
 
           <button
             onClick={handleDownloadCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 font-bold rounded-xl transition-all text-sm shadow-sm"
+            className="flex items-center gap-2 min-h-11 px-4 py-2 bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 font-bold rounded-full transition-all text-sm"
           >
             <Download size={18} />
             Descargar CSV
@@ -520,7 +520,7 @@ const Reports: React.FC<ReportsProps> = ({
               isLocked ||
               (target.scope === "group" && !target.scopeId)
             }
-            className="flex items-center gap-2 px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-indigo-100 disabled:opacity-50 text-sm"
+            className="flex items-center gap-2 min-h-11 px-6 py-2 bg-indigo-600 hover:bg-neutral-800 text-white font-bold rounded-full transition-all disabled:opacity-50 text-sm"
             title={
               !isOnline
                 ? "No hay conexión."
@@ -561,9 +561,9 @@ const Reports: React.FC<ReportsProps> = ({
         </div>
       )}
       {report ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
-            <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div className="bg-white p-8 rounded-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-10">
                 <FileText size={120} />
               </div>
@@ -590,7 +590,7 @@ const Reports: React.FC<ReportsProps> = ({
               </p>
             </div>
 
-            <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-8 rounded-2xl">
               <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2 mb-6">
                 <Lightbulb className="text-amber-500" size={20} />
                 Recomendaciones Estratégicas
@@ -602,7 +602,7 @@ const Reports: React.FC<ReportsProps> = ({
                     key={i}
                     className="p-4 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-4 hover:border-indigo-100 transition-colors"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       {i + 1}
                     </div>
                     <p className="text-sm text-slate-700 leading-snug">{rec}</p>
@@ -621,21 +621,21 @@ const Reports: React.FC<ReportsProps> = ({
           </div>
 
           <div className="space-y-6">
-            <div className="bg-indigo-700 p-6 rounded-2xl text-white shadow-xl">
+            <div className="bg-cielo p-6 rounded-2xl text-black">
               <h4 className="font-bold text-lg mb-2">Sobre este informe</h4>
-              <p className="text-indigo-100 text-sm leading-relaxed mb-4">
+              <p className="text-sm leading-relaxed mb-4">
                 Este análisis se guarda en la plataforma para que puedas consultarlo durante todo el
                 mes sin volver a consumir cuota de IA.
               </p>
 
-              <div className="bg-white/10 p-3 rounded-xl border border-white/20">
+              <div className="bg-white p-3 rounded-xl">
                 <p className="text-xs italic">
                   "Formar personas libres, cristianas y con criterios responsables."
                 </p>
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-6 rounded-2xl">
               <div className="text-sm text-slate-700">
                 <div className="font-bold mb-2">Estado</div>
                 <ul className="space-y-1">
@@ -662,8 +662,8 @@ const Reports: React.FC<ReportsProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-slate-100 rounded-3xl border-2 border-dashed border-slate-200 py-32 flex flex-col items-center text-center">
-          <div className="w-20 h-20 bg-indigo-50 text-indigo-200 rounded-full flex items-center justify-center mb-6">
+        <div className="bg-white rounded-3xl py-24 px-6 flex flex-col items-center text-center">
+          <div className="w-20 h-20 bg-cielo-tenue text-cielo-tinta rounded-full flex items-center justify-center mb-6">
             <Sparkles size={40} />
           </div>
 

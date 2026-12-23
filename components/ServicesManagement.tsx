@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Retrato from "./ui/Retrato";
 import { Student } from "../types";
 import {
   NOMBRES,
@@ -24,9 +25,9 @@ type Props = {
  * `serviciosDeMisaMapeo`; esto es solo cómo se pintan, que es de la pantalla.
  */
 const COLOR: Record<TipoDeServicio, string> = {
-  B: "bg-amber-700 text-white border-amber-700", // marrón
-  L: "bg-yellow-400 text-slate-900 border-yellow-500", // amarillo
-  P: "bg-emerald-600 text-white border-emerald-600", // verde
+  B: "bg-olivo text-white",
+  L: "bg-olivo text-white",
+  P: "bg-olivo text-white",
 };
 
 // `label` es lo que se pinta, la inicial. `nombre` es lo que se lee al pasar
@@ -39,7 +40,7 @@ const SERVICES = TIPOS.map((key) => ({
 }));
 
 function offClasses() {
-  return "bg-slate-100 text-slate-400 border-slate-200";
+  return "border-[3px] border-dotted border-punto bg-white text-suave";
 }
 
 const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMessage, warningType, isOnline }) => {
@@ -144,14 +145,14 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="max-w-3xl space-y-6">
       <WarningBox />
       {!isOnline && (
         <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
           <span className="font-bold">Modo sin conexión:</span> puedes consultar los alumnos, pero no modificar los servicios de misa hasta que vuelva internet.
         </div>
       )}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+      <div className="bg-white p-6 rounded-3xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Servicios de misa</h2>
@@ -164,7 +165,7 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
 
       <div className="space-y-3">
         {students.length === 0 && !warningMessage && (
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm text-slate-600">
+          <div className="bg-white p-6 rounded-3xl text-slate-600">
             No hay catecúmenos para mostrar.
           </div>
         )}
@@ -175,24 +176,18 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
           return (
             <div
               key={st.id}
-              className={`bg-white rounded-3xl border border-slate-200 shadow-sm transition-all ${
+              className={`bg-white rounded-3xl transition-all ${
                 expanded ? "p-6" : "p-4 hover:bg-slate-50 cursor-pointer"
               }`}
               onClick={() => setExpandedStudentId(prev => (prev === st.id ? null : st.id))}
             >
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center overflow-hidden shrink-0">
-                  {st.photo ? (
-                    <img src={st.photo} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-slate-600 font-bold">{(st.name?.[0] ?? "?").toUpperCase()}</span>
-                  )}
-                </div>
+                <Retrato nombre={(st.name ?? "").toUpperCase()} foto={st.photo} />
 
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-slate-900 truncate">{st.name}</p>
+                  <p className="font-extrabold leading-tight text-black">{st.name}</p>
                   <p className="text-xs text-slate-500">
-                    {expanded ? "Pulsa los cuadrados para marcar o desmarcar" : "Pulsa para gestionar"}
+                    {expanded ? "Pulsa los círculos para marcar o desmarcar" : "Pulsa para gestionar"}
                   </p>
                 </div>
 
@@ -220,9 +215,9 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
                       }}
                       disabled={!isOnline || !clickable || !!togglingKey}
                       className={[
-                        "w-11 h-11 rounded-xl border font-bold flex items-center justify-center transition-all select-none",
+                        "w-[52px] h-[52px] rounded-full text-lg font-extrabold flex items-center justify-center transition-transform select-none",
                         on ? svc.onClasses : offClasses(),
-                        isOnline && clickable ? "hover:scale-[1.02]" : "opacity-80 cursor-default",
+                        isOnline && clickable ? "active:scale-90" : "cursor-default",
                         !isOnline ? "opacity-60" : "",
                         busy ? "opacity-60" : "",
                       ].join(" ")}

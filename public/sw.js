@@ -1,8 +1,11 @@
-const CACHE_NAME = "control-asistencia-v2";
+const CACHE_NAME = "control-asistencia-v3";
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
-  "/icons/icon-512.png"
+  "/icons/icon-512.png",
+  "/marca/sello.svg",
+  "/marca/dibujo.svg",
+  "/marca/logo.svg"
 ];
 
 // Recursos estáticos que sí tiene sentido cachear

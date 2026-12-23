@@ -318,12 +318,12 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
   return (
     <div className="space-y-6">
       {/* Remitente */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex items-start gap-3">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
           <Mail size={20} />
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Se enviará desde</p>
+          <p className="text-xs font-bold text-slate-400">Se enviará desde</p>
           <p className="font-bold text-slate-800 truncate">{senderEmail}</p>
           <p className="text-xs text-slate-500 mt-1">
             Se envía en copia oculta (CCO): ninguna familia ve las direcciones de las demás.
@@ -332,7 +332,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
       </div>
 
       {/* Grupos */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-bold text-slate-800 flex items-center gap-2">
             <Users size={18} className="text-indigo-600" /> Destinatarios
@@ -341,7 +341,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
             <button
               type="button"
               onClick={() => setSection(allowedGroups.map((g) => g.id), !allSelected)}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all"
+              className="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all"
             >
               {allSelected ? "Quitar todos" : "Todos los grupos"}
             </button>
@@ -359,14 +359,14 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
           return (
             <div key={section.stage ?? "none"} className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-xs font-bold text-slate-400">
                   {section.label}
                 </span>
                 {sections.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setSection(ids, !sectionAll)}
-                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800"
                   >
                     {sectionAll ? "Quitar" : "Seleccionar todos"}
                   </button>
@@ -383,7 +383,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                       aria-pressed={active}
                       className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
                         active
-                          ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                          ? "bg-indigo-600 text-white border-indigo-600"
                           : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                       }`}
                     >
@@ -413,11 +413,11 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
       </div>
 
       {/* Mensaje */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
         <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Asunto</label>
+          <label className="text-xs font-bold text-slate-400 ml-1">Asunto</label>
           <input
-            className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+            className="w-full px-4 py-2 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
             value={subject}
             maxLength={MAX_SUBJECT_LENGTH}
             onChange={(e) => setSubject(e.target.value)}
@@ -425,9 +425,9 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
           />
         </div>
         <div>
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Mensaje</label>
+          <label className="text-xs font-bold text-slate-400 ml-1">Mensaje</label>
           <textarea
-            className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm min-h-[220px] resize-y"
+            className="w-full px-4 py-3 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm min-h-[220px] resize-y"
             value={body}
             maxLength={MAX_BODY_LENGTH}
             onChange={(e) => setBody(e.target.value)}
@@ -446,7 +446,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
           disabled={!isOnline || isPreviewLoading || effectiveSelected.length === 0}
           className={`w-full py-3 font-bold rounded-2xl flex items-center justify-center gap-2 text-sm transition-all ${
             isOnline && effectiveSelected.length > 0 && !isPreviewLoading
-              ? "bg-indigo-600 text-white shadow-lg hover:bg-indigo-700"
+              ? "bg-indigo-600 text-white hover:bg-neutral-800"
               : "bg-slate-200 text-slate-500 cursor-not-allowed"
           }`}
         >
@@ -475,11 +475,11 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div className="p-3 rounded-xl bg-slate-50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Desde</p>
+                      <p className="text-xs font-bold text-slate-400">Desde</p>
                       <p className="font-bold text-slate-800 truncate">{preview.from}</p>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Para</p>
+                      <p className="text-xs font-bold text-slate-400">Para</p>
                       <p className="font-bold text-slate-800">
                         {preview.total} {preview.total === 1 ? "familia" : "familias"}
                       </p>
@@ -526,7 +526,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                   )}
 
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                    <p className="text-xs font-bold text-slate-400 mb-1">
                       Asunto: <span className="normal-case text-slate-700">{subject}</span>
                     </p>
                     <iframe
@@ -603,16 +603,16 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                 <>
                   <button
                     onClick={closeModal}
-                    className="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200"
                   >
                     Volver a editar
                   </button>
                   <button
                     onClick={() => void handleSend()}
                     disabled={preview.total === 0}
-                    className={`px-4 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 ${
+                    className={`min-h-11 px-4 py-2.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 ${
                       preview.total > 0
-                        ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-md"
+                        ? "bg-indigo-600 text-white hover:bg-neutral-800"
                         : "bg-slate-200 text-slate-500 cursor-not-allowed"
                     }`}
                   >
@@ -626,7 +626,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
               {progress?.done && (
                 <button
                   onClick={closeModal}
-                  className="px-4 py-2.5 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700"
+                  className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-indigo-600 text-white hover:bg-neutral-800"
                 >
                   Cerrar
                 </button>

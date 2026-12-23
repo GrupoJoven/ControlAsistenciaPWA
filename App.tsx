@@ -97,7 +97,6 @@ import {
   Bell,
   BellOff,
   Loader2,
-  Search,
   X
 } from 'lucide-react';
 import { Student, AttendanceRecord, User, Group, ParishEvent, getTodayStr, AttendanceStatus, CatechistAttendanceRecord } from './types';
@@ -170,6 +169,7 @@ import MonitorDashboard from './components/MonitorDashboard';
 import type { NewCoordinatorInput } from './components/StageCoordinatorsManager';
 import AppSidebar from "./components/layout/AppSidebar";
 import AppHeader from "./components/layout/AppHeader";
+import AppTabBar from "./components/layout/AppTabBar";
 
 
 import {
@@ -1484,9 +1484,9 @@ const App: React.FC = () => {
             key={stage}
             type="button"
             onClick={() => setCalendarStage(stage)}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`min-h-11 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all ${
               selected === stage
-                ? "bg-indigo-600 text-white shadow-md"
+                ? "bg-indigo-600 text-white"
                 : "bg-white border border-slate-200 text-slate-500 hover:bg-slate-50"
             }`}
           >
@@ -1515,9 +1515,9 @@ const App: React.FC = () => {
           key={key}
           type="button"
           onClick={() => setTeamTab(key)}
-          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+          className={`min-h-11 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all ${
             teamTab === key
-              ? "bg-violet-600 text-white shadow-md"
+              ? "bg-violet-600 text-white"
               : "bg-white border border-slate-200 text-slate-500 hover:bg-slate-50"
           }`}
         >
@@ -2288,7 +2288,7 @@ const App: React.FC = () => {
     !dismissedPushBanner;
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden relative">
+    <div className="flex h-dvh bg-cielo-suelo overflow-hidden relative">
       {showBirthdayPopup && (
         <BirthdayPopup
           currentUser={currentUser}
@@ -2321,25 +2321,12 @@ const App: React.FC = () => {
           void handleLogout();
         }}
       />
-      <main className="flex-1 overflow-y-auto w-full">
-        <AppHeader
-          currentView={currentView}
-          currentGroupName={currentGroupName}
-          myGroups={myGroups}
-          activeGroupId={activeGroupId}
-          onChangeActiveGroup={setActiveGroupId}
-          onOpenSidebar={() => setIsSidebarOpen(true)}
-          isSearchView={isSearchView}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          academicYears={availableAcademicYears}
-          selectedAcademicYear={selectedAcademicYear}
-          onChangeAcademicYear={setSelectedAcademicYearKey}
-          isCurrentAcademicYear={isCurrentAcademicYear}
-          currentUser={currentUserWithStages ?? currentUser}
-        />
+      <main className="flex-1 min-w-0 overflow-y-auto pb-24 lg:pb-8">
+        {/* Los avisos van por encima de la cabecera, sobre su mismo azul: así la
+            franja no se corta y cada pantalla puede prolongarla con sus botones. */}
+        <div className="flow-root bg-cielo">
         {showPushBanner && (
-          <div className="mx-4 mt-4 lg:mx-8 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-900 shadow-sm">
+          <div className="mx-4 mt-4 lg:mx-10 rounded-2xl bg-white px-4 py-3 text-indigo-900">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <BellOff size={18} className="mt-0.5 shrink-0" />
@@ -2357,7 +2344,7 @@ const App: React.FC = () => {
                   onClick={() => {
                     void handleEnablePushFromBanner();
                   }}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition-colors"
+                  className="min-h-11 px-4 py-2 rounded-full bg-indigo-600 text-white text-sm font-bold hover:bg-neutral-800 transition-colors"
                 >
                   Activar
                 </button>
@@ -2365,7 +2352,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDismissedPushBanner(true)}
-                  className="p-2 rounded-xl text-indigo-500 hover:bg-indigo-100 transition-colors"
+                  className="grid h-11 w-11 place-items-center rounded-full text-black hover:bg-cielo-tenue transition-colors"
                   aria-label="Cerrar aviso de notificaciones"
                 >
                   <X size={18} />
@@ -2377,7 +2364,7 @@ const App: React.FC = () => {
 
 
         {!isOnline && (
-          <div className="mx-4 mt-4 lg:mx-8 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 shadow-sm">
+          <div className="mx-4 mt-4 lg:mx-10 rounded-2xl bg-amber-50 px-4 py-3 text-amber-900">
             <div className="flex items-start gap-3">
               <TriangleAlert size={18} className="mt-0.5 shrink-0" />
               <div className="text-sm">
@@ -2393,7 +2380,7 @@ const App: React.FC = () => {
         {/* La asistencia de cada curso se pide al cambiar de curso, así que
             hay un momento en que lo que se ve es del curso anterior. */}
         {isLoadingAttendance && (
-          <div className="mx-4 mt-4 lg:mx-8 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-900 shadow-sm flex items-center gap-3">
+          <div className="mx-4 mt-4 lg:mx-10 rounded-2xl bg-white px-4 py-3 text-indigo-900 flex items-center gap-3">
             <Loader2 size={18} className="animate-spin shrink-0" />
             <p className="text-sm font-semibold">
               Cargando la asistencia del {selectedAcademicYear.label}...
@@ -2402,7 +2389,7 @@ const App: React.FC = () => {
         )}
 
         {!isCurrentAcademicYear && (
-          <div className="mx-4 mt-4 lg:mx-8 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 shadow-sm">
+          <div className="mx-4 mt-4 lg:mx-10 rounded-2xl bg-amber-50 px-4 py-3 text-amber-900">
             <div className="flex items-start gap-3">
               <TriangleAlert size={18} className="mt-0.5 shrink-0" />
               <div className="text-sm">
@@ -2420,6 +2407,23 @@ const App: React.FC = () => {
             </div>
           </div>
         )}
+        </div>
+
+        <AppHeader
+          currentView={currentView}
+          currentGroupName={currentGroupName}
+          myGroups={myGroups}
+          activeGroupId={activeGroupId}
+          onChangeActiveGroup={setActiveGroupId}
+          isSearchView={isSearchView}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          academicYears={availableAcademicYears}
+          selectedAcademicYear={selectedAcademicYear}
+          onChangeAcademicYear={setSelectedAcademicYearKey}
+          isCurrentAcademicYear={isCurrentAcademicYear}
+          currentUser={currentUserWithStages ?? currentUser}
+        />
 
         {/* La puerta de los permisos de pantalla.
 
@@ -2435,14 +2439,7 @@ const App: React.FC = () => {
             cuando a alguien le cambian el papel o la etapa mientras está
             dentro. */}
         {canSeeView(currentUser, currentView) && (
-          <div className="p-4 lg:p-8">
-          {isSearchView && (
-            <div className="sm:hidden mb-6 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input type="text" placeholder="Buscar..." className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-            </div>
-          )}
-
+          <div className="p-4 lg:px-10 lg:py-8">
           {currentView === 'dashboard' && (
             isMonitorUser ? (
               <MonitorDashboard
@@ -2862,6 +2859,12 @@ const App: React.FC = () => {
           </div>
         )}
       </main>
+      <AppTabBar
+        currentUser={currentUserWithStages ?? currentUser}
+        currentView={currentView}
+        onNavigate={navigateTo}
+        onOpenSidebar={() => setIsSidebarOpen(true)}
+      />
     </div>
   );
 };

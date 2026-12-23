@@ -106,7 +106,7 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border-2 border-red-300 overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border-2 border-campo border-red-300 overflow-hidden max-h-[90vh] flex flex-col">
         <div className="px-6 py-5 bg-red-600 text-white flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
             <AlertTriangle size={28} className="shrink-0 mt-0.5" />
@@ -212,7 +212,7 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
                 type="button"
                 onClick={() => void handleDownload()}
                 disabled={isRunning || isDownloading}
-                className={`mt-4 w-full px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${
+                className={`mt-4 w-full min-h-11 px-5 py-3 rounded-full font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${
                   hasDownloaded
                     ? "bg-white text-amber-800 border-2 border-amber-400"
                     : "bg-amber-500 text-white hover:bg-amber-600"
@@ -263,7 +263,7 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={!backupReady || isRunning}
-            className={`order-2 sm:order-1 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors flex items-center justify-center gap-2 ${
+            className={`order-2 sm:order-1 min-h-11 px-4 py-2.5 rounded-full text-sm font-semibold border transition-colors flex items-center justify-center gap-2 ${
               backupReady && !isRunning
                 ? "bg-white text-red-700 border-red-300 hover:bg-red-50"
                 : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
@@ -280,7 +280,7 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
             onClick={onClose}
             disabled={isRunning}
             autoFocus
-            className="order-3 px-8 py-4 rounded-2xl bg-slate-800 text-white font-extrabold text-base hover:bg-slate-900 shadow-lg disabled:opacity-50 sm:min-w-[200px]"
+            className="order-3 px-8 py-4 rounded-2xl bg-slate-800 text-white font-extrabold text-base hover:bg-slate-900 disabled:opacity-50 sm:min-w-[200px]"
           >
             Cancelar
           </button>

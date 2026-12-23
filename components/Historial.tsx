@@ -1,13 +1,8 @@
 import React, { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  BookOpen,
-  CalendarDays,
-  ChevronLeft,
-  Church,
-  Clock,
-  Filter,
-} from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, Filter } from "lucide-react";
+import Banda from "./ui/Banda";
+import MarcaAsistencia from "./ui/MarcaAsistencia";
+import Retrato from "./ui/Retrato";
 import { AttendanceRecord, AttendanceStatus, Group, Student, getTodayStr } from "../types";
 import { AcademicYear, getAcademicYearState } from "../src/utils/academicYear";
 import AttendanceDownloadButton from "./AttendanceDownloadButton";
@@ -89,13 +84,6 @@ const Historial: React.FC<HistorialProps> = ({
     return "absent";
   };
 
-  const getStatusStyle = (status: AttendanceStatus, activeColor: string) => {
-    if (status === "present") return `${activeColor} text-white shadow-md`;
-    if (status === "late")
-      return `bg-amber-100 text-amber-700 border-2 border-amber-400`;
-    return "bg-slate-100 text-slate-400 hover:bg-slate-200";
-  };
-
   const hasParticipationOnDay = (student: Student, day: string) => {
     const record = student.attendanceHistory?.find((record) => record.date === day);
 
@@ -153,50 +141,35 @@ const Historial: React.FC<HistorialProps> = ({
   if (!selectedDate) {
     return (
       <div className="space-y-6">
-        {warningMessage && (
-          <div className="mb-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
-            <span className="font-bold">Aviso:</span> {warningMessage}
-          </div>
-        )}
-
-        <div className="bg-gradient-to-r from-indigo-700 to-blue-600 rounded-2xl p-6 lg:p-8 text-white shadow-lg">
-          <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
-            <div>
+        <Banda
+          titulo={
+            <>
               {onParentBack && (
                 <button
                   onClick={onParentBack}
-                  className="mb-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 transition-colors"
+                  className="boton mb-4 flex"
                 >
-                  <ChevronLeft size={16} />
+                  <ChevronLeft size={18} />
                   {parentBackLabel ?? "Volver"}
                 </button>
               )}
-
-              <h2 className="text-xl lg:text-2xl font-bold flex items-center gap-2">
-                <CalendarDays size={24} className="shrink-0" />
-                Histórico de asistencia
-              </h2>
-
-              <p className="text-indigo-100 opacity-90 text-xs lg:text-sm mt-1">
-                Aquí puedes revisar días lectivos anteriores y reabrir su
-                asistencia.
-              </p>
-
-              {parentLabel && (
-                <p className="text-white text-xs lg:text-sm font-bold mt-3">
-                  Grupo: {parentLabel}
-                </p>
-              )}
-            </div>
+              {/* Dentro de un grupo la cabecera dice otra cosa; si no, ya es este título. */}
+              {parentLabel && "Histórico de asistencia"}
+            </>
+          }
+          subtitulo={
+            <>
+              Aquí puedes revisar días lectivos anteriores y reabrir su asistencia.
+              {parentLabel && <span className="mt-1 block font-bold">Grupo: {parentLabel}</span>}
+            </>
+          }
+        >
             {!hasNoGroupAssigned && (
-              <div className="flex flex-wrap items-center gap-2">
+              <>
                 <button
                   onClick={() => setShowOnlySuspicious((prev) => !prev)}
-                  className={`font-bold text-[11px] sm:text-xs px-4 py-2 rounded-xl transition-colors border flex items-center gap-2 ${
-                    showOnlySuspicious
-                      ? "bg-white text-indigo-700 border-white"
-                      : "bg-white/15 hover:bg-white/25 border-white/20 text-white"
-                  }`}
+                  aria-pressed={showOnlySuspicious}
+                  className={showOnlySuspicious ? "boton-principal" : "boton"}
                 >
                   <Filter size={16} />
                   {showOnlySuspicious
@@ -216,14 +189,19 @@ const Historial: React.FC<HistorialProps> = ({
                   scopeLabel={parentLabel ?? scopeLabel}
                   variant="onDark"
                 />
-              </div>
+              </>
             )}
-          </div>
-        </div>
+        </Banda>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-4 lg:px-6 py-4 border-b border-slate-200 bg-slate-50">
-            <p className="text-sm text-slate-600">
+        {warningMessage && (
+          <div className="p-4 rounded-2xl bg-llama-tenue text-black text-sm">
+            <span className="font-bold">Aviso:</span> {warningMessage}
+          </div>
+        )}
+
+        <div className="bg-white rounded-2xl overflow-hidden">
+          <div className="px-4 lg:px-6 pt-5 pb-3">
+            <p className="max-w-[70ch] text-sm text-suave">
               Un día se considera sospechoso cuando es lectivo, ya ha pasado y
               ningún catecúmeno tiene registrada participación en esa fecha.
               Tener solo ausencias también cuenta como día sospechoso.
@@ -249,7 +227,7 @@ const Historial: React.FC<HistorialProps> = ({
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="puntos-entre">
               {visibleDays.map((day) => {
                 const isSuspicious = suspiciousDays.has(day);
                 const isToday = day === todayRaw;
@@ -262,7 +240,7 @@ const Historial: React.FC<HistorialProps> = ({
                   >
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-900 capitalize">
+                        <p className="font-extrabold text-black first-letter:uppercase">
                           {formatPrettyDate(day)}
                         </p>
                         <p className="text-xs text-slate-500 mt-1">{day}</p>
@@ -270,13 +248,13 @@ const Historial: React.FC<HistorialProps> = ({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {isToday && (
-                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
                             Hoy
                           </span>
                         )}
 
                         {isSuspicious && (
-                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 flex items-center gap-1">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 flex items-center gap-1">
                             <AlertTriangle size={12} />
                             Sospechoso
                           </span>
@@ -295,33 +273,18 @@ const Historial: React.FC<HistorialProps> = ({
 
   return (
     <div className="space-y-6">
-      {warningMessage && (
-        <div className="mb-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
-          <span className="font-bold">Aviso:</span> {warningMessage}
-        </div>
-      )}
-
-      <div className="bg-gradient-to-r from-indigo-700 to-blue-600 rounded-2xl p-6 lg:p-8 text-white flex items-center justify-between gap-4 shadow-lg flex-col sm:flex-row">
-        <div className="w-full sm:w-auto">
-          <button
-            onClick={handleBackToList}
-            className="mb-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 transition-colors"
-          >
-            <ChevronLeft size={16} />
-            Volver al listado
-          </button>
-
-          <h2 className="text-xl lg:text-2xl font-bold flex items-center gap-2">
-            <Church size={24} className="shrink-0" />
+      <Banda
+        titulo={
+          <>
+            <button onClick={handleBackToList} className="boton mb-4 flex">
+              <ChevronLeft size={18} />
+              Volver al listado
+            </button>
             Revisión de asistencia
-          </h2>
-
-          <p className="text-indigo-100 opacity-90 text-xs lg:text-sm mt-1 capitalize">
-            {selectedDatePretty}
-          </p>
-        </div>
-
-        <div className="w-full sm:w-auto flex justify-end">
+          </>
+        }
+        subtitulo={selectedDatePretty}
+      >
           {readOnly ? null : !isEditing ? (
             <button
               disabled={!isOnline || !canEdit}
@@ -331,21 +294,22 @@ const Historial: React.FC<HistorialProps> = ({
                   ? `El ${academicYear.label} está cerrado: solo lo puede corregir un coordinador.`
                   : undefined
               }
-              className={`font-bold text-[11px] sm:text-xs px-4 py-2 rounded-xl transition-colors border ${
-                isOnline && canEdit
-                  ? "bg-white text-indigo-700 border-white hover:bg-indigo-50"
-                  : "bg-white/10 border-white/10 text-white/50 cursor-not-allowed"
-              }`}
+              className="boton"
             >
               Editar asistencia
             </button>
           ) : (
-            <div className="px-4 py-2 rounded-xl border border-white/20 bg-white/15 text-[11px] sm:text-xs font-bold">
+            <p className="rounded-full bg-olivo px-5 py-2.5 text-sm font-extrabold text-white">
               Modo edición activo
-            </div>
+            </p>
           )}
+      </Banda>
+
+      {warningMessage && (
+        <div className="p-4 rounded-2xl bg-llama-tenue text-black text-sm">
+          <span className="font-bold">Aviso:</span> {warningMessage}
         </div>
-      </div>
+      )}
 
       {isEditing && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800 text-sm">
@@ -373,24 +337,24 @@ const Historial: React.FC<HistorialProps> = ({
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl overflow-hidden">
         <div className="w-full overflow-x-hidden">
           <table className="w-full text-left table-fixed">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-3 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest w-[50%] sm:w-[45%]">
+                <th className="px-3 lg:px-6 py-4 text-xs font-bold text-slate-500 w-[50%] sm:w-[45%]">
                   Alumno
                 </th>
-                <th className="px-1 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">
+                <th className="px-1 lg:px-6 py-4 text-xs font-bold text-slate-500 text-center">
                   Cat.
                 </th>
-                <th className="px-1 lg:px-6 py-4 text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">
+                <th className="px-1 lg:px-6 py-4 text-xs font-bold text-slate-500 text-center">
                   Misa
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="puntos-entre">
               {students.map((student) => {
                 const record = student.attendanceHistory.find(
                   (h) => h.date === selectedDate
@@ -405,92 +369,41 @@ const Historial: React.FC<HistorialProps> = ({
                     className="hover:bg-slate-50 transition-colors"
                   >
                     <td className="px-3 lg:px-6 py-4">
-                      <div className="flex items-center gap-2 lg:gap-3">
-                        <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold overflow-hidden shrink-0 text-[10px] sm:text-sm">
-                          {student.photo ? (
-                            <img
-                              src={student.photo}
-                              alt={student.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            student.name[0]
-                          )}
-                        </div>
-
+                      <div className="flex items-center gap-3">
+                        <Retrato
+                          nombre={student.name}
+                          foto={student.photo}
+                          className={`h-11 w-11 text-lg ${student.photo ? "" : "hidden sm:flex"}`}
+                        />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 text-[11px] sm:text-sm truncate">
-                            {student.name}
-                          </p>
-                          <p className="hidden sm:block text-[10px] text-slate-500 truncate">
-                            {student.school ?? ""}
-                          </p>
+                          <p className="font-extrabold leading-tight text-black">{student.name}</p>
+                          <p className="text-xs text-suave truncate">{student.school ?? ""}</p>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-1 lg:px-6 py-4">
-                      <div className="flex justify-center">
-                        <button
-                          disabled={!isEditing || !isOnline}
-                          onClick={() =>
-                            onUpdate(
-                              selectedDate,
-                              student.id,
-                              "catechism",
-                              cycleStatus(statusCat)
-                            )
-                          }
-                          className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${
-                            !isEditing || !isOnline ? "opacity-50 cursor-not-allowed " : ""
-                          }${getStatusStyle(statusCat, "bg-indigo-600")}`}
-                        >
-                          {statusCat === "late" ? (
-                            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                          ) : (
-                            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                          )}
-                          <span className="text-[7px] sm:text-[8px] font-bold uppercase">
-                            {statusCat === "absent"
-                              ? "NO"
-                              : statusCat === "present"
-                              ? "SÍ"
-                              : "T"}
-                          </span>
-                        </button>
-                      </div>
+                    <td className="px-1 lg:px-6 py-3 text-center">
+                      <MarcaAsistencia
+                        tipo="catequesis"
+                        estado={statusCat}
+                        nombre={student.name}
+                        disabled={!isEditing || !isOnline}
+                        onClick={() =>
+                          onUpdate(selectedDate, student.id, "catechism", cycleStatus(statusCat))
+                        }
+                      />
                     </td>
 
-                    <td className="px-1 lg:px-6 py-4">
-                      <div className="flex justify-center">
-                        <button
-                          disabled={!isEditing || !isOnline}
-                          onClick={() =>
-                            onUpdate(
-                              selectedDate,
-                              student.id,
-                              "mass",
-                              cycleStatus(statusMass)
-                            )
-                          }
-                          className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 ${
-                            !isEditing || !isOnline ? "opacity-50 cursor-not-allowed " : ""
-                          }${getStatusStyle(statusMass, "bg-amber-500")}`}
-                        >
-                          {statusMass === "late" ? (
-                            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                          ) : (
-                            <Church className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                          )}
-                          <span className="text-[7px] sm:text-[8px] font-bold uppercase">
-                            {statusMass === "absent"
-                              ? "NO"
-                              : statusMass === "present"
-                              ? "SÍ"
-                              : "T"}
-                          </span>
-                        </button>
-                      </div>
+                    <td className="px-1 lg:px-6 py-3 text-center">
+                      <MarcaAsistencia
+                        tipo="misa"
+                        estado={statusMass}
+                        nombre={student.name}
+                        disabled={!isEditing || !isOnline}
+                        onClick={() =>
+                          onUpdate(selectedDate, student.id, "mass", cycleStatus(statusMass))
+                        }
+                      />
                     </td>
                   </tr>
                 );
@@ -504,7 +417,7 @@ const Historial: React.FC<HistorialProps> = ({
         <div className="flex justify-end">
           <button
             onClick={() => setIsEditing(false)}
-            className="px-5 py-3 rounded-2xl bg-indigo-600 text-white font-bold shadow-sm hover:bg-indigo-700 transition-colors"
+            className="min-h-11 px-5 py-3 rounded-full bg-indigo-600 text-white font-bold hover:bg-neutral-800 transition-colors"
           >
             Finalizar revisión
           </button>

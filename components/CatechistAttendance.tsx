@@ -2,15 +2,12 @@ import React, { useMemo, useState } from "react";
 import {
   Calendar,
   Filter,
-  X,
-  Check,
-  Church,
-  BookOpen,
-  Clock,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { User, ParishEvent, AttendanceStatus, getTodayStr } from "../types";
+import MarcaAsistencia from "./ui/MarcaAsistencia";
+import Retrato from "./ui/Retrato";
 import {
   eventAppliesToUser,
   getEventAudienceLabel,
@@ -133,12 +130,6 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
     return m;
   }, [users]);
 
-  const getStatusStyle = (status: AttendanceStatus, activeColor: string) => {
-    if (status === "present") return `${activeColor} text-white shadow-md`;
-    if (status === "late") return `bg-amber-100 text-amber-700 border-2 border-amber-400`;
-    return "bg-slate-100 text-slate-400 hover:bg-slate-200";
-  };
-
   const canShowTable =
     (mode === "class" && activeDate) || (mode === "event" && selectedEventId);
 
@@ -163,14 +154,14 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
   }, [mode, users, selectedEvent, activeDate, classDaysOf]);
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500">
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+    <div className="space-y-6 sm:space-y-8">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
         <div className="flex gap-2 sm:gap-4">
           <button
             onClick={() => setMode("class")}
-            className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-none min-h-11 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all ${
               mode === "class"
-                ? "bg-indigo-600 text-white shadow-md"
+                ? "bg-indigo-600 text-white"
                 : "bg-slate-50 text-slate-500 hover:bg-slate-100"
             }`}
           >
@@ -178,9 +169,9 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
           </button>
           <button
             onClick={() => setMode("event")}
-            className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-none min-h-11 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all ${
               mode === "event"
-                ? "bg-indigo-600 text-white shadow-md"
+                ? "bg-indigo-600 text-white"
                 : "bg-slate-50 text-slate-500 hover:bg-slate-100"
             }`}
           >
@@ -200,7 +191,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
               <ChevronLeft size={18} />
             </button>
             <select
-              className="flex-1 sm:flex-none min-w-0 px-4 py-2 border rounded-xl text-sm outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 sm:flex-none min-w-0 px-4 py-2 border-2 rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500"
               value={activeDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               aria-label="Día lectivo"
@@ -226,7 +217,7 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
 
         {mode === "event" && (
           <select
-            className="w-full sm:w-auto px-4 py-2 border rounded-xl text-sm outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500"
+            className="w-full sm:w-auto px-4 py-2 border-2 border-campo rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500"
             value={selectedEventId}
             onChange={(e) => setSelectedEventId(e.target.value)}
           >
@@ -295,31 +286,31 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
       )}
 
       {canShowTable && visibleUsers.length > 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl overflow-hidden">
           <table className="w-full text-left table-fixed">
             <thead>
               <tr className="bg-slate-50 border-b">
-                <th className="px-3 sm:px-6 py-4 text-[9px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest w-[40%] sm:w-[35%]">
+                <th className="px-3 sm:px-6 py-4 text-xs font-bold text-slate-400 w-[40%] sm:w-[35%]">
                   Catequista
                 </th>
                 {mode === "class" ? (
                   <>
-                    <th className="px-1 sm:px-6 py-4 text-[9px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">
+                    <th className="px-1 sm:px-6 py-4 text-xs font-bold text-slate-400 text-center">
                       Cat.
                     </th>
-                    <th className="px-1 sm:px-6 py-4 text-[9px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">
+                    <th className="px-1 sm:px-6 py-4 text-xs font-bold text-slate-400 text-center">
                       Misa
                     </th>
                   </>
                 ) : (
-                  <th className="px-2 sm:px-6 py-4 text-[9px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-center">
+                  <th className="px-2 sm:px-6 py-4 text-xs font-bold text-slate-400 text-center">
                     Asistencia
                   </th>
                 )}
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="puntos-entre">
               {visibleUsers.map((user) => {
                 if (mode === "class") {
                   const row = classByUser.get(user.id) ?? {
@@ -333,83 +324,52 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                       className="hover:bg-slate-50 transition-colors"
                     >
                       <td className="px-3 sm:px-6 py-4">
-                        <div className="flex items-center gap-2 sm:gap-3">
-                          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 flex items-center justify-center font-bold text-indigo-700 overflow-hidden shrink-0 text-[10px] sm:text-base">
-                            {user.photo ? (
-                              <img
-                                src={user.photo}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              user.name[0]
-                            )}
-                          </div>
-                          <span className="font-bold text-slate-800 text-[11px] sm:text-sm truncate">
-                            {user.name}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <Retrato
+                            nombre={user.name}
+                            foto={user.photo}
+                            className={`h-11 w-11 text-lg ${user.photo ? "" : "hidden sm:flex"}`}
+                          />
+                          <span className="font-extrabold leading-tight text-black">{user.name}</span>
                         </div>
                       </td>
 
-                      <td className="px-1 sm:px-6 py-4">
-                        <div className="flex justify-center">
-                          <button
-                            disabled={!canEditClassDays}
-                            onClick={() =>
-                              onUpdate(
-                                user.id,
-                                "class",
-                                cycleStatus(row.catechism),
-                                undefined,
-                                "catechism",
-                                activeDate ?? undefined
-                              )
-                            }
-                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 disabled:cursor-default disabled:pointer-events-none ${getStatusStyle(
-                              row.catechism,
-                              "bg-indigo-600"
-                            )}`}
-                          >
-                            {row.catechism === "late" ? (
-                              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            ) : (
-                              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            )}
-                            <span className="text-[7px] sm:text-[8px] font-bold uppercase">
-                              {row.catechism === "present" ? "SÍ" : row.catechism === "late" ? "T" : "NO"}
-                            </span>
-                          </button>
-                        </div>
+                      <td className="px-1 sm:px-6 py-3 text-center">
+                        <MarcaAsistencia
+                          tipo="catequesis"
+                          estado={row.catechism}
+                          nombre={user.name}
+                          disabled={!canEditClassDays}
+                          onClick={() =>
+                            onUpdate(
+                              user.id,
+                              "class",
+                              cycleStatus(row.catechism),
+                              undefined,
+                              "catechism",
+                              activeDate ?? undefined
+                            )
+                          }
+                        />
                       </td>
 
-                      <td className="px-1 sm:px-6 py-4">
-                        <div className="flex justify-center">
-                          <button
-                            disabled={!canEditClassDays}
-                            onClick={() =>
-                              onUpdate(
-                                user.id,
-                                "class",
-                                cycleStatus(row.mass),
-                                undefined,
-                                "mass",
-                                activeDate ?? undefined
-                              )
-                            }
-                            className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl transition-all flex flex-col items-center gap-0.5 sm:gap-1 w-12 sm:w-24 disabled:cursor-default disabled:pointer-events-none ${getStatusStyle(
-                              row.mass,
-                              "bg-amber-500"
-                            )}`}
-                          >
-                            {row.mass === "late" ? (
-                              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            ) : (
-                              <Church className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            )}
-                            <span className="text-[7px] sm:text-[8px] font-bold uppercase">
-                              {row.mass === "present" ? "SÍ" : row.mass === "late" ? "T" : "NO"}
-                            </span>
-                          </button>
-                        </div>
+                      <td className="px-1 sm:px-6 py-3 text-center">
+                        <MarcaAsistencia
+                          tipo="misa"
+                          estado={row.mass}
+                          nombre={user.name}
+                          disabled={!canEditClassDays}
+                          onClick={() =>
+                            onUpdate(
+                              user.id,
+                              "class",
+                              cycleStatus(row.mass),
+                              undefined,
+                              "mass",
+                              activeDate ?? undefined
+                            )
+                          }
+                        />
                       </td>
                     </tr>
                   );
@@ -425,58 +385,26 @@ const CatechistAttendance: React.FC<CatechistAttendanceProps> = ({
                     className="hover:bg-slate-50 transition-colors"
                   >
                     <td className="px-3 sm:px-6 py-4">
-                      <div className="flex items-center gap-2 sm:gap-3">
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 flex items-center justify-center font-bold text-indigo-700 overflow-hidden shrink-0 text-[10px] sm:text-base">
-                          {user.photo ? (
-                            <img
-                              src={user.photo}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            user.name[0]
-                          )}
-                        </div>
-                        <span className="font-bold text-slate-800 text-[11px] sm:text-sm truncate">
-                          {user.name}
-                        </span>
+                      <div className="flex items-center gap-3">
+                        <Retrato
+                          nombre={user.name}
+                          foto={user.photo}
+                          className={`h-11 w-11 text-lg ${user.photo ? "" : "hidden sm:flex"}`}
+                        />
+                        <span className="font-extrabold leading-tight text-black">{user.name}</span>
                       </div>
                     </td>
 
-                    <td className="px-2 sm:px-6 py-4">
-                      <div className="flex justify-center">
-                        <button
-                          onClick={() =>
-                            onUpdate(
-                              user.id,
-                              "event",
-                              cycleStatus(st),
-                              selectedEventId
-                            )
-                          }
-                          className={`px-3 sm:px-6 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all ${
-                            st === "present"
-                              ? "bg-green-600 text-white shadow-md"
-                              : st === "late"
-                                ? "bg-amber-100 text-amber-700 border-2 border-amber-400"
-                                : "bg-slate-100 text-slate-400 hover:bg-slate-200"
-                          }`}
-                        >
-                          {st === "present" ? (
-                            <Check size={14} />
-                          ) : st === "late" ? (
-                            <Clock size={14} />
-                          ) : (
-                            <X size={14} />
-                          )}
-                          {st === "present"
-                            ? "ASISTIÓ"
-                            : st === "late"
-                              ? "TARDE"
-                              : <span className="hidden sm:inline">NO ASISTIÓ</span>
-                          }
-                          {st === "absent" && <span className="sm:hidden">NO</span>}
-                        </button>
-                      </div>
+                    <td className="px-2 sm:px-6 py-3 text-center">
+                      <MarcaAsistencia
+                        tipo="evento"
+                        estado={st}
+                        nombre={user.name}
+                        textos={{ present: "Asistió", late: "Tarde", absent: "No asistió" }}
+                        onClick={() =>
+                          onUpdate(user.id, "event", cycleStatus(st), selectedEventId)
+                        }
+                      />
                     </td>
                   </tr>
                 );

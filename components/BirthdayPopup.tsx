@@ -99,7 +99,7 @@ const BirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose }) => 
 
       {/* modal */}
       <div className="absolute inset-0 flex items-center justify-center p-4">
-        <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
           {/* header */}
           <div className="p-6 sm:p-7 border-b border-slate-100 flex items-start justify-between gap-4">
             <div className="flex items-start gap-4">
@@ -132,7 +132,7 @@ const BirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose }) => 
             {/* Destacado si el usuario cumple */}
             {details.primaryName && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
-                <p className="text-sm font-bold text-amber-900 uppercase tracking-widest">
+                <p className="text-sm font-bold text-amber-900">
                   Felicidades
                 </p>
                 <div className="mt-2 flex items-end justify-between gap-3">
@@ -154,7 +154,7 @@ const BirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose }) => 
             {/* Lista de cumpleañeros (otros o todos) */}
             {details.others.length > 0 && (
               <div className={details.primaryName ? "mt-5" : ""}>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
+                <p className="text-xs font-bold text-slate-500 mb-3">
                   {meIsBirthday ? "También cumplen hoy" : "Cumpleañeros"}
                 </p>
 
@@ -188,7 +188,7 @@ const BirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose }) => 
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={onClose}
-                className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg transition-colors"
+                className="min-h-11 px-5 py-3 rounded-full bg-indigo-600 hover:bg-neutral-800 text-white font-bold transition-colors"
               >
                 Cerrar
               </button>

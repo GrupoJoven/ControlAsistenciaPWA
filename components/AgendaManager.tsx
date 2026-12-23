@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BellOff, Calendar, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
+import HojaDeDia from "./ui/HojaDeDia";
+import { BellOff, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
 import { ParishEvent, User } from "../types";
 import { normalizeSearchText } from "../src/utils/text";
 import type { Monitor } from "../src/utils/monitors";
@@ -57,7 +58,7 @@ const TargetPicker: React.FC<{
 
   const gradeSelect = (stage: Stage) => (
     <select
-      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm"
+      className="w-full px-3 py-1.5 bg-white border-2 border-campo rounded-xl text-sm"
       value={targetOf(stage)?.grade ?? 0}
       onChange={(e) => setGrade(stage, Number(e.target.value) as EventGrade)}
       title={`¿A qué curso de ${STAGE_LABELS[stage].toLowerCase()} va?`}
@@ -105,10 +106,10 @@ const TargetPicker: React.FC<{
 
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+      <p className="text-xs font-bold text-slate-400 ml-1">
         ¿A quién va dirigido?
       </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
         {ALL_STAGES.map((stage) => {
           const chosen = !!targetOf(stage);
 
@@ -130,7 +131,7 @@ const TargetPicker: React.FC<{
                   {STAGE_LABELS[stage]}
                 </span>
                 {isMonitorStage(stage) && (
-                  <span className="ml-auto text-[9px] font-bold uppercase tracking-wide text-violet-500">
+                  <span className="ml-auto text-xs font-bold text-violet-500">
                     Monitores
                   </span>
                 )}
@@ -248,7 +249,7 @@ const InviteePicker: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-bold text-slate-600 uppercase tracking-widest">
+        <span className="text-xs font-bold text-slate-600">
           Invitados · {selectedIds.length}
         </span>
         {selectedIds.length > 0 && (
@@ -270,17 +271,17 @@ const InviteePicker: React.FC<{
         <input
           type="text"
           placeholder="Buscar por nombre..."
-          className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-sm"
+          className="w-full pl-9 pr-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
 
-      <div className="max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-200 divide-y divide-slate-50">
+      <div className="max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-200 puntos-entre">
         {filtered.map((u, i) => (
           <React.Fragment key={u.key}>
             {showGroups && u.group !== filtered[i - 1]?.group && (
-              <p className="px-3 pt-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/60">
+              <p className="px-3 pt-3 pb-1 text-xs font-bold text-slate-400 bg-slate-50/60">
                 {u.group}
               </p>
             )}
@@ -558,7 +559,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setEventToDelete(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+                className="min-h-11 px-4 py-2 rounded-full border-2 border-black text-black hover:bg-cielo-tenue"
               >
                 Cancelar
               </button>
@@ -568,7 +569,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                   onRemove(eventToDelete.id);
                   setEventToDelete(null);
                 }}
-                className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700"
+                className="min-h-11 px-4 py-2 rounded-full bg-red-600 text-white hover:bg-red-700"
               >
                 Eliminar
               </button>
@@ -585,14 +586,14 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <input
               type="text"
               placeholder="Título"
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
             />
 
             <input
               type="datetime-local"
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
               value={editDateTime}
               onChange={(e) => setEditDateTime(e.target.value)}
             />
@@ -601,7 +602,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                 revés) cambiaría a quién le cuenta la asistencia ya pasada. */}
             {editing.inviteOnly ? (
               <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-600 uppercase tracking-wide">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
                   <UserCheck size={14} className="text-indigo-500" />
                   Evento solo para invitados
                 </div>
@@ -651,7 +652,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <div className="flex justify-end gap-3 pt-2">
               <button
                 onClick={() => setEditing(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+                className="min-h-11 px-4 py-2 rounded-full border-2 border-black text-black hover:bg-cielo-tenue"
               >
                 Cancelar
               </button>
@@ -666,7 +667,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                       ? "Marca al menos una etapa"
                       : "Guardar los cambios"
                 }
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400"
+                className="min-h-11 px-4 py-2 rounded-full bg-indigo-600 text-white hover:bg-neutral-800 disabled:bg-slate-200 disabled:text-slate-400"
               >
                 Guardar
               </button>
@@ -675,9 +676,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
         </div>
       )}
 
-      <div className="space-y-6 max-w-2xl mx-auto">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         {notice && (
-          <div className="flex items-start gap-2 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          <div className="xl:col-span-2 flex items-start gap-2 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
             <Check size={16} className="mt-0.5 shrink-0" />
             <span>
               {words.created} {notice.action}: <span className="font-bold">{notice.detail}</span>
@@ -685,8 +686,8 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
           </div>
         )}
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 className="text-lg font-bold text-slate-800 mb-4">{words.add}</h3>
+        <div className="bg-white p-6 rounded-2xl">
+          <h3 className="text-xl font-extrabold mb-4">{words.add}</h3>
 
           {/* Dos clases de evento: el de siempre, dirigido a una etapa y un
               curso, y el específico, que solo les llega a los invitados. Un
@@ -696,9 +697,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <button
               type="button"
               onClick={() => setInviteOnly(false)}
-              className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 px-3 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                 !inviteOnly
-                  ? "bg-indigo-600 text-white shadow-md"
+                  ? "bg-indigo-600 text-white"
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100"
               }`}
             >
@@ -707,9 +708,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <button
               type="button"
               onClick={() => setInviteOnly(true)}
-              className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 px-3 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                 inviteOnly
-                  ? "bg-indigo-600 text-white shadow-md"
+                  ? "bg-indigo-600 text-white"
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100"
               }`}
             >
@@ -723,7 +724,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <input
               type="text"
               placeholder="Título"
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
             />
@@ -739,7 +740,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
               <input
                 type="datetime-local"
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl w-full sm:w-auto sm:flex-1 max-w-[300px] sm:max-w-full"
+                className="px-4 py-2 bg-white border-2 border-campo rounded-xl w-full sm:w-auto sm:flex-1 max-w-[300px] sm:max-w-full"
                 value={newDateTime}
                 onChange={(e) => setNewDateTime(e.target.value)}
               />
@@ -754,7 +755,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                       ? "Marca al menos una etapa"
                       : "Añadir evento"
                 }
-                className="w-full sm:w-auto p-2 bg-indigo-600 text-white rounded-xl flex items-center justify-center shrink-0 disabled:bg-slate-200 disabled:text-slate-400"
+                className="w-full sm:w-12 h-12 bg-black text-white rounded-full flex items-center justify-center shrink-0 disabled:bg-slate-200 disabled:text-slate-400"
               >
                 <Plus size={24} />
               </button>
@@ -807,28 +808,26 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-100">
-            <h3 className="font-bold text-slate-800">{words.list}</h3>
+        <div className="bg-white rounded-2xl overflow-hidden">
+          <div className="px-5 pt-5 pb-2 lg:px-7">
+            <h3 className="text-xl font-extrabold">{words.list}</h3>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="puntos-entre">
             {events.map((event) => (
               <div
                 key={event.id}
-                className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50"
+                className="px-5 py-3.5 lg:px-7 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg shrink-0">
-                    <Calendar size={18} />
-                  </div>
+                  <HojaDeDia fecha={new Date(event.date)} />
 
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900">{event.title}</p>
+                    <p className="text-lg font-extrabold leading-tight text-black">{event.title}</p>
                     <p className="text-xs text-slate-500">
                       {formatDateTime(event.date)}
                       <span
-                        className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                        className={`ml-2 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           isTargetedEvent(event)
                             ? "bg-indigo-50 text-indigo-600"
                             : "bg-slate-100 text-slate-500"
@@ -841,7 +840,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                           : getEventAudienceLabel(event)}
                       </span>
                       {!event.countsForAttendance && (
-                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-50 text-amber-700">
+                        <span className="ml-2 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700">
                           No cuenta
                         </span>
                       )}
@@ -849,7 +848,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
                     {event.inviteOnly && inviteeCountOf(event) > 0 && (
                       <p
-                        className="text-[11px] text-slate-400 truncate"
+                        className="text-xs text-slate-400 truncate"
                         title={inviteeLabel(event)}
                       >
                         {inviteeLabel(event)}
@@ -864,22 +863,24 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                     <button
                       onClick={() => openEdit(event)}
                       title="Editar evento"
-                      className="p-2 text-slate-300 hover:text-indigo-600 transition-colors"
+                      aria-label={`Editar ${event.title}`}
+                      className="grid h-11 w-11 place-items-center rounded-full text-suave transition-colors hover:bg-cielo-suelo hover:text-black"
                     >
-                      <Pencil size={16} />
+                      <Pencil size={18} />
                     </button>
 
                     <button
                       onClick={() => setEventToDelete(event)}
                       title="Eliminar evento"
-                      className="p-2 text-slate-300 hover:text-red-500 transition-colors"
+                      aria-label={`Eliminar ${event.title}`}
+                      className="grid h-11 w-11 place-items-center rounded-full text-suave transition-colors hover:bg-baja-tenue hover:text-baja"
                     >
-                      <Plus size={18} className="rotate-45" />
+                      <Plus size={22} className="rotate-45" />
                     </button>
                   </div>
                 ) : (
                   <span
-                    className="p-2 text-slate-200 shrink-0"
+                    className="p-2 text-suave shrink-0"
                     title="Este evento lo gestiona el coordinador global"
                   >
                     <Lock size={16} />

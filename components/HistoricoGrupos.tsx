@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, ChevronLeft, FolderOpen } from "lucide-react";
+import { AlertTriangle, ChevronLeft, FolderOpen } from "lucide-react";
 import { AttendanceRecord, Group, Student } from "../types";
 import { getTodayStr } from "../types";
 import { CASILLAS_CATEQUESIS, pesoDelDia } from "../src/domain/asistencia";
 import { AcademicYear } from "../src/utils/academicYear";
 import Historial from "./Historial";
 import AttendanceDownloadButton from "./AttendanceDownloadButton";
+import Banda from "./ui/Banda";
 
 interface GroupStats {
   studentsCount: number;
@@ -203,23 +204,12 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-amber-600 to-orange-500 rounded-2xl p-6 lg:p-8 text-white shadow-lg">
-        <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
-          <div>
-            <h2 className="text-xl lg:text-2xl font-bold flex items-center gap-2">
-              <CalendarDays size={24} className="shrink-0" />
-              Histórico grupos
-            </h2>
-            <p className="text-amber-50/90 text-xs lg:text-sm mt-1">
-              Accede al histórico de cualquier grupo, consulta su asistencia
-              media y detecta los días sin participación registrada.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">
+      <Banda
+        subtitulo="Accede al histórico de cualquier grupo, consulta su asistencia media y detecta los días sin participación registrada."
+      >
+            <p className="px-2 text-sm font-bold text-black">
               {sortedGroups.length} grupo{sortedGroups.length === 1 ? "" : "s"}
-            </div>
+            </p>
 
             <AttendanceDownloadButton
               students={students}
@@ -232,12 +222,10 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
               buttonLabel="Descargar todo"
               variant="onDark"
             />
-          </div>
-        </div>
-      </div>
+      </Banda>
 
       {sortedGroups.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl overflow-hidden">
           <div className="py-16 px-6 text-center">
             <h3 className="text-lg font-bold text-slate-900">
               No hay grupos para mostrar
@@ -276,10 +264,10 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
                     setSelectedGroupId(group.id);
                   }
                 }}
-                className="text-left bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-amber-300 transition-all p-5 cursor-pointer"
+                className="text-left bg-white rounded-2xl transition-shadow hover:ring-2 hover:ring-black p-5 cursor-pointer"
               >
                 <div className="min-w-0">
-                  <p className="text-base font-bold text-slate-900 truncate">
+                  <p className="text-lg font-extrabold text-black">
                     {group.name}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
@@ -292,7 +280,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
                   {/* El valor va anclado abajo para que los dos números queden
                       alineados aunque una etiqueta ocupe dos líneas. */}
                   <div className="flex flex-col rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">
+                    <p className="text-xs font-bold text-slate-400">
                       Asistencia media
                     </p>
                     <div className="mt-auto pt-1">
@@ -324,7 +312,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
                           })} catecúmenos de media por domingo`
                     }
                   >
-                    <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">
+                    <p className="text-xs font-bold text-slate-400">
                       Por domingo
                     </p>
                     <div className="mt-auto pt-1">
@@ -354,7 +342,7 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
 
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">
+                    <p className="text-xs font-bold text-slate-400">
                       Días sospechosos
                     </p>
                     <p className="text-2xl font-extrabold text-slate-900 mt-1">
@@ -363,12 +351,12 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
                   </div>
 
                   {suspiciousCount > 0 ? (
-                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">
+                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
                       <AlertTriangle size={12} />
                       Revisar
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
+                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
                       Al día
                     </div>
                   )}
