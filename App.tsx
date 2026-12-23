@@ -89,6 +89,8 @@ import { leerUltimaPromocion, promocionarCurso } from "./src/app/promocion";
 import { subirFoto } from "./src/app/fotos";
 import type { Resultado } from "./src/app/resultado";
 import { quitar, reemplazar, reemplazarDonde } from "./src/app/listas";
+import { crearColaDeMarcas } from "./src/app/marcasEnCurso";
+import { mensajeDeAcceso, mensajeLegible } from "./src/app/mensajes";
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { 
@@ -126,6 +128,7 @@ import {
 import {
   CASILLAS_POR_ETAPA,
   Monitor,
+  MonitorAttendanceRecord,
   MonitorSlot,
   getMeetingsForStage,
   getMonitorStageConfig,
@@ -151,7 +154,7 @@ import GroupManager from './components/GroupManager';
 import ClassDayManager from './components/ClassDayManager';
 import CatechistManager from './components/CatechistManager';
 import CatechistAttendance from './components/CatechistAttendance';
-import FamilyContact from './components/FamilyContact';
+import FamilyContact, { BORRADOR_VACIO, type BorradorFamilias } from './components/FamilyContact';
 import FamilyInbox, { type MailDraft } from './components/FamilyInbox';
 import StageCoordinatorsManager from './components/StageCoordinatorsManager';
 import ServicesManagement from './components/ServicesManagement';
@@ -170,6 +173,7 @@ import type { NewCoordinatorInput } from './components/StageCoordinatorsManager'
 import AppSidebar from "./components/layout/AppSidebar";
 import AppHeader from "./components/layout/AppHeader";
 import AppTabBar from "./components/layout/AppTabBar";
+import EstadoDeCarga from "./components/ui/EstadoDeCarga";
 
 
 import {
@@ -192,6 +196,30 @@ import {
   getDefaultAcademicYear,
   listAcademicYears,
 } from "./src/utils/academicYear";
+
+/** Las pantallas que no enseñan datos de la carga inicial: no la esperan. */
+const VISTAS_SIN_CARGA: readonly View[] = [
+  "drive",
+  "account",
+  "my-account",
+  "family-inbox",
+  "super-inbox-communion",
+  "super-inbox-postcommunion",
+  "super-inbox-preconfirmation",
+  "super-inbox-confirmation",
+  "super-inbox-camino-preconfirmation",
+  "super-inbox-camino-confirmation",
+];
+
+/** Pone el registro en su sitio, o lo quita si es `null`. */
+const ponerRegistro = <T,>(
+  historial: readonly T[] | undefined,
+  esElMismo: (registro: T) => boolean,
+  nuevo: T | null
+): T[] =>
+  nuevo === null
+    ? (historial ?? []).filter(h => !esElMismo(h))
+    : reemplazarDonde(historial ?? [], esElMismo, nuevo);
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -261,6 +289,19 @@ const App: React.FC = () => {
   const [isLoadingAttendance, setIsLoadingAttendance] = useState(false);
 
   const [baseDataLoaded, setBaseDataLoaded] = useState(false);
+  /**
+   * `baseDataLoaded` vuelve a `false` en cada refresco; esto no. Mientras no
+   * se ha cargado nada no hay cifras que enseñar, y un cero no es lo mismo que
+   * "todavía no lo sé".
+   */
+  const [cargadoUnaVez, setCargadoUnaVez] = useState(false);
+  const [falloLaCarga, setFalloLaCarga] = useState(false);
+  /** Hasta saber si hay sesión guardada no se enseña el formulario de entrada. */
+  const [comprobandoSesion, setComprobandoSesion] = useState(true);
+  /** El correo a medias a las familias: vive aquí para que cambiar de pantalla no lo borre. */
+  const [borradorFamilias, setBorradorFamilias] = useState<BorradorFamilias>(BORRADOR_VACIO);
+  const mainRef = useRef<HTMLElement>(null);
+  const colaDeMarcasRef = useRef(crearColaDeMarcas<unknown>());
   const [todayBirthdays, setTodayBirthdays] = useState<BirthdayInfo[]>([]);
   const [showBirthdayPopup, setShowBirthdayPopup] = useState(false);
 
@@ -308,11 +349,60 @@ const App: React.FC = () => {
     const resultado = await operacion();
 
     if (!resultado.ok) {
-      alert(resultado.error);
+      alert(mensajeLegible(resultado.error));
       return null;
     }
 
     return resultado.valor;
+  };
+
+  /**
+   * Por aquí pasan las marcas de asistencia: se ven al tocar y se guardan en
+   * su turno. Al acabar la última de esa persona y ese día se pinta lo que la
+   * base de datos ha confirmado, que si algo ha fallado es la vuelta atrás.
+   * El porqué está en `src/app/marcasEnCurso.ts`.
+   *
+   * No avisa: devuelve el motivo del fallo, o `null` si ha ido bien, para que
+   * marcar a un grupo entero dé un aviso y no treinta.
+   */
+  const marcarAlMomento = async <R,>(marca: {
+    clave: string;
+    antes: R | null;
+    pintarToque: () => void;
+    pintar: (registro: R | null) => void;
+    guardar: () => Promise<Resultado<R>>;
+  }): Promise<string | null> => {
+    let fallo: string | null = null;
+
+    marca.pintarToque();
+
+    const final = await colaDeMarcasRef.current(marca.clave, marca.antes, async () => {
+      try {
+        const guardado = await marca.guardar();
+        if (guardado.ok) return guardado.valor;
+        fallo = mensajeLegible(guardado.error);
+      } catch (error) {
+        fallo = mensajeLegible(error);
+      }
+      return null;
+    });
+
+    if (final) marca.pintar(final.valor as R | null);
+
+    return fallo;
+  };
+
+  /** La carga inicial, con su aviso si falla en vez de una pantalla vacía. */
+  const cargarTodo = async (user: User) => {
+    setFalloLaCarga(false);
+
+    try {
+      setSchoolNames(await loadSchoolNames());
+      await loadBaseData(user);
+    } catch (error) {
+      console.error("Error cargando los datos:", error);
+      setFalloLaCarga(true);
+    }
   };
 
   const refreshBaseData = async () => {
@@ -329,13 +419,24 @@ const App: React.FC = () => {
       await loadBaseData(currentUser);
     } catch (error) {
       console.error("Error refrescando datos base:", error);
+      // Lo que ya había en pantalla sigue valiendo.
+      setBaseDataLoaded(true);
     }
   };
   useEffect(() => {
     const boot = async () => {
+      const appUser = await recuperarSesion();
+
+      if (appUser) setCurrentUser(appUser);
+      setComprobandoSesion(false);
+
+      if (appUser) await cargarTodo(appUser);
+    };
+
+    const recuperarSesion = async (): Promise<User | null> => {
       const { data } = await supabase.auth.getSession();
       const sessionUser = data.session?.user;
-      if (!sessionUser) return;
+      if (!sessionUser) return null;
 
       let appUser: User | null = null;
 
@@ -353,9 +454,9 @@ const App: React.FC = () => {
 
         const cachedUser = await getOfflineData<User>("currentUser");
 
-        if (!cachedUser?.data) return;
+        if (!cachedUser?.data) return null;
 
-        if (cachedUser.data.id !== sessionUser.id) return;
+        if (cachedUser.data.id !== sessionUser.id) return null;
 
         appUser = {
           ...cachedUser.data,
@@ -363,14 +464,13 @@ const App: React.FC = () => {
         };
       }
 
-      if (!appUser) return;
-
-      setCurrentUser(appUser);
-      setSchoolNames(await loadSchoolNames());
-      await loadBaseData(appUser);
+      return appUser;
     };
 
-    void boot();
+    void boot().catch((error) => {
+      console.error("Error recuperando la sesión:", error);
+      setComprobandoSesion(false);
+    });
   }, []);
 
   useEffect(() => {
@@ -504,43 +604,39 @@ const App: React.FC = () => {
     void checkPushStatus();
   }, [currentUser]);
 
-  const handleLogin = async (email: string, password: string) => {
+  /** Devuelve por qué no se ha podido entrar, o `null` si se ha entrado. */
+  const handleLogin = async (email: string, password: string): Promise<string | null> => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-  
-    if (error) {
-      alert(error.message);
-      return;
-    }
-  
+
+    if (error) return mensajeDeAcceso(error);
+
     const userId = data.user?.id;
-    if (!userId) {
-      alert("Login correcto, pero no se pudo obtener el id del usuario.");
-      return;
-    }
-  
+
+    if (!userId) return mensajeDeAcceso({});
+
     const perfil = await leerPerfil(userId, data.user?.email ?? email);
 
     if (!perfil.ok) {
-      alert("Login correcto, pero no se pudo cargar el perfil: " + perfil.error);
-      return;
+      console.error("No se pudo cargar el perfil:", perfil.error);
+      return "Tu email y tu contraseña son correctos, pero no se ha podido cargar tu perfil. Vuelve a intentarlo y, si sigue fallando, avisa a tu coordinador.";
     }
 
     const appUser: User = perfil.valor!;
-  
-    try {
-      await saveOfflineData("currentUser", appUser);
-      setCurrentUser(appUser);
-      setSchoolNames(await loadSchoolNames());
-      await loadBaseData(appUser);
-      setCurrentView(vistaInicial(appUser));
-    } catch (e: any) {
-      console.error(e);
-      alert(e?.message ?? "Error cargando datos");
-      setCurrentUser(null);
-    }
+
+    // La copia es para abrir la app sin conexión: que falle no impide entrar.
+    await saveOfflineData("currentUser", appUser).catch((e) => console.warn(e));
+
+    setCurrentUser(appUser);
+    setCurrentView(vistaInicial(appUser));
+
+    // Sin esperarla: la pantalla de entrada ya no está, y si falla lo dice
+    // dentro, con un botón para reintentar.
+    void cargarTodo(appUser);
+
+    return null;
   };
 
 
@@ -573,16 +669,16 @@ const App: React.FC = () => {
     // curso seleccionado se encarga de pedir el que toque.
     const cursoInicial = getCurrentAcademicYear();
 
-    const pGruposYEnlaces = leerGruposYVinculos();
+    const pGruposYEnlaces = sinRechazoSuelto(leerGruposYVinculos());
     const pPerfiles = leerEquipo();
-    const pAlumnos = leerCenso();
-    const pAsistenciaAlumnos = leerAsistenciaDeAlumnos(cursoInicial);
+    const pAlumnos = sinRechazoSuelto(leerCenso());
+    const pAsistenciaAlumnos = sinRechazoSuelto(leerAsistenciaDeAlumnos(cursoInicial));
     const pRangoAsistencia = leerRangoDeFechas();
     // Esta no necesita `sinRechazoSuelto`: el módulo devuelve `Resultado` y
     // no lanza, que es justo lo que ese envoltorio estaba evitando.
     const pPromocion = leerUltimaPromocion();
     const pEventos = leerAgenda();
-    const pCalendarios = leerCalendarios();
+    const pCalendarios = sinRechazoSuelto(leerCalendarios());
     const pMonitores = leerMonitores();
     const pAsistenciaMonitores = sinRechazoSuelto(leerAsistenciaDeMonitores());
     // Se carga el histórico ENTERO, no solo el de hoy: el pase de lista de un
@@ -726,6 +822,8 @@ const App: React.FC = () => {
 
     setUsers(usersWithAttendance);
     setBaseDataLoaded(true);
+    setCargadoUnaVez(true);
+    setFalloLaCarga(false);
   };
 
   const handleLogout = async () => {
@@ -739,6 +837,9 @@ const App: React.FC = () => {
     setStageCalendars({ ...EMPTY_STAGE_CALENDARS });
     setMonitors([]);
     setBaseDataLoaded(false);
+    setCargadoUnaVez(false);
+    setFalloLaCarga(false);
+    setBorradorFamilias(BORRADOR_VACIO);
     setTodayBirthdays([]);
     setShowBirthdayPopup(false);
     setTodayStudentBirthdays([]);
@@ -755,6 +856,11 @@ const App: React.FC = () => {
     setIsSidebarOpen(false);
     setSearchQuery(''); // Reset search when switching views
   };
+
+  // Cada pantalla se abre por arriba, se llegue por el menú o por un botón.
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0);
+  }, [currentView]);
 
   const isSearchView = ['students', 'coordinator-groups', 'catechists'].includes(currentView);
 
@@ -879,6 +985,18 @@ const App: React.FC = () => {
 
         aplicar(porAlumno);
       })
+      .catch((error) => {
+        console.error("Error cargando la asistencia del curso:", error);
+
+        if (cancelado || attendanceRequestRef.current !== clave) return;
+
+        attendanceRequestRef.current = null;
+        // Se vuelve al curso por defecto: el que ha fallado saldría sin nadie.
+        setSelectedAcademicYearKey(null);
+        alert(
+          `No se ha podido cargar la asistencia del ${selectedAcademicYear.label}. Comprueba la conexión y vuelve a elegirlo.`
+        );
+      })
       .finally(() => {
         if (!cancelado) setIsLoadingAttendance(false);
       });
@@ -1000,45 +1118,105 @@ const App: React.FC = () => {
   // al usuario, pertenezcan al curso académico que pertenezcan. Por eso reciben
   // `myEvents` y NO se filtran por `selectedAcademicYear`: el Dashboard ya se
   // queda solo con los que aún no han pasado.
+  /** Marca una casilla de un alumno. Devuelve el motivo si no se ha guardado. */
+  const guardarMarcaDeAlumno = async (
+    date: string,
+    studentId: string,
+    type: "catechism" | "mass",
+    status: AttendanceStatus
+  ): Promise<string | null> => {
+    const esEseDia = (h: AttendanceRecord) => h.date === date;
+
+    const cambiar = (
+      nuevo: (actual: AttendanceRecord | undefined) => AttendanceRecord | null
+    ) =>
+      setStudents(prev =>
+        prev.map(st =>
+          st.id !== studentId
+            ? st
+            : {
+                ...st,
+                attendanceHistory: ponerRegistro(
+                  st.attendanceHistory,
+                  esEseDia,
+                  nuevo(st.attendanceHistory?.find(esEseDia))
+                ),
+              }
+        )
+      );
+
+    const fallo = await marcarAlMomento<AttendanceRecord>({
+      clave: `alumno|${studentId}|${date}`,
+      antes:
+        students.find(st => st.id === studentId)?.attendanceHistory?.find(esEseDia) ?? null,
+      pintarToque: () =>
+        cambiar(actual => ({
+          date,
+          catechism: actual?.catechism ?? "absent",
+          mass: actual?.mass ?? "absent",
+          [type]: status,
+        })),
+      pintar: registro => cambiar(() => registro),
+      guardar: async () => {
+        const escritas = await marcarCasilla(
+          LISTA_DE_ALUMNOS,
+          CASILLAS_CATEQUESIS,
+          studentId,
+          date,
+          type,
+          status
+        );
+
+        if (!escritas.ok) return escritas as Resultado<never>;
+
+        return {
+          ok: true,
+          valor: {
+            date,
+            catechism: escritas.valor!.catechism as AttendanceStatus,
+            mass: escritas.valor!.mass as AttendanceStatus,
+          },
+        };
+      },
+    });
+
+    olvidarAsistenciaCacheada();
+
+    return fallo;
+  };
+
   const persistStudentAttendance = async (
     date: string,
     studentId: string,
     type: "catechism" | "mass",
     status: AttendanceStatus
   ) => {
-    const escritas = await escribir("guardar la asistencia", () =>
-      marcarCasilla(
-        LISTA_DE_ALUMNOS,
-        CASILLAS_CATEQUESIS,
-        studentId,
-        date,
-        type,
-        status
-      )
-    );
+    if (blockIfOffline("guardar la asistencia")) return;
 
-    if (!escritas) return;
+    const fallo = await guardarMarcaDeAlumno(date, studentId, type, status);
 
-    olvidarAsistenciaCacheada();
+    if (fallo) alert(fallo);
+  };
 
-    setStudents(prev =>
-      prev.map(st =>
-        st.id !== studentId
-          ? st
-          : {
-              ...st,
-              attendanceHistory: reemplazarDonde(
-                st.attendanceHistory ?? [],
-                h => h.date === date,
-                {
-                  date,
-                  catechism: escritas.catechism as AttendanceStatus,
-                  mass: escritas.mass as AttendanceStatus,
-                }
-              ),
-            }
-      )
-    );
+  /** La misma marca de hoy a varios niños, con un solo aviso si algo falla. */
+  const updateManyStudentsAttendance = async (
+    studentIds: string[],
+    type: "catechism" | "mass",
+    status: AttendanceStatus
+  ) => {
+    if (blockIfOffline("guardar la asistencia")) return;
+
+    const hoy = getTodayStr();
+    const fallos = (
+      await Promise.all(studentIds.map(id => guardarMarcaDeAlumno(hoy, id, type, status)))
+    ).filter(Boolean);
+
+    if (fallos.length > 0) {
+      alert(
+        `No se ha podido guardar la marca de ${fallos.length} de ${studentIds.length} niños. ` +
+          `Se han quedado como estaban: vuelve a marcarlos.\n\n${fallos[0]}`
+      );
+    }
   };
 
   const updateStudentAttendance = async (
@@ -1060,6 +1238,44 @@ const App: React.FC = () => {
 
 
 
+  const marcarCatequista = async (
+    profileId: string,
+    que: string,
+    esElMismo: (h: CatechistAttendanceRecord) => boolean,
+    toque: (actual: CatechistAttendanceRecord | undefined) => CatechistAttendanceRecord,
+    guardar: () => Promise<Resultado<CatechistAttendanceRecord>>
+  ) => {
+    if (blockIfOffline("guardar la asistencia del catequista")) return;
+
+    const cambiar = (
+      nuevo: (actual: CatechistAttendanceRecord | undefined) => CatechistAttendanceRecord | null
+    ) =>
+      setUsers(prev =>
+        prev.map(x =>
+          x.id !== profileId
+            ? x
+            : {
+                ...x,
+                attendanceHistory: ponerRegistro(
+                  x.attendanceHistory,
+                  esElMismo,
+                  nuevo(x.attendanceHistory?.find(esElMismo))
+                ),
+              }
+        )
+      );
+
+    const fallo = await marcarAlMomento<CatechistAttendanceRecord>({
+      clave: `catequista|${profileId}|${que}`,
+      antes: users.find(u => u.id === profileId)?.attendanceHistory?.find(esElMismo) ?? null,
+      pintarToque: () => cambiar(toque),
+      pintar: registro => cambiar(() => registro),
+      guardar,
+    });
+
+    if (fallo) alert(fallo);
+  };
+
   const updateCatechistAttendance = async (
     profileId: string,
     type: "class" | "event",
@@ -1069,7 +1285,6 @@ const App: React.FC = () => {
     date?: string
   ) => {
     const today = getTodayStr();
-    const avisar = "guardar la asistencia del catequista";
 
     if (type === "class") {
       if (!subType) return;
@@ -1078,37 +1293,42 @@ const App: React.FC = () => {
       // otro día desde el selector de fecha.
       const classDate = date ?? today;
 
-      const escritas = await escribir(avisar, () =>
-        marcarCasilla(
-          LISTA_DE_CATEQUISTAS,
-          CASILLAS_CATEQUESIS,
-          profileId,
-          classDate,
-          subType,
-          status
-        )
-      );
+      const esEseDia = (h: CatechistAttendanceRecord) =>
+        h.type === "class" && h.date === classDate;
 
-      if (!escritas) return;
+      await marcarCatequista(
+        profileId,
+        `dia|${classDate}`,
+        esEseDia,
+        actual => ({
+          type: "class",
+          date: classDate,
+          catechism: actual?.catechism ?? "absent",
+          mass: actual?.mass ?? "absent",
+          [subType]: status,
+        }),
+        async () => {
+          const escritas = await marcarCasilla(
+            LISTA_DE_CATEQUISTAS,
+            CASILLAS_CATEQUESIS,
+            profileId,
+            classDate,
+            subType,
+            status
+          );
 
-      setUsers(prev =>
-        prev.map(x =>
-          x.id !== profileId
-            ? x
-            : {
-                ...x,
-                attendanceHistory: reemplazarDonde(
-                  x.attendanceHistory ?? [],
-                  h => h.type === "class" && h.date === classDate,
-                  {
-                    type: "class",
-                    date: classDate,
-                    catechism: escritas.catechism as AttendanceStatus,
-                    mass: escritas.mass as AttendanceStatus,
-                  }
-                ),
-              }
-        )
+          if (!escritas.ok) return escritas as Resultado<never>;
+
+          return {
+            ok: true,
+            valor: {
+              type: "class",
+              date: classDate,
+              catechism: escritas.valor!.catechism as AttendanceStatus,
+              mass: escritas.valor!.mass as AttendanceStatus,
+            },
+          };
+        }
       );
 
       return;
@@ -1120,25 +1340,31 @@ const App: React.FC = () => {
     // clave de catechist_attendance_events.
     const eventDate = events.find(e => e.id === refId)?.date ?? today;
 
-    const guardada = await escribir(avisar, () =>
-      marcarOcasion(LISTA_DE_CATEQUISTAS, profileId, refId, eventDate, status)
-    );
+    const registro: CatechistAttendanceRecord = {
+      type: "event",
+      refId,
+      date: eventDate,
+      status,
+    };
 
-    if (!guardada) return;
+    await marcarCatequista(
+      profileId,
+      `ocasion|${refId}`,
+      h => h.type === "event" && h.refId === refId,
+      () => registro,
+      async () => {
+        const guardada = await marcarOcasion(
+          LISTA_DE_CATEQUISTAS,
+          profileId,
+          refId,
+          eventDate,
+          status
+        );
 
-    setUsers(prev =>
-      prev.map(x =>
-        x.id !== profileId
-          ? x
-          : {
-              ...x,
-              attendanceHistory: reemplazarDonde(
-                x.attendanceHistory ?? [],
-                h => h.type === "event" && h.refId === refId,
-                { type: "event", refId, date: eventDate, status }
-              ),
-            }
-      )
+        return guardada.ok
+          ? { ok: true, valor: registro }
+          : (guardada as Resultado<never>);
+      }
     );
   };
 
@@ -1169,13 +1395,15 @@ const App: React.FC = () => {
   };
 
 
-  const updateStudent = async (updatedStudent: Student) => {
+  // Las altas y los cambios devuelven si se han guardado: el formulario solo
+  // se cierra si es que sí, para no perder lo escrito.
+  const updateStudent = async (updatedStudent: Student): Promise<boolean> => {
     // 1) El alumno. El módulo del censo es el único que conoce la tabla.
     const guardado = await escribir("actualizar el catecúmeno", () =>
       actualizarAlumno(updatedStudent)
     );
 
-    if (!guardado) return;
+    if (!guardado) return false;
 
     // 2) La asistencia, que es otra tabla y por tanto otra llamada, ahora al
     //    libro.
@@ -1209,16 +1437,19 @@ const App: React.FC = () => {
           : anterior?.attendanceHistory ?? [],
       });
     });
+
+    return historialGuardado;
   };
 
-  const addStudent = async (newStudent: Student) => {
+  const addStudent = async (newStudent: Student): Promise<boolean> => {
     const creado = await escribir("crear el catecúmeno", () =>
       crearAlumno(newStudent)
     );
 
-    if (!creado) return;
+    if (!creado) return false;
 
     setStudents((prev) => [...prev, creado]);
+    return true;
   };
 
   const removeStudent = async (id: string) => {
@@ -1231,17 +1462,18 @@ const App: React.FC = () => {
     setStudents((prev) => quitar(prev, id));
   };
 
-  const updateUser = async (updatedUser: User) => {
+  const updateUser = async (updatedUser: User): Promise<boolean> => {
     const guardado = await escribir("actualizar el perfil", () =>
       actualizarPerfil(updatedUser)
     );
 
-    if (!guardado) return;
+    if (!guardado) return false;
 
     // Se recarga todo en vez de tocar el estado local, y no por comodidad: el
     // `select` de vuelta puede venir vacío aunque la escritura haya ido bien,
     // porque la RLS de leer y la de escribir no son la misma política.
     await loadBaseData(currentUser!);
+    return true;
   };
 
 
@@ -1319,7 +1551,7 @@ const App: React.FC = () => {
     return true;
   };
 
-  const addUser = async (input: { name: string; email: string; password: string; birthDate?: string; groupIds: string[] }) => {
+  const addUser = async (input: { name: string; email: string; password: string; birthDate?: string; groupIds: string[] }): Promise<boolean> => {
     const alta = await escribir("crear el catequista", () =>
       crearUsuarioDelEquipo("Error creando catequista", {
         email: input.email,
@@ -1330,19 +1562,20 @@ const App: React.FC = () => {
       })
     );
 
-    if (!alta) return;
+    if (!alta) return false;
 
     // Los vínculos con los grupos los escribe la edge function, no esto.
     //
     // Si falta el id o viene un aviso, el usuario existe igual: lo uno y lo
     // otro pasan DESPUÉS de crearlo, así que en los dos casos se recarga.
     if (!alta.userId) {
-      alert("Usuario creado, pero no recibí su id desde create-catechist.");
+      alert("El usuario se ha creado, pero la app no ha recibido su ficha. Recarga la app y comprueba que sale en la lista.");
     } else if (alta.aviso) {
       alert("Usuario creado con aviso: " + alta.aviso);
     }
 
     await loadBaseData(currentUser!);
+    return true;
   };
 
 
@@ -1803,6 +2036,44 @@ const App: React.FC = () => {
     setStageCalendars(prev => ({ ...prev, [stage]: dias }));
   };
 
+  const marcarMonitor = async (
+    monitorId: string,
+    que: string,
+    esElMismo: (h: MonitorAttendanceRecord) => boolean,
+    toque: (actual: MonitorAttendanceRecord | undefined) => MonitorAttendanceRecord,
+    guardar: () => Promise<Resultado<MonitorAttendanceRecord>>
+  ) => {
+    if (blockIfOffline("guardar la asistencia del monitor")) return;
+
+    const cambiar = (
+      nuevo: (actual: MonitorAttendanceRecord | undefined) => MonitorAttendanceRecord | null
+    ) =>
+      setMonitors(prev =>
+        prev.map(m =>
+          m.id !== monitorId
+            ? m
+            : {
+                ...m,
+                attendanceHistory: ponerRegistro(
+                  m.attendanceHistory,
+                  esElMismo,
+                  nuevo(m.attendanceHistory?.find(esElMismo))
+                ),
+              }
+        )
+      );
+
+    const fallo = await marcarAlMomento<MonitorAttendanceRecord>({
+      clave: `monitor|${monitorId}|${que}`,
+      antes: monitors.find(m => m.id === monitorId)?.attendanceHistory?.find(esElMismo) ?? null,
+      pintarToque: () => cambiar(toque),
+      pintar: registro => cambiar(() => registro),
+      guardar,
+    });
+
+    if (fallo) alert(fallo);
+  };
+
   /**
    * Pasar lista a un monitor. Mismo planteamiento que
    * updateCatechistAttendance: las casillas del día se guardan sin pisar la
@@ -1817,7 +2088,6 @@ const App: React.FC = () => {
     date?: string
   ) => {
     const today = getTodayStr();
-    const avisar = "guardar la asistencia del monitor";
 
     if (type === "activity") {
       if (!slot) return;
@@ -1829,37 +2099,39 @@ const App: React.FC = () => {
       // un día de esta persona.
       const monitorStage = monitors.find(m => m.id === monitorId)?.stage ?? activeMonitorStage;
 
-      const escritas = await escribir(avisar, () =>
-        marcarCasilla(
-          LISTA_DE_MONITORES,
-          CASILLAS_POR_ETAPA[monitorStage],
-          monitorId,
-          activityDate,
-          slot,
-          status
-        )
-      );
+      await marcarMonitor(
+        monitorId,
+        `dia|${activityDate}`,
+        h => h.type === "activity" && h.date === activityDate,
+        actual => ({
+          type: "activity",
+          date: activityDate,
+          activity: actual?.activity ?? "absent",
+          mass: actual?.mass ?? "absent",
+          [slot]: status,
+        }),
+        async () => {
+          const escritas = await marcarCasilla(
+            LISTA_DE_MONITORES,
+            CASILLAS_POR_ETAPA[monitorStage],
+            monitorId,
+            activityDate,
+            slot,
+            status
+          );
 
-      if (!escritas) return;
+          if (!escritas.ok) return escritas as Resultado<never>;
 
-      setMonitors(prev =>
-        prev.map(monitor =>
-          monitor.id !== monitorId
-            ? monitor
-            : {
-                ...monitor,
-                attendanceHistory: reemplazarDonde(
-                  monitor.attendanceHistory ?? [],
-                  h => h.type === "activity" && h.date === activityDate,
-                  {
-                    type: "activity",
-                    date: activityDate,
-                    activity: escritas.activity as AttendanceStatus,
-                    mass: (escritas.mass ?? "absent") as AttendanceStatus,
-                  }
-                ),
-              }
-        )
+          return {
+            ok: true,
+            valor: {
+              type: "activity",
+              date: activityDate,
+              activity: escritas.valor!.activity as AttendanceStatus,
+              mass: (escritas.valor!.mass ?? "absent") as AttendanceStatus,
+            },
+          };
+        }
       );
 
       return;
@@ -1869,25 +2141,31 @@ const App: React.FC = () => {
 
     const eventDate = String(events.find(e => e.id === refId)?.date ?? today).slice(0, 10);
 
-    const guardada = await escribir(avisar, () =>
-      marcarOcasion(LISTA_DE_MONITORES, monitorId, refId, eventDate, status)
-    );
+    const registro: MonitorAttendanceRecord = {
+      type: "event",
+      refId,
+      date: eventDate,
+      status,
+    };
 
-    if (!guardada) return;
+    await marcarMonitor(
+      monitorId,
+      `ocasion|${refId}`,
+      h => h.type === "event" && h.refId === refId,
+      () => registro,
+      async () => {
+        const guardada = await marcarOcasion(
+          LISTA_DE_MONITORES,
+          monitorId,
+          refId,
+          eventDate,
+          status
+        );
 
-    setMonitors(prev =>
-      prev.map(monitor =>
-        monitor.id !== monitorId
-          ? monitor
-          : {
-              ...monitor,
-              attendanceHistory: reemplazarDonde(
-                monitor.attendanceHistory ?? [],
-                h => h.type === "event" && h.refId === refId,
-                { type: "event", refId, date: eventDate, status }
-              ),
-            }
-      )
+        return guardada.ok
+          ? { ok: true, valor: registro }
+          : (guardada as Resultado<never>);
+      }
     );
   };
 
@@ -2277,7 +2555,17 @@ const App: React.FC = () => {
     }
   };
 
+  if (comprobandoSesion) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-cielo px-5 text-center">
+        <EstadoDeCarga texto="Comprobando tu sesión..." />
+      </div>
+    );
+  }
+
   if (!currentUser) return <Login onLogin={handleLogin} />;
+
+  const faltaLaCarga = !cargadoUnaVez && !VISTAS_SIN_CARGA.includes(currentView);
 
   const showPushBanner =
     !!currentUser &&
@@ -2300,7 +2588,8 @@ const App: React.FC = () => {
           }}
         />
       )}
-      {showStudentBirthdayPopup && (
+      {/* De uno en uno: si hay de los dos, el segundo sale al cerrar el primero. */}
+      {showStudentBirthdayPopup && !showBirthdayPopup && (
         <StudentBirthdayPopup
           currentUser={currentUser}
           birthdays={todayStudentBirthdays}
@@ -2321,7 +2610,7 @@ const App: React.FC = () => {
           void handleLogout();
         }}
       />
-      <main className="flex-1 min-w-0 overflow-y-auto pb-24 lg:pb-8">
+      <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto pb-24 lg:pb-8">
         {/* Los avisos van por encima de la cabecera, sobre su mismo azul: así la
             franja no se corta y cada pantalla puede prolongarla con sus botones. */}
         <div className="flow-root bg-cielo">
@@ -2438,7 +2727,19 @@ const App: React.FC = () => {
             evita que el bloque se monte en ese fotograma, que es el que se da
             cuando a alguien le cambian el papel o la etapa mientras está
             dentro. */}
-        {canSeeView(currentUser, currentView) && (
+        {canSeeView(currentUser, currentView) && faltaLaCarga && (
+          <EstadoDeCarga
+            texto="Cargando los datos..."
+            error={
+              falloLaCarga
+                ? "No se han podido cargar los datos. Comprueba la conexión y vuelve a intentarlo."
+                : undefined
+            }
+            onReintentar={() => void cargarTodo(currentUser)}
+          />
+        )}
+
+        {canSeeView(currentUser, currentView) && !faltaLaCarga && (
           <div className="p-4 lg:px-10 lg:py-8">
           {currentView === 'dashboard' && (
             isMonitorUser ? (
@@ -2472,6 +2773,7 @@ const App: React.FC = () => {
             <AttendanceTracker
               students={myCatecumenos}
               onUpdate={updateStudentAttendance}
+              onUpdateMany={updateManyStudentsAttendance}
               classDays={activeGroupClassDays}
               warningMessage={warningMessage}
               warningType={showNoGroupWarning ? "no-group" : showNoStudentsWarning ? "no-students" : undefined}
@@ -2543,7 +2845,7 @@ const App: React.FC = () => {
           {currentView === 'students' && (
             <StudentList
               students={myCatecumenos.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }))}
-              onUpdateStudent={(s) => void updateStudent(s)}
+              onUpdateStudent={updateStudent}
               groups={groups}
               canEditCenso={false}
               classDaysOf={classDaysOfStudent}
@@ -2571,11 +2873,11 @@ const App: React.FC = () => {
           {currentView === 'coordinator-groups' && (
             <StudentList
               students={students.filter(s => normalizeSearchText(s.name).includes(normalizeSearchText(searchQuery)))}
-              onUpdateStudent={(s) => void updateStudent(s)}
+              onUpdateStudent={updateStudent}
               canEditCenso={!isCamino}
               readOnly={isCamino}
-              onAddStudent={(s) => void addStudent(s)}
-              onRemoveStudent={(id) => void removeStudent(id)}
+              onAddStudent={addStudent}
+              onRemoveStudent={removeStudent}
               groups={groups}
               classDaysOf={classDaysOfStudent}
               academicYear={selectedAcademicYear}
@@ -2622,7 +2924,7 @@ const App: React.FC = () => {
                   users={usersWithStages}
                   filteredUsers={filteredUsers}
                   onAddUser={(u) => addUser(u)}
-                  onRemoveUser={(id) => { void removeUser(id); }}
+                  onRemoveUser={removeUser}
                   onUpdateUser={updateUser}
                   onSetUserGroups={(uid, gids) => setUserGroups(uid, gids)}
                   getUserGroupIds={(uid) => getUserGroupIdsFromLinks(uid, groupCatechistLinks)}
@@ -2648,6 +2950,7 @@ const App: React.FC = () => {
                   activityDays={academicYearMonitorActivityDays}
                   meetings={academicYearMeetings}
                   onUpdate={updateMonitorAttendance}
+                  isOnline={isOnline}
                 />
               ) : (
                 <CatechistAttendance
@@ -2671,6 +2974,7 @@ const App: React.FC = () => {
                   )}
                   classDaysOf={classDaysOfUser}
                   onUpdate={updateCatechistAttendance}
+                  isOnline={isOnline}
                   canEditClassDays={!isCamino}
                 />
               )}
@@ -2682,6 +2986,8 @@ const App: React.FC = () => {
               groups={groups}
               students={students}
               isOnline={isOnline}
+              draft={borradorFamilias}
+              onDraftChange={setBorradorFamilias}
             />
           )}
           {currentView === 'family-inbox' && (
@@ -2862,6 +3168,7 @@ const App: React.FC = () => {
       <AppTabBar
         currentUser={currentUserWithStages ?? currentUser}
         currentView={currentView}
+        hasGroup={myGroups.length > 0}
         onNavigate={navigateTo}
         onOpenSidebar={() => setIsSidebarOpen(true)}
       />

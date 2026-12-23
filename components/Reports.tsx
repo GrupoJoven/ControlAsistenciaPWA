@@ -84,6 +84,10 @@ const Reports: React.FC<ReportsProps> = ({
 
   const today = getTodayStr(); // YYYY-MM-DD
   const month = today.slice(0, 7); // YYYY-MM
+  const mesBonito = new Date(`${month}-01T12:00:00`).toLocaleDateString("es-ES", {
+    month: "long",
+    year: "numeric",
+  });
 
   // --- Target inicial ---
   const initialTarget: ReportTarget =
@@ -420,10 +424,8 @@ const Reports: React.FC<ReportsProps> = ({
             {reportType === "students" ? <Users size={24} /> : <Briefcase size={24} />}
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Analítica Parroquial</h2>
-
-            <div className="text-xs text-slate-500 mt-1">
-              Informe mensual · <span className="font-semibold">{month}</span> ·{" "}
+            <div className="text-base text-black">
+              Informe mensual · <span className="font-semibold">{mesBonito}</span> ·{" "}
               <span className="font-semibold">{targetLabel}</span>
             </div>
 
@@ -438,7 +440,7 @@ const Reports: React.FC<ReportsProps> = ({
                   setReport(null);
                   setIsLocked(false);
                 }}
-                className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
+                className={`min-h-11 text-sm font-bold px-4 rounded-full transition-all ${
                   reportType === "students"
                     ? "bg-indigo-600 text-white"
                     : "bg-slate-100 text-slate-500 hover:bg-slate-200"
@@ -456,7 +458,7 @@ const Reports: React.FC<ReportsProps> = ({
                     setReport(null);
                     setIsLocked(false);
                   }}
-                  className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
+                  className={`min-h-11 text-sm font-bold px-4 rounded-full transition-all ${
                     reportType === "catechists"
                       ? "bg-indigo-600 text-white"
                       : "bg-slate-100 text-slate-500 hover:bg-slate-200"
@@ -473,7 +475,8 @@ const Reports: React.FC<ReportsProps> = ({
           {canSelectGroup && (
             <div className="relative">
               <select
-                className="appearance-none pl-4 pr-10 py-2 bg-white border-2 border-campo rounded-xl text-sm font-medium text-slate-600 focus:ring-2 focus:ring-indigo-500 transition-all"
+                aria-label="De quién es el informe"
+                className="min-h-11 appearance-none pl-4 pr-10 py-2 bg-white border-2 border-campo rounded-xl text-sm font-medium text-slate-600 focus:ring-2 focus:ring-indigo-500 transition-all"
                 value={
                   target.scope === "all_students"
                     ? "all_students"
@@ -568,13 +571,13 @@ const Reports: React.FC<ReportsProps> = ({
                 <FileText size={120} />
               </div>
 
-              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2 mb-2 border-b pb-4 relative z-10">
+              <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2 mb-2 border-b pb-4 relative z-10">
                 <FileText className="text-indigo-600" size={20} />
                 Evaluación Pastoral {reportType === "students" ? "de Catecúmenos" : "del Equipo"}
-              </h3>
+              </h2>
 
               <div className="text-xs text-slate-500 mb-6 relative z-10">
-                <span className="font-semibold">Periodo:</span> {month} ·{" "}
+                <span className="font-semibold">Periodo:</span> {mesBonito} ·{" "}
                 <span className="font-semibold">Ámbito:</span> {targetLabel}
                 {reportRow?.generated_at ? (
                   <>
@@ -591,10 +594,10 @@ const Reports: React.FC<ReportsProps> = ({
             </div>
 
             <div className="bg-white p-8 rounded-2xl">
-              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2 mb-6">
+              <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2 mb-6">
                 <Lightbulb className="text-amber-500" size={20} />
                 Recomendaciones Estratégicas
-              </h3>
+              </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(report.recommendations ?? []).map((rec: string, i: number) => (
@@ -613,7 +616,7 @@ const Reports: React.FC<ReportsProps> = ({
               {isLocked && (
                 <div className="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
                   <span className="font-bold">Nota:</span> Este informe ya está generado para el mes{" "}
-                  <span className="font-semibold">{month}</span>. Hasta el próximo mes no se puede
+                  <span className="font-semibold">{mesBonito}</span>. Hasta el próximo mes no se puede
                   regenerar.
                 </div>
               )}
@@ -622,7 +625,7 @@ const Reports: React.FC<ReportsProps> = ({
 
           <div className="space-y-6">
             <div className="bg-cielo p-6 rounded-2xl text-black">
-              <h4 className="font-bold text-lg mb-2">Sobre este informe</h4>
+              <h2 className="font-bold text-lg mb-2">Sobre este informe</h2>
               <p className="text-sm leading-relaxed mb-4">
                 Este análisis se guarda en la plataforma para que puedas consultarlo durante todo el
                 mes sin volver a consumir cuota de IA.
@@ -640,7 +643,7 @@ const Reports: React.FC<ReportsProps> = ({
                 <div className="font-bold mb-2">Estado</div>
                 <ul className="space-y-1">
                   <li>
-                    <span className="font-semibold">Mes:</span> {month}
+                    <span className="font-semibold">Mes:</span> {mesBonito}
                   </li>
                   <li>
                     <span className="font-semibold">Ámbito:</span> {targetLabel}
@@ -667,7 +670,7 @@ const Reports: React.FC<ReportsProps> = ({
             <Sparkles size={40} />
           </div>
 
-          <h3 className="text-xl font-bold text-slate-800">Informes mensuales con IA</h3>
+          <h2 className="text-xl font-bold text-slate-800">Informes mensuales con IA</h2>
 
           <p className="text-slate-500 mt-2 max-w-md">
             {loadingExisting

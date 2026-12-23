@@ -3,6 +3,8 @@ import {
   NAVIGATION_SECTIONS,
   canSeeView,
   getNavigationSections,
+  getQuickAccess,
+  usaGrupoActivo,
   vistaInicial,
 } from "./navigation";
 import { TODAS_LAS_VISTAS } from "../types/app";
@@ -226,5 +228,43 @@ describe("la pantalla de entrada", () => {
     for (const { usuario } of CASOS) {
       expect(vistaInicial(usuario)).toBe("dashboard");
     }
+  });
+});
+
+describe("los accesos rápidos del móvil", () => {
+  const vistas = (usuario: User, tieneGrupo: boolean) =>
+    getQuickAccess(usuario, tieneGrupo).map((acceso) => acceso.view);
+
+  it("quien lleva un grupo tiene a mano las pantallas de su grupo", () => {
+    const esperadas = ["dashboard", "attendance", "students", "incidents"];
+
+    expect(vistas(perfil("catechist"), true)).toEqual(esperadas);
+    expect(vistas(perfil("coordinator", "confirmation"), true)).toEqual(esperadas);
+  });
+
+  it("un coordinador sin grupo tiene las de coordinación, que las otras le salen vacías", () => {
+    const esperadas = ["dashboard", "coordinator-groups", "catechist-attendance", "incidents"];
+
+    expect(vistas(perfil("coordinator"), false)).toEqual(esperadas);
+    expect(vistas(perfil("camino", "confirmation"), false)).toEqual(esperadas);
+  });
+
+  it("nunca ofrece una pantalla que el usuario no puede abrir", () => {
+    for (const { usuario } of CASOS) {
+      for (const tieneGrupo of [true, false]) {
+        for (const vista of vistas(usuario, tieneGrupo)) {
+          expect(canSeeView(usuario, vista)).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("dónde se elige el grupo activo", () => {
+  it("en las pantallas del grupo y en los informes, no en el resumen", () => {
+    expect(usaGrupoActivo("attendance")).toBe(true);
+    expect(usaGrupoActivo("reports")).toBe(true);
+    expect(usaGrupoActivo("dashboard")).toBe(false);
+    expect(usaGrupoActivo("agenda")).toBe(false);
   });
 });

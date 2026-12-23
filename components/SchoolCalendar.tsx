@@ -228,7 +228,7 @@ const SchoolCalendar: React.FC<Props> = ({ classDays }) => {
 
       {/* Lista opcional (útil para móviles y ver fechas exactas) */}
       <div className="bg-white p-6 rounded-3xl">
-        <h3 className="text-lg font-extrabold mb-3">Días lectivos del mes</h3>
+        <h2 className="text-lg font-extrabold mb-3">Días lectivos del mes</h2>
 
         {monthClassDays.length === 0 ? (
           <div className="text-sm text-slate-500">No hay días lectivos marcados en este mes.</div>

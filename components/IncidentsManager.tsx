@@ -1,7 +1,9 @@
 // components/IncidentsManager.tsx
 import React, { useEffect, useMemo, useState } from "react";
 import Banda from "./ui/Banda";
-import { Plus, Trash2, X, AlertTriangle } from "lucide-react";
+import Dialogo, { CabeceraDeDialogo, DialogoDeConfirmacion } from "./ui/Dialogo";
+import { fechaCorta } from "../src/utils/fechas";
+import { Filter, Plus, Trash2, AlertTriangle } from "lucide-react";
 import { Group, Student, User } from "../types";
 import {
   avisosDeAlta,
@@ -61,6 +63,11 @@ const IncidentsManager: React.FC<Props> = ({
 
   // Modal alta
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  /** Los fallos del alta se dicen dentro de su ventana, no detrás. */
+  const [createError, setCreateError] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<FilaDeIncidencia | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [newStudentId, setNewStudentId] = useState<string>("");
   const [newIncidentDate, setNewIncidentDate] = useState<string>(soloElDia(new Date().toISOString()));
   const [newDescription, setNewDescription] = useState<string>("");
@@ -210,6 +217,7 @@ const IncidentsManager: React.FC<Props> = ({
 
   const openCreate = () => {
     if (!canOpenCreate) return;
+    setCreateError("");
     setNewIncidentDate(soloElDia(new Date().toISOString()));
     setNewDescription("");
     setNewStudentId("");
@@ -264,33 +272,33 @@ const IncidentsManager: React.FC<Props> = ({
 
   const createIncident = async () => {
     if (!isOnline) {
-      setErrorMsg("No hay conexión. No se pueden crear incidencias hasta que vuelva internet.");
+      setCreateError("No hay conexión. No se pueden crear incidencias hasta que vuelva internet.");
       return;
     }
-    setErrorMsg("");
+    setCreateError("");
 
     const sid = newStudentId.trim();
     const d = newIncidentDate.trim();
     const desc = newDescription.trim();
 
     if (!sid) {
-      setErrorMsg("Selecciona un alumno.");
+      setCreateError("Selecciona un alumno.");
       return;
     }
     if (!allowedStudentIdsForCreate.has(sid)) {
-      setErrorMsg("No tienes permiso para registrar incidencias para ese alumno.");
+      setCreateError("No tienes permiso para registrar incidencias para ese alumno.");
       return;
     }
     if (!d) {
-      setErrorMsg("Selecciona la fecha de la incidencia.");
+      setCreateError("Selecciona la fecha de la incidencia.");
       return;
     }
     if (!desc) {
-      setErrorMsg("Escribe una descripción.");
+      setCreateError("Escribe una descripción.");
       return;
     }
 
-    setLoading(true);
+    setSaving(true);
     try {
       const creada = await crearIncidencia({
         alumnoId: sid,
@@ -300,7 +308,7 @@ const IncidentsManager: React.FC<Props> = ({
       });
 
       if (!creada.ok) {
-        setErrorMsg(creada.error);
+        setCreateError(creada.error);
         return;
       }
 
@@ -309,7 +317,7 @@ const IncidentsManager: React.FC<Props> = ({
       setIsCreateOpen(false);
       await fetchIncidents();
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -321,18 +329,18 @@ const IncidentsManager: React.FC<Props> = ({
       setErrorMsg("No hay conexión. No se pueden eliminar incidencias hasta que vuelva internet.");
       return;
     }
-    if (!confirm("¿Eliminar esta incidencia?")) return;
-
     setLoading(true);
     setErrorMsg("");
     try {
       const borrada = await borrarIncidencia(fila.incident_id);
 
       if (!borrada.ok) {
+        setConfirmDelete(null);
         setErrorMsg(borrada.error);
         return;
       }
 
+      setConfirmDelete(null);
       await avisarDeLaBaja(fila);
 
       await fetchIncidents();
@@ -357,6 +365,9 @@ const IncidentsManager: React.FC<Props> = ({
   };
 
   const groupFilterDisabled = !isCoordinator;
+  const activeFilters = [isCoordinator && filterGroupId, filterStudentId, filterProfileId].filter(
+    Boolean
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -376,15 +387,29 @@ const IncidentsManager: React.FC<Props> = ({
           </button>
       </Banda>
 
-      {/* Filtros */}
-      <div className="bg-white rounded-3xl p-4 lg:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Filtros: en el móvil, plegados, para que las incidencias salgan primero. */}
+      <div className="bg-white rounded-2xl p-4 lg:p-6">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          aria-controls="incidencias-filtros"
+          className="boton w-full md:hidden"
+        >
+          <Filter size={18} aria-hidden="true" />
+          {filtersOpen ? "Ocultar filtros" : "Filtros"}
+          {activeFilters > 0 && ` (${activeFilters})`}
+        </button>
+        <div
+          id="incidencias-filtros"
+          className={`${filtersOpen ? "mt-4 grid" : "hidden"} grid-cols-1 gap-4 md:mt-0 md:grid md:grid-cols-3`}
+        >
           {/* Grupo (solo coordinator) */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <label htmlFor="incidencia-grupo" className="etiqueta">
               Grupo
             </label>
-            <select
+            <select id="incidencia-grupo"
               className={`w-full px-4 py-3 rounded-xl border-2 text-sm ${
                 groupFilterDisabled
                   ? "bg-white border-campo text-slate-500 cursor-not-allowed"
@@ -405,11 +430,11 @@ const IncidentsManager: React.FC<Props> = ({
 
           {/* Alumno */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <label htmlFor="incidencia-alumno" className="etiqueta">
               Alumno
             </label>
-            <select
-              className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
+            <select id="incidencia-alumno"
+              className="campo"
               value={filterStudentId}
               onChange={(e) => setFilterStudentId(e.target.value)}
             >
@@ -424,11 +449,11 @@ const IncidentsManager: React.FC<Props> = ({
 
           {/* Catequista */}
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <label htmlFor="incidencia-catequista" className="etiqueta">
               Catequista
             </label>
-            <select
-              className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
+            <select id="incidencia-catequista"
+              className="campo"
               value={filterProfileId}
               onChange={(e) => setFilterProfileId(e.target.value)}
             >
@@ -490,10 +515,10 @@ const IncidentsManager: React.FC<Props> = ({
                           </span>
                         )}
                         <span className="text-xs font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-700">
-                          {soloElDia(r.incident_date)}
+                          {fechaCorta(r.incident_date)}
                         </span>
                         <span className="text-xs font-semibold text-slate-500">
-                          Registrado: {soloElDia(r.registration_date)}
+                          Registrado: {fechaCorta(r.registration_date)}
                         </span>
                       </div>
 
@@ -509,8 +534,10 @@ const IncidentsManager: React.FC<Props> = ({
                     <div className="flex items-center gap-2">
                       {puedeBorrar(r, currentUser) && (
                         <button
-                          onClick={() => void deleteIncident(r)}
-                          className="px-3 py-2 rounded-full bg-white border-2 border-black text-black text-sm font-semibold hover:bg-cielo-tenue flex items-center gap-2"
+                          onClick={() => setConfirmDelete(r)}
+                          disabled={!isOnline}
+                          aria-label={`Eliminar la incidencia de ${studentName} del ${fechaCorta(r.incident_date)}`}
+                          className="boton"
                         >
                           <Trash2 size={16} />
                           Eliminar
@@ -527,35 +554,29 @@ const IncidentsManager: React.FC<Props> = ({
 
       {/* Modal Crear */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50">
-          <div
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
-            onClick={() => setIsCreateOpen(false)}
-          />
-          <div className="absolute inset-x-0 top-10 mx-auto max-w-xl px-4">
-            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <Dialogo
+          etiqueta="Nueva incidencia"
+          onCerrar={() => setIsCreateOpen(false)}
+          ocupado={saving}
+          className="max-w-xl p-5 sm:p-6 space-y-5"
+        >
+              <CabeceraDeDialogo
+                titulo="Nueva incidencia"
+                subtitulo={
+                  isCoordinator
+                    ? "Puedes registrarla para cualquier alumno. Si has filtrado por grupo, solo salen los de ese grupo."
+                    : "Registrando en tu grupo activo."
+                }
+                onCerrar={() => setIsCreateOpen(false)}
+                ocupado={saving}
+              />
+              <div className="space-y-4">
                 <div>
-                  <div className="text-lg font-bold text-slate-900">Nueva incidencia</div>
-                  <div className="text-xs text-slate-500">
-                    {isCoordinator ? "Puedes registrar para cualquier alumno (según filtros/permiso)." : "Registrando en tu grupo activo."}
-                  </div>
-                </div>
-                <button
-                  onClick={() => setIsCreateOpen(false)}
-                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+                  <label htmlFor="incidencia-alumno-2" className="etiqueta">
                     Alumno
                   </label>
-                  <select
-                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
+                  <select id="incidencia-alumno-2"
+                    className="campo"
                     value={newStudentId}
                     onChange={(e) => setNewStudentId(e.target.value)}
                   >
@@ -571,65 +592,76 @@ const IncidentsManager: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+                  <label htmlFor="incidencia-fecha-de-la-incidencia" className="etiqueta">
                     Fecha de la incidencia
                   </label>
-                  <input
+                  <input id="incidencia-fecha-de-la-incidencia"
                     type="date"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm"
+                    className="campo"
                     value={newIncidentDate}
                     onChange={(e) => setNewIncidentDate(e.target.value)}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+                  <label htmlFor="incidencia-descripcion" className="etiqueta">
                     Descripción
                   </label>
-                  <textarea
-                    className="w-full px-4 py-3 rounded-xl border-2 border-campo bg-white text-sm min-h-[120px]"
+                  <textarea id="incidencia-descripcion"
+                    className="campo min-h-[120px]"
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     placeholder="Describe brevemente la incidencia..."
                   />
                 </div>
 
-                {errorMsg && (
+                {createError && (
                   <div className="p-4 rounded-2xl border border-red-200 bg-red-50 text-red-800 text-sm">
                     <div className="flex items-start gap-2">
                       <AlertTriangle size={18} className="mt-0.5" />
-                      <div>{errorMsg}</div>
+                      <div role="alert">{createError}</div>
                     </div>
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                   <button
+                    type="button"
                     onClick={() => setIsCreateOpen(false)}
-                    className="min-h-11 px-4 py-2 rounded-full bg-white border-2 border-black text-black text-sm font-semibold hover:bg-cielo-tenue"
+                    disabled={saving}
+                    className="boton"
                   >
                     Cancelar
                   </button>
                   <button
+                    type="button"
                     onClick={() => void createIncident()}
-                    disabled={loading}
-                    className={`min-h-11 px-4 py-2 rounded-full text-sm font-bold ${
-                      loading ? "bg-slate-200 text-slate-500 cursor-not-allowed" : "bg-indigo-600 text-white hover:bg-neutral-800"
-                    }`}
+                    disabled={saving || !isOnline}
+                    className="boton-principal"
                   >
-                    Guardar
+                    {saving ? "Guardando..." : "Guardar"}
                   </button>
                 </div>
               </div>
-            </div>
+        </Dialogo>
+      )}
 
-            {!isCoordinator && !activeGroupId && (
-              <div className="mt-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm">
-                No tienes grupo activo. Selecciona uno arriba (si tienes varios) o contacta con el coordinador.
-              </div>
-            )}
-          </div>
-        </div>
+      {confirmDelete && (
+        <DialogoDeConfirmacion
+          titulo="Eliminar incidencia"
+          accion="Eliminar"
+          accionEnCurso="Eliminando..."
+          peligro
+          ocupado={loading}
+          onConfirmar={() => void deleteIncident(confirmDelete)}
+          onCerrar={() => setConfirmDelete(null)}
+        >
+          <p>
+            Vas a eliminar la incidencia de{" "}
+            <span className="font-bold">{nombreDelAlumno(confirmDelete, studentsById)}</span> del{" "}
+            {fechaCorta(confirmDelete.incident_date)}. No se puede deshacer.
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

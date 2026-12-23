@@ -214,9 +214,9 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
         <div className="bg-white p-5 lg:p-7 rounded-2xl">
           <div className="flex flex-wrap items-center justify-between mb-2 gap-3">
             <div>
-              <h3 className="text-xl font-extrabold">
+              <h2 className="text-xl font-extrabold">
                 {personal ? "Tu participación" : "Participación Media"}
-              </h3>
+              </h2>
               <p className="text-suave text-xs">
                 Curso {new Date(academicYear.start).getFullYear()} -{" "}
                 {new Date(academicYear.end).getFullYear()}
@@ -232,7 +232,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
         </div>
 
         <div className="bg-white p-5 lg:p-7 rounded-2xl flex flex-col">
-          <h3 className="text-xl font-extrabold mb-3">Próximas {config.meetingLabelPlural}</h3>
+          <h2 className="text-xl font-extrabold mb-3">Próximas {config.meetingLabelPlural}</h2>
           <div className="puntos-entre flex-1">
             {upcomingMeetings.length > 0 ? (
               upcomingMeetings.map((meeting) => (
@@ -242,7 +242,7 @@ const MonitorDashboard: React.FC<MonitorDashboardProps> = ({
                 >
                   <HojaDeDia fecha={new Date(String(meeting.date).replace(" ", "T"))} />
                   <div className="min-w-0">
-                    <h4 className="font-extrabold text-base leading-tight">{meeting.title}</h4>
+                    <h3 className="font-extrabold text-base leading-tight">{meeting.title}</h3>
                     <p className="text-sm mt-0.5">
                       {new Date(String(meeting.date).replace(" ", "T")).toLocaleString("es-ES", {
                         day: "numeric",

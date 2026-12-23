@@ -1,0 +1,499 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T12:41:47.549Z",
+  "title": "Design System: Control de Asistencia, Grupo Joven San Pascual Baylón",
+  "extensions": {
+    "colorMeta": {
+      "cielo": {
+        "role": "primary",
+        "displayName": "Azul cielo",
+        "canonical": "#bbdcf3",
+        "tonalRamp": [
+          "oklch(15% 0.028 239)",
+          "oklch(26% 0.038 239)",
+          "oklch(38% 0.047 239)",
+          "oklch(49% 0.047 239)",
+          "oklch(61% 0.047 239)",
+          "oklch(72% 0.043 239)",
+          "oklch(84% 0.028 239)",
+          "oklch(95% 0.014 239)"
+        ]
+      },
+      "cielo-suelo": {
+        "role": "primary",
+        "displayName": "Suelo",
+        "canonical": "#ebf5fb",
+        "tonalRamp": [
+          "oklch(15% 0.008 234)",
+          "oklch(26% 0.011 234)",
+          "oklch(38% 0.013 234)",
+          "oklch(49% 0.013 234)",
+          "oklch(61% 0.013 234)",
+          "oklch(72% 0.012 234)",
+          "oklch(84% 0.008 234)",
+          "oklch(95% 0.004 234)"
+        ]
+      },
+      "cielo-tenue": {
+        "role": "primary",
+        "displayName": "Cielo tenue",
+        "canonical": "#dbedf9",
+        "tonalRamp": [
+          "oklch(15% 0.015 237)",
+          "oklch(26% 0.020 237)",
+          "oklch(38% 0.025 237)",
+          "oklch(49% 0.025 237)",
+          "oklch(61% 0.025 237)",
+          "oklch(72% 0.023 237)",
+          "oklch(84% 0.015 237)",
+          "oklch(95% 0.008 237)"
+        ]
+      },
+      "cielo-tinta": {
+        "role": "primary",
+        "displayName": "Tinta azul",
+        "canonical": "#1d5c88",
+        "tonalRamp": [
+          "oklch(15% 0.057 244)",
+          "oklch(26% 0.076 244)",
+          "oklch(38% 0.095 244)",
+          "oklch(49% 0.095 244)",
+          "oklch(61% 0.095 244)",
+          "oklch(72% 0.086 244)",
+          "oklch(84% 0.057 244)",
+          "oklch(95% 0.029 244)"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "texto": {
+        "role": "neutral",
+        "displayName": "Texto",
+        "canonical": "#262626",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "suave": {
+        "role": "neutral",
+        "displayName": "Suave",
+        "canonical": "#5c5c5c",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "campo": {
+        "role": "neutral",
+        "displayName": "Campo",
+        "canonical": "#8c8c8c",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "punto": {
+        "role": "neutral",
+        "displayName": "Punto",
+        "canonical": "#a9a9a9",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Línea",
+        "canonical": "#d9d9d6",
+        "tonalRamp": [
+          "oklch(15% 0.002 106)",
+          "oklch(26% 0.003 106)",
+          "oklch(38% 0.004 106)",
+          "oklch(49% 0.004 106)",
+          "oklch(61% 0.004 106)",
+          "oklch(72% 0.004 106)",
+          "oklch(84% 0.002 106)",
+          "oklch(95% 0.001 106)"
+        ]
+      },
+      "olivo": {
+        "role": "secondary",
+        "displayName": "Olivo",
+        "canonical": "#47702b",
+        "tonalRamp": [
+          "oklch(15% 0.065 134)",
+          "oklch(26% 0.087 134)",
+          "oklch(38% 0.109 134)",
+          "oklch(49% 0.109 134)",
+          "oklch(61% 0.109 134)",
+          "oklch(72% 0.098 134)",
+          "oklch(84% 0.065 134)",
+          "oklch(95% 0.033 134)"
+        ]
+      },
+      "olivo-tenue": {
+        "role": "secondary",
+        "displayName": "Olivo tenue",
+        "canonical": "#e2edd8",
+        "tonalRamp": [
+          "oklch(15% 0.018 130)",
+          "oklch(26% 0.024 130)",
+          "oklch(38% 0.030 130)",
+          "oklch(49% 0.030 130)",
+          "oklch(61% 0.030 130)",
+          "oklch(72% 0.027 130)",
+          "oklch(84% 0.018 130)",
+          "oklch(95% 0.009 130)"
+        ]
+      },
+      "olivo-tinta": {
+        "role": "secondary",
+        "displayName": "Olivo tinta",
+        "canonical": "#3a5d22",
+        "tonalRamp": [
+          "oklch(15% 0.058 134)",
+          "oklch(26% 0.077 134)",
+          "oklch(38% 0.096 134)",
+          "oklch(49% 0.096 134)",
+          "oklch(61% 0.096 134)",
+          "oklch(72% 0.087 134)",
+          "oklch(84% 0.058 134)",
+          "oklch(95% 0.029 134)"
+        ]
+      },
+      "llama": {
+        "role": "secondary",
+        "displayName": "Llama",
+        "canonical": "#f5bd2b",
+        "tonalRamp": [
+          "oklch(15% 0.096 85)",
+          "oklch(26% 0.128 85)",
+          "oklch(38% 0.159 85)",
+          "oklch(49% 0.159 85)",
+          "oklch(61% 0.159 85)",
+          "oklch(72% 0.143 85)",
+          "oklch(84% 0.096 85)",
+          "oklch(95% 0.048 85)"
+        ]
+      },
+      "llama-tenue": {
+        "role": "secondary",
+        "displayName": "Llama tenue",
+        "canonical": "#fff3cf",
+        "tonalRamp": [
+          "oklch(15% 0.029 92)",
+          "oklch(26% 0.039 92)",
+          "oklch(38% 0.049 92)",
+          "oklch(49% 0.049 92)",
+          "oklch(61% 0.049 92)",
+          "oklch(72% 0.044 92)",
+          "oklch(84% 0.029 92)",
+          "oklch(95% 0.015 92)"
+        ]
+      },
+      "llama-tinta": {
+        "role": "secondary",
+        "displayName": "Llama tinta",
+        "canonical": "#6b4a00",
+        "tonalRamp": [
+          "oklch(15% 0.054 79)",
+          "oklch(26% 0.072 79)",
+          "oklch(38% 0.090 79)",
+          "oklch(49% 0.090 79)",
+          "oklch(61% 0.090 79)",
+          "oklch(72% 0.081 79)",
+          "oklch(84% 0.054 79)",
+          "oklch(95% 0.027 79)"
+        ]
+      },
+      "baja": {
+        "role": "secondary",
+        "displayName": "Baja",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "oklch(15% 0.107 29)",
+          "oklch(26% 0.143 29)",
+          "oklch(38% 0.178 29)",
+          "oklch(49% 0.178 29)",
+          "oklch(61% 0.178 29)",
+          "oklch(72% 0.160 29)",
+          "oklch(84% 0.107 29)",
+          "oklch(95% 0.053 29)"
+        ]
+      },
+      "baja-tenue": {
+        "role": "secondary",
+        "displayName": "Baja tenue",
+        "canonical": "#fbe9e7",
+        "tonalRamp": [
+          "oklch(15% 0.012 25)",
+          "oklch(26% 0.016 25)",
+          "oklch(38% 0.020 25)",
+          "oklch(49% 0.020 25)",
+          "oklch(61% 0.020 25)",
+          "oklch(72% 0.018 25)",
+          "oklch(84% 0.012 25)",
+          "oklch(95% 0.006 25)"
+        ]
+      },
+      "baja-oscuro": {
+        "role": "secondary",
+        "displayName": "Baja oscuro",
+        "canonical": "#8f1812",
+        "tonalRamp": [
+          "oklch(15% 0.093 29)",
+          "oklch(26% 0.124 29)",
+          "oklch(38% 0.155 29)",
+          "oklch(49% 0.155 29)",
+          "oklch(61% 0.155 29)",
+          "oklch(72% 0.139 29)",
+          "oklch(84% 0.093 29)",
+          "oklch(95% 0.046 29)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Título del resumen."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de cada pantalla."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Títulos de hojas, diálogos y secciones."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto general."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Etiquetas, cabeceras de tabla y datos menores."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialogo",
+        "value": "0 18px 50px rgb(0 0 0 / .16)",
+        "purpose": "Diálogos y paneles laterales."
+      }
+    ],
+    "motion": [
+      {
+        "name": "marca",
+        "value": "transform 150ms",
+        "purpose": "La marca de asistencia se encoge al pulsarla."
+      },
+      {
+        "name": "menu",
+        "value": "transform 300ms",
+        "purpose": "Apertura del menú en el móvil."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "La acción principal de la pantalla.",
+      "html": "<button class=\"ds-boton-principal\">Guardar</button>",
+      "css": ".ds-boton-principal{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 20px;border:0;border-radius:9999px;font-size:16px;font-weight:800;line-height:1.25;cursor:pointer;transition:background-color .15s;background:#000;color:#fff}.ds-boton-principal:hover{background:#262626}.ds-boton-principal:active{background:#262626}.ds-boton-principal:disabled{opacity:.5;cursor:not-allowed}.ds-boton-principal:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acciones de apoyo.",
+      "html": "<button class=\"ds-boton\">Cancelar</button>",
+      "css": ".ds-boton{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 20px;border:0;border-radius:9999px;font-size:16px;font-weight:800;line-height:1.25;cursor:pointer;transition:background-color .15s;background:#fff;color:#000;box-shadow:inset 0 0 0 2px #000}.ds-boton:hover,.ds-boton:active{background:#dbedf9}.ds-boton:disabled{opacity:.5;cursor:not-allowed}.ds-boton:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto con su etiqueta encima.",
+      "html": "<label class=\"ds-campo\">Email<input class=\"ds-campo-i\" type=\"email\" placeholder=\"ej: coordinador@parroquia.es\"></label>",
+      "css": ".ds-campo{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:block;font-size:17px;font-weight:700;color:#000}.ds-campo-i{box-sizing:border-box;display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 16px;border:2px solid #8c8c8c;border-radius:12px;background:#fff;color:#000;font:inherit;font-weight:500}.ds-campo-i:hover{border-color:#5c5c5c}.ds-campo-i:focus{border-color:#000}.ds-campo-i:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Etiqueta",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Dato breve junto a un nombre o un evento.",
+      "html": "<span class=\"ds-etiqueta\">Comunión</span>",
+      "css": ".ds-etiqueta{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-block;padding:2px 8px;border-radius:9999px;background:#dbedf9;color:#1d5c88;font-size:15px;font-weight:700;line-height:1.3}"
+    },
+    {
+      "name": "Hoja con filas",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "Hoja blanca con filas separadas por puntos.",
+      "html": "<div class=\"ds-suelo\"><div class=\"ds-hoja\"><h3 class=\"ds-hoja-t\">Próximos Eventos</h3><p class=\"ds-hoja-f\">Oración de Navidad</p><p class=\"ds-hoja-f\">Reunión de padres</p></div></div>",
+      "css": ".ds-suelo{padding:16px;background:#ebf5fb}.ds-hoja{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;padding:24px;border-radius:14px;background:#fff;color:#262626}.ds-hoja-t{margin:0 0 8px;color:#000;font-size:23px;font-weight:800;line-height:1.15}.ds-hoja-f{margin:0;padding:12px 0;font-size:16px;font-weight:500}.ds-hoja-f+.ds-hoja-f{border-top:3px dotted #d9d9d6}"
+    },
+    {
+      "name": "Fila activa del menú",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "La pantalla abierta, en el menú lateral.",
+      "html": "<button class=\"ds-menu\" aria-current=\"page\"><span class=\"ds-menu-i\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg></span>Pasar Lista</button>",
+      "css": ".ds-menu{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:flex;align-items:center;gap:12px;width:264px;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:#dbedf9;color:#000;font-size:17px;font-weight:800;text-align:left;cursor:pointer}.ds-menu-i{display:flex;color:#1d5c88}.ds-menu:hover,.ds-menu:active{background:#dbedf9}.ds-menu:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Marca de asistencia: ha asistido",
+      "kind": "custom",
+      "refersTo": "attendance-present",
+      "description": "Círculo que se toca para pasar lista. Estado: ha asistido.",
+      "html": "<button type=\"button\" class=\"ds-marca-present\" aria-label=\"Catequesis: ha asistido\"><span class=\"ds-marca-present-c\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg></span>Sí</button>",
+      "css": ".ds-marca-present{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;padding:0;border:0;background:none;color:#3a5d22;font-size:15px;font-weight:800;line-height:1;cursor:pointer}.ds-marca-present-c{box-sizing:border-box;display:grid;place-items:center;width:52px;height:52px;border-radius:9999px;background:#47702b;color:#fff;transition:transform .15s}.ds-marca-present:hover{opacity:.9}.ds-marca-present:active .ds-marca-present-c{transform:scale(.9)}.ds-marca-present:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Marca de asistencia: ha llegado tarde",
+      "kind": "custom",
+      "refersTo": "attendance-late",
+      "description": "Círculo que se toca para pasar lista. Estado: ha llegado tarde.",
+      "html": "<button type=\"button\" class=\"ds-marca-late\" aria-label=\"Catequesis: ha llegado tarde\"><span class=\"ds-marca-late-c\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg></span>T</button>",
+      "css": ".ds-marca-late{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;padding:0;border:0;background:none;color:#000;font-size:15px;font-weight:800;line-height:1;cursor:pointer}.ds-marca-late-c{box-sizing:border-box;display:grid;place-items:center;width:52px;height:52px;border-radius:9999px;background:#f5bd2b;color:#000;transition:transform .15s}.ds-marca-late:hover{opacity:.9}.ds-marca-late:active .ds-marca-late-c{transform:scale(.9)}.ds-marca-late:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Marca de asistencia: no ha asistido",
+      "kind": "custom",
+      "refersTo": "attendance-absent",
+      "description": "Círculo que se toca para pasar lista. Estado: no ha asistido.",
+      "html": "<button type=\"button\" class=\"ds-marca-absent\" aria-label=\"Catequesis: no ha asistido\"><span class=\"ds-marca-absent-c\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg></span>No</button>",
+      "css": ".ds-marca-absent{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;padding:0;border:0;background:none;color:#5c5c5c;font-size:15px;font-weight:800;line-height:1;cursor:pointer}.ds-marca-absent-c{box-sizing:border-box;display:grid;place-items:center;width:52px;height:52px;border-radius:9999px;background:#fff;border:3px dotted #a9a9a9;transition:transform .15s}.ds-marca-absent:hover{opacity:.9}.ds-marca-absent:active .ds-marca-absent-c{transform:scale(.9)}.ds-marca-absent:focus-visible{outline:3px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Retrato con anillo",
+      "kind": "custom",
+      "description": "Persona con su asistencia en 30 puntos.",
+      "html": "<span class=\"ds-retrato\"><svg viewBox=\"0 0 100 100\" width=\"84\" height=\"84\" aria-hidden=\"true\"><circle cx=\"50.0\" cy=\"4.5\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"59.5\" cy=\"5.5\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"68.5\" cy=\"8.4\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"76.7\" cy=\"13.2\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"83.8\" cy=\"19.6\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"89.4\" cy=\"27.3\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"93.3\" cy=\"35.9\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"95.3\" cy=\"45.2\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"95.3\" cy=\"54.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"93.3\" cy=\"64.1\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"89.4\" cy=\"72.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"83.8\" cy=\"80.4\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"76.7\" cy=\"86.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"68.5\" cy=\"91.6\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"59.5\" cy=\"94.5\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"50.0\" cy=\"95.5\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"40.5\" cy=\"94.5\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"31.5\" cy=\"91.6\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"23.3\" cy=\"86.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"16.2\" cy=\"80.4\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"10.6\" cy=\"72.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"6.7\" cy=\"64.1\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"4.7\" cy=\"54.8\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"4.7\" cy=\"45.2\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"6.7\" cy=\"35.9\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"10.6\" cy=\"27.2\" r=\"3.6\" fill=\"#47702b\"/><circle cx=\"16.2\" cy=\"19.6\" r=\"2.1\" fill=\"#b9b9b6\"/><circle cx=\"23.3\" cy=\"13.2\" r=\"2.1\" fill=\"#b9b9b6\"/><circle cx=\"31.5\" cy=\"8.4\" r=\"2.1\" fill=\"#b9b9b6\"/><circle cx=\"40.5\" cy=\"5.5\" r=\"2.1\" fill=\"#b9b9b6\"/></svg><span class=\"ds-retrato-c\">B</span></span>",
+      "css": ".ds-retrato{font-family:'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;position:relative;display:block;width:84px;height:84px}.ds-retrato-c{position:absolute;inset:14%;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:#dbedf9;color:#000;font-size:27px;font-weight:800}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El cuaderno del catequista",
+    "overview": "La app se ve como un cuaderno de grupo: hojas blancas sobre azul cielo, escritas y dibujadas con tinta negra. La cabecera es la tapa, con el título en grande y, en el resumen, el dibujo de la cruz, la paloma y la mochila. Debajo van las hojas, con el contenido ordenado y sin adornos.\n\nLo cristiano está en el dibujo de la casa y en unos pocos signos, no en la decoración. Del círculo punteado del logo salen las marcas de asistencia, el anillo de los retratos y las líneas que separan filas. Ese es el rasgo propio, y todo lo demás calla a su alrededor.\n\nEl diseño evita el aspecto de empresa (paneles fríos y grises, tarjetas iguales llenas de cifras), lo religioso recargado (dorados, vidrieras, letra gótica, estampas) y cualquier texto o botón que cueste leer o pulsar en el móvil.",
+    "keyCharacteristics": [
+      "Franja azul arriba y hojas blancas debajo.",
+      "Tinta negra para títulos, botones principales y dibujos.",
+      "Círculos de puntos para la asistencia.",
+      "Una sola letra, con pesos muy marcados.",
+      "Sin sombras en la pantalla; solo se levantan los diálogos."
+    ],
+    "rules": [
+      {
+        "name": "The Color con Significado Rule",
+        "body": "Verde, amarillo y rojo quieren decir siempre lo mismo. No se usan para decorar ni para distinguir secciones.",
+        "section": "colors"
+      },
+      {
+        "name": "The Nombres Propios Rule",
+        "body": "El código nuevo usa `cielo`, `olivo`, `llama`, `baja` y los neutros con nombre. Las clases `indigo`, `violet`, `slate`, `emerald` o `amber` que quedan están redirigidas a esta paleta en `tailwind.config.js` y no dicen el color que pintan: `bg-indigo-600` es negro.",
+        "section": "colors"
+      },
+      {
+        "name": "The Peso Antes que Tamaño Rule",
+        "body": "La jerarquía se marca con el peso (500, 700, 800, 900) antes que añadiendo tamaños nuevos.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sin Mayúsculas Rule",
+        "body": "Etiquetas y botones se escriben en minúscula normal. Los nombres de personas salen en mayúsculas porque así se guardan, no por estilo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hoja Plana Rule",
+        "body": "Una hoja de la pantalla no lleva sombra ni borde: se distingue porque es blanca sobre azul.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Punto del Logo Rule",
+        "body": "Los puntos nacen del círculo del logo y se reservan para la asistencia, los retratos con porcentaje, la gráfica y los separadores.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do hacer botones y controles nuevos de 44px como mínimo; las marcas de asistencia, de 52px.",
+      "Do acompañar cada color de estado con texto o icono: «Sí», «T», «No».",
+      "Do usar las piezas de `components/ui/` y las clases `boton` y `boton-principal` antes de crear otras.",
+      "Do separar filas con la línea de puntos de 3px.",
+      "Do respetar la preferencia de menos movimiento y limitar la animación a responder a una acción."
+    ],
+    "donts": [
+      "Don't dar aspecto de empresa: paneles fríos y grises o rejillas de tarjetas iguales llenas de cifras.",
+      "Don't recargar lo religioso con dorados, vidrieras, letra gótica o estampas.",
+      "Don't poner texto o botones pequeños: el texto nuevo no baja de 0.9375rem.",
+      "Don't poner sombra o borde a las hojas de la pantalla.",
+      "Don't escribir texto sobre blanco en `cielo` ni en `llama`; usa `cielo-tinta` y `llama-tinta`.",
+      "Don't animar la entrada de cada pantalla."
+    ]
+  }
+}

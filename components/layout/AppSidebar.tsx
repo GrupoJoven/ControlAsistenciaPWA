@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { LogOut, User as UserIcon, X } from "lucide-react";
 import { getNavigationSections } from "../../src/app/navigation";
 import { User } from "../../types";
@@ -22,6 +22,29 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
   onNavigate,
   onLogout,
 }) => {
+  const botonCerrar = useRef<HTMLButtonElement>(null);
+  const cerrar = useRef(onCloseSidebar);
+  cerrar.current = onCloseSidebar;
+
+  // En el móvil el menú tapa la pantalla: el foco entra al abrirlo, Escape lo
+  // cierra y el foco vuelve a donde estaba.
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+
+    const volverA = document.activeElement as HTMLElement | null;
+    botonCerrar.current?.focus();
+
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cerrar.current();
+    };
+    document.addEventListener("keydown", alPulsar);
+
+    return () => {
+      document.removeEventListener("keydown", alPulsar);
+      if (volverA?.isConnected) volverA.focus();
+    };
+  }, [isSidebarOpen]);
+
 // Aquí había un `handleProfilePhotoChange` que llamaba a `onUpdateUser` con la
 // foto nueva. **No lo llamaba nadie**: no hay ningún control de foto en esta
 // pantalla, así que `onUpdateUser` era un prop muerto y se ha quitado con él.
@@ -38,9 +61,14 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
 
       <aside
         className={`
-          fixed inset-y-0 left-0 z-50 w-72 bg-white flex flex-col transition-transform duration-300 transform
-          lg:translate-x-0 lg:static lg:inset-auto
-          ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}
+          fixed inset-y-0 left-0 z-50 w-72 bg-white flex flex-col duration-300 transform
+          lg:visible lg:translate-x-0 lg:static lg:inset-auto
+          ${
+            // Cerrado es además invisible: si no, el tabulador entraría en él.
+            isSidebarOpen
+              ? "translate-x-0 transition-transform"
+              : "-translate-x-full invisible transition-[transform,visibility]"
+          }
         `}
       >
         <div className="px-5 pt-5 pb-3 flex items-center justify-between">
@@ -57,6 +85,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           </div>
 
           <button
+            ref={botonCerrar}
             onClick={onCloseSidebar}
             aria-label="Cerrar menú"
             className="lg:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full text-suave hover:bg-cielo-suelo hover:text-black"
@@ -105,6 +134,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               {currentUser.photo ? (
                 <img
                   src={currentUser.photo}
+                  alt=""
                   className="w-full h-full object-cover"
                 />
               ) : (

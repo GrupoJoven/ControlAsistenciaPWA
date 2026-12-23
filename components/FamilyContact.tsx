@@ -8,9 +8,10 @@ import {
   Send,
   ShieldCheck,
   Users,
-  X,
 } from "lucide-react";
 import { supabase } from "../src/lib/supabaseClient";
+import { esFalloDeRed, mensajeLegible } from "../src/app/mensajes";
+import Dialogo, { CabeceraDeDialogo } from "./ui/Dialogo";
 import { Group, Student, User } from "../types";
 import { CATECHESIS_STAGES, STAGE_LABELS, Stage, isGlobalCoordinator } from "../src/utils/stages";
 import AttachmentPicker, {
@@ -47,11 +48,23 @@ export const familySenderOf = (user: Pick<User, "role" | "stage">): string =>
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_BODY_LENGTH = 20000;
 
+export type BorradorFamilias = {
+  groupIds: string[];
+  subject: string;
+  body: string;
+  files: File[];
+};
+
+export const BORRADOR_VACIO: BorradorFamilias = { groupIds: [], subject: "", body: "", files: [] };
+
 interface FamilyContactProps {
   currentUser: User;
   groups: Group[];
   students: Student[];
   isOnline: boolean;
+  /** Lo que se está escribiendo. Lo guarda App: salir de la pantalla no lo pierde. */
+  draft: BorradorFamilias;
+  onDraftChange: React.Dispatch<React.SetStateAction<BorradorFamilias>>;
 }
 
 type Preview = {
@@ -110,19 +123,23 @@ const invokeFamilyEmail = async (payload: Record<string, unknown>, files: File[]
 };
 
 const describeError = (e: unknown): string => {
-  if (!(e instanceof FamilyEmailError)) return (e as any)?.message ?? String(e);
+  if (!(e instanceof FamilyEmailError)) return mensajeLegible(e);
+  if (esFalloDeRed(e.code)) return mensajeLegible(e.code);
+
+  // El detalle técnico, para quien mantiene la app; en pantalla no ayuda.
+  console.error("[correo a familias]", e.code, e.detail);
 
   const d = e.detail ?? {};
   switch (e.code) {
     case "smtp_not_configured":
     case "password_not_configured":
-      return `Falta configurar la contraseña de aplicación de ${d.from ?? "la cuenta de envío"} en Supabase (secret ${d.secret ?? "SMTP_PASS_..."}).`;
+      return `Todavía no se puede enviar desde ${d.from ?? "esta cuenta"}: falta terminar de configurarla. Avisa a quien mantiene la app.`;
     case "too_many_attachments":
       return `Como mucho ${d.max ?? MAX_ATTACHMENTS} archivos por correo.`;
     case "attachments_too_large":
       return `Los adjuntos no pueden pasar de ${d.max_mb ?? MAX_ATTACHMENTS_MB} MB en total.`;
     case "smtp_send_failed":
-      return `Gmail ha rechazado el envío desde ${d.from ?? "la cuenta"}. Revisa su contraseña de aplicación o si se ha alcanzado el límite diario de Gmail.${d.details ? `\n\nDetalle: ${d.details}` : ""}`;
+      return `Gmail no ha aceptado el envío desde ${d.from ?? "la cuenta"}. Puede que se haya alcanzado su límite diario: vuelve a intentarlo mañana y, si sigue fallando, avisa a quien mantiene la app.`;
     case "group_not_allowed":
       return "Solo puedes escribir a los grupos de tu etapa.";
     case "forbidden":
@@ -142,19 +159,28 @@ const describeError = (e: unknown): string => {
     case "unknown_group":
       return "Alguno de los grupos ya no existe. Recarga la app e inténtalo de nuevo.";
     default:
-      return `Error: ${e.code}${d.details ? ` (${d.details})` : ""}`;
+      return "No se ha podido enviar el correo. Vuelve a intentarlo y, si sigue fallando, avisa a quien mantiene la app.";
   }
 };
 
-const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, students, isOnline }) => {
+const FamilyContact: React.FC<FamilyContactProps> = ({
+  currentUser,
+  groups,
+  students,
+  isOnline,
+  draft,
+  onDraftChange,
+}) => {
   const isGlobal = isGlobalCoordinator(currentUser);
   const ownStage: Stage | null = isGlobal ? null : (currentUser.stage ?? null);
   const senderEmail = familySenderOf(currentUser);
 
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const { groupIds: selectedGroupIds, subject, body, files } = draft;
+  const setSelectedGroupIds = (cambio: (prev: string[]) => string[]) =>
+    onDraftChange((prev) => ({ ...prev, groupIds: cambio(prev.groupIds) }));
+  const setSubject = (subject: string) => onDraftChange((prev) => ({ ...prev, subject }));
+  const setBody = (body: string) => onDraftChange((prev) => ({ ...prev, body }));
+  const setFiles = (files: File[]) => onDraftChange((prev) => ({ ...prev, files }));
   const [preview, setPreview] = useState<Preview | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -293,10 +319,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
 
       // Formulario limpio tras un envío completo, para no mandarlo dos veces.
       if (failed.length === 0) {
-        setSubject("");
-        setBody("");
-        setFiles([]);
-        setSelectedGroupIds([]);
+        onDraftChange(BORRADOR_VACIO);
       }
     } catch (e) {
       setProgress({ sent, failed: [...failed], total, done: true, error: describeError(e) });
@@ -334,14 +357,14 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
       {/* Grupos */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-bold text-slate-800 flex items-center gap-2">
+          <h2 className="font-bold text-slate-800 flex items-center gap-2">
             <Users size={18} className="text-indigo-600" /> Destinatarios
-          </h3>
+          </h2>
           {allowedGroups.length > 0 && (
             <button
               type="button"
               onClick={() => setSection(allowedGroups.map((g) => g.id), !allSelected)}
-              className="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all"
+              className="boton shrink-0"
             >
               {allSelected ? "Quitar todos" : "Todos los grupos"}
             </button>
@@ -366,7 +389,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                   <button
                     type="button"
                     onClick={() => setSection(ids, !sectionAll)}
-                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800"
+                    className="min-h-11 px-2 text-sm font-bold text-black underline underline-offset-4"
                   >
                     {sectionAll ? "Quitar" : "Seleccionar todos"}
                   </button>
@@ -381,7 +404,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                       type="button"
                       onClick={() => toggleGroup(g.id)}
                       aria-pressed={active}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                      className={`min-h-11 px-4 rounded-full text-sm font-bold border-2 transition-colors ${
                         active
                           ? "bg-indigo-600 text-white border-indigo-600"
                           : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
@@ -415,9 +438,9 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
       {/* Mensaje */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl space-y-4">
         <div>
-          <label className="text-xs font-bold text-slate-400 ml-1">Asunto</label>
-          <input
-            className="w-full px-4 py-2 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
+          <label htmlFor="familias-asunto" className="etiqueta">Asunto</label>
+          <input id="familias-asunto"
+            className="campo"
             value={subject}
             maxLength={MAX_SUBJECT_LENGTH}
             onChange={(e) => setSubject(e.target.value)}
@@ -425,9 +448,9 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
           />
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-400 ml-1">Mensaje</label>
-          <textarea
-            className="w-full px-4 py-3 border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all text-sm min-h-[220px] resize-y"
+          <label htmlFor="familias-mensaje" className="etiqueta">Mensaje</label>
+          <textarea id="familias-mensaje"
+            className="campo min-h-[220px] resize-y"
             value={body}
             maxLength={MAX_BODY_LENGTH}
             onChange={(e) => setBody(e.target.value)}
@@ -444,11 +467,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
           type="button"
           onClick={() => void handleReview()}
           disabled={!isOnline || isPreviewLoading || effectiveSelected.length === 0}
-          className={`w-full py-3 font-bold rounded-2xl flex items-center justify-center gap-2 text-sm transition-all ${
-            isOnline && effectiveSelected.length > 0 && !isPreviewLoading
-              ? "bg-indigo-600 text-white hover:bg-neutral-800"
-              : "bg-slate-200 text-slate-500 cursor-not-allowed"
-          }`}
+          className="boton-principal w-full"
         >
           {isPreviewLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           Revisar y enviar
@@ -457,20 +476,19 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
 
       {/* Vista previa, envío y resultado */}
       {preview && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 p-4 sm:p-6 border-b">
-              <h3 className="text-lg font-bold text-slate-800">
-                {progress ? (progress.done ? "Envío terminado" : "Enviando…") : "Revisa el correo"}
-              </h3>
-              {!isSending && (
-                <button onClick={closeModal} className="p-2 rounded-xl hover:bg-slate-100" aria-label="Cerrar">
-                  <X size={20} />
-                </button>
-              )}
-            </div>
+        <Dialogo
+          etiqueta={progress ? "Envío del correo" : "Revisa el correo"}
+          onCerrar={closeModal}
+          ocupado={isSending}
+          className="max-w-2xl p-4 sm:p-6 space-y-5"
+        >
+            <CabeceraDeDialogo
+              titulo={progress ? (progress.done ? "Envío terminado" : "Enviando…") : "Revisa el correo"}
+              onCerrar={closeModal}
+              ocupado={isSending}
+            />
 
-            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <div className="space-y-4">
               {!progress && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -520,8 +538,7 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
 
                   {!preview.logo && (
                     <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
-                      El logo de la firma aún no está subido a Supabase (bucket público "email-assets"), así que el
-                      correo saldría sin imagen.
+                      El logo de la firma no está disponible, así que el correo saldría sin imagen.
                     </p>
                   )}
 
@@ -598,25 +615,19 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
               )}
             </div>
 
-            <div className="p-4 sm:p-6 border-t flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               {!progress && (
                 <>
-                  <button
-                    onClick={closeModal}
-                    className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  >
+                  <button type="button" onClick={closeModal} className="boton">
                     Volver a editar
                   </button>
                   <button
+                    type="button"
                     onClick={() => void handleSend()}
                     disabled={preview.total === 0}
-                    className={`min-h-11 px-4 py-2.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 ${
-                      preview.total > 0
-                        ? "bg-indigo-600 text-white hover:bg-neutral-800"
-                        : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                    }`}
+                    className="boton-principal"
                   >
-                    <Send size={16} />
+                    <Send size={16} aria-hidden="true" />
                     {preview.total > 0
                       ? `Enviar a ${preview.total} ${preview.total === 1 ? "familia" : "familias"}`
                       : "Nadie con correo"}
@@ -624,16 +635,12 @@ const FamilyContact: React.FC<FamilyContactProps> = ({ currentUser, groups, stud
                 </>
               )}
               {progress?.done && (
-                <button
-                  onClick={closeModal}
-                  className="min-h-11 px-4 py-2.5 rounded-full font-bold text-sm bg-indigo-600 text-white hover:bg-neutral-800"
-                >
+                <button type="button" onClick={closeModal} className="boton-principal">
                   Cerrar
                 </button>
               )}
             </div>
-          </div>
-        </div>
+        </Dialogo>
       )}
     </div>
   );

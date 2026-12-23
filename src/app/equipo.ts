@@ -285,8 +285,8 @@ export const guardarFotoDeCatequista = async (
   if (error) {
     return mal(
       ruta
-        ? "Imagen subida, pero no se pudo guardar en perfil: " + error.message
-        : "Foto borrada del Storage, pero no se pudo actualizar el perfil: " +
+        ? "La foto se ha subido, pero no se ha podido guardar en el perfil: " + error.message
+        : "La foto se ha borrado, pero no se ha podido quitar del perfil: " +
             error.message
     );
   }

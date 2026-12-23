@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { mensajeDeFallo } from "../src/app/mensajes";
+import { fechaCorta } from "../src/utils/fechas";
 import { User as UserIcon, Bell, BellOff, Link as LinkIcon, HardDrive, CheckCircle2 } from "lucide-react";
 import { subscribeToPush, unsubscribeFromPush } from "../src/pwa/push";
 import { getGoogleDriveConnection, startGoogleDriveOAuth, GoogleDriveConnection } from "../src/lib/googleDrive";
@@ -28,7 +30,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
 
   const roleLabel = getRoleLabel(user);
 
-  const birth = user.birthDate ? String(user.birthDate).slice(0, 10) : "";
+  const birth = fechaCorta(user.birthDate);
   const [pushLoading, setPushLoading] = useState(false);
 
   const [driveConnection, setDriveConnection] = useState<GoogleDriveConnection | null>(null);
@@ -46,7 +48,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
       setDriveConnection(connection);
     } catch (error: any) {
       console.error("Error cargando conexión de Google Drive:", error);
-      setDriveError(error?.message ?? "No se pudo comprobar la conexión con Google Drive.");
+      setDriveError(mensajeDeFallo("No se pudo comprobar la conexión con Google Drive.", error));
     } finally {
       setDriveLoading(false);
     }
@@ -148,7 +150,7 @@ const MyAccount: React.FC<MyAccountProps> = ({
       window.location.href = url;
     } catch (error: any) {
       console.error("Error iniciando OAuth de Google Drive:", error);
-      setDriveError(error?.message ?? "No se pudo iniciar la vinculación con Google Drive.");
+      setDriveError(mensajeDeFallo("No se pudo iniciar la vinculación con Google Drive.", error));
       setDriveLinking(false);
     }
   };
@@ -170,61 +172,60 @@ const MyAccount: React.FC<MyAccountProps> = ({
           </div>
 
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Cuenta</h2>
-            <p className="text-slate-500 text-sm">Información de tu perfil.</p>
+            <p className="text-base text-black">Información de tu perfil.</p>
           </div>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Nombre
-            </label>
+            </p>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
               {user.name || "-"}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Rol
-            </label>
+            </p>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
               {roleLabel}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Grupo asignado
-            </label>
+            </p>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
               {groupName}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Correo
-            </label>
+            </p>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
               {user.email || "-"}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Fecha de nacimiento
-            </label>
+            </p>
             <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-800">
               {birth || "No registrada"}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Google Drive
-            </label>
+            </p>
             <div className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -283,9 +284,9 @@ const MyAccount: React.FC<MyAccountProps> = ({
 
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <p className="etiqueta">
               Notificaciones
-            </label>
+            </p>
 
             <div className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl">
               <div className="flex items-start justify-between gap-4">

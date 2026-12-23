@@ -1,5 +1,6 @@
 import React from "react";
 import { Search } from "lucide-react";
+import { usaGrupoActivo } from "../../src/app/navigation";
 import { getViewTitle } from "../../src/app/viewTitles";
 import { Group, User } from "../../types";
 import { View } from "../../src/types/app";
@@ -54,7 +55,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       }`}
     >
       <div className="flex flex-wrap items-center gap-2.5 sm:col-span-2">
-        {myGroups.length > 1 && (
+        {myGroups.length > 1 && usaGrupoActivo(currentView) && (
           <select
             aria-label="Grupo"
             className={`${selector} bg-white`}

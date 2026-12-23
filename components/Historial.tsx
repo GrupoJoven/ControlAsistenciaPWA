@@ -213,9 +213,9 @@ const Historial: React.FC<HistorialProps> = ({
               <div className="w-16 h-16 mx-auto bg-slate-100 text-slate-500 rounded-2xl flex items-center justify-center mb-4">
                 <CalendarDays size={28} />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900">
                 No hay días para mostrar
-              </h3>
+              </h2>
               <p className="text-sm text-slate-500 mt-2">
                 {hasNoGroupAssigned
                   ? "No se muestran días porque no tienes ningún grupo asignado."
@@ -243,7 +243,6 @@ const Historial: React.FC<HistorialProps> = ({
                         <p className="font-extrabold text-black first-letter:uppercase">
                           {formatPrettyDate(day)}
                         </p>
-                        <p className="text-xs text-slate-500 mt-1">{day}</p>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">

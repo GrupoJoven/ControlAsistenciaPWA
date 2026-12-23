@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { mensajeDeFallo } from "../src/app/mensajes";
 import {
   HardDrive,
   CheckCircle2,
@@ -173,7 +174,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       setConnection(data);
     } catch (err: any) {
       console.error("Error cargando conexión de Google Drive:", err);
-      setConnectionError(err?.message ?? "No se pudo comprobar la conexión con Google Drive.");
+      setConnectionError(mensajeDeFallo("No se pudo comprobar la conexión con Google Drive.", err));
     } finally {
       setLoadingConnection(false);
     }
@@ -189,7 +190,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       setCurrentFolderId(data.folderId ?? null);
     } catch (err: any) {
       console.error("Error listando archivos de Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo cargar el contenido de Google Drive.");
+      setFilesError(mensajeDeFallo("No se pudo cargar el contenido de Google Drive.", err));
     } finally {
       setLoadingFiles(false);
     }
@@ -231,7 +232,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       window.location.href = url;
     } catch (err: any) {
       console.error("Error iniciando OAuth de Google Drive:", err);
-      setConnectionError(err?.message ?? "No se pudo iniciar la vinculación con Google Drive.");
+      setConnectionError(mensajeDeFallo("No se pudo iniciar la vinculación con Google Drive.", err));
       setLinking(false);
     }
   };
@@ -322,7 +323,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       handleCancelRename();
     } catch (err: any) {
       console.error("Error renombrando elemento de Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo renombrar el elemento.");
+      setFilesError(mensajeDeFallo("No se pudo renombrar el elemento.", err));
     } finally {
       setRenaming(false);
     }
@@ -339,7 +340,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       await loadFiles(currentFolderId);
     } catch (err: any) {
       console.error("Error subiendo archivo a Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo subir el archivo.");
+      setFilesError(mensajeDeFallo("No se pudo subir el archivo.", err));
     } finally {
       setUploading(false);
     }
@@ -363,7 +364,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       await loadFiles(currentFolderId);
     } catch (err: any) {
       console.error("Error creando carpeta en Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo crear la carpeta.");
+      setFilesError(mensajeDeFallo("No se pudo crear la carpeta.", err));
     } finally {
       setCreatingFolder(false);
     }
@@ -386,7 +387,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       setSearchMode(true);
     } catch (err: any) {
       console.error("Error buscando en el índice de Drive:", err);
-      setFilesError(err?.message ?? "No se pudo realizar la búsqueda.");
+      setFilesError(mensajeDeFallo("No se pudo realizar la búsqueda.", err));
     } finally {
       setSearching(false);
     }
@@ -417,7 +418,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       alert(`Indexación completada. Elementos indexados: ${lastIndexedCount}`);
     } catch (err: any) {
       console.error("Error ejecutando la indexación inicial:", err);
-      setFilesError(err?.message ?? "No se pudo ejecutar la indexación inicial.");
+      setFilesError(mensajeDeFallo("No se pudo ejecutar la indexación inicial.", err));
     } finally {
       setIndexingDrive(false);
     }
@@ -438,7 +439,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       }
     } catch (err: any) {
       console.error("Error sincronizando cambios de Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo sincronizar Google Drive.");
+      setFilesError(mensajeDeFallo("No se pudo sincronizar Google Drive.", err));
     } finally {
       setSyncingDrive(false);
     }
@@ -458,7 +459,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
       }
     } catch (err: any) {
       console.error("Error en la sincronización automática de Google Drive:", err);
-      setFilesError(err?.message ?? "No se pudo sincronizar Google Drive.");
+      setFilesError(mensajeDeFallo("No se pudo sincronizar Google Drive.", err));
     } finally {
       setSyncingDrive(false);
       setAutoSyncDone(true);
@@ -471,19 +472,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
   return (
     <div className="max-w-5xl space-y-6">
       <div className="bg-white p-6 lg:p-8 rounded-3xl">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
-            <HardDrive size={24} />
-          </div>
-  
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Drive</h2>
-            <p className="text-slate-500 text-sm">
-              Explora el contenido de la carpeta compartida de Google Drive.
-            </p>
-          </div>
-        </div>
-  
+        <p className="mb-6 text-base text-black">
+          Explora el contenido de la carpeta compartida de Google Drive.
+        </p>
+
         {!isOnline ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4">
@@ -558,8 +550,9 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     type="text"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Buscar en el índice de Drive"
-                    className="w-full pl-10 pr-4 py-2 rounded-xl border-2 border-campo text-sm text-slate-800"
+                    aria-label="Buscar en Drive"
+                    placeholder="Buscar en Drive"
+                    className="campo pl-10"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         void handleIndexedSearch();
@@ -597,7 +590,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
               </div>
   
               <p className="text-xs text-slate-500 mt-2">
-                Busca por nombre o ruta dentro del índice sincronizado de Google Drive.
+                Busca por el nombre del archivo o de la carpeta en la que está.
               </p>
             </div>
   
@@ -608,7 +601,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     type="button"
                     onClick={() => void handleGoToRoot()}
                     disabled={loadingFiles}
-                    className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="min-h-11 px-4 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                   >
                     Drive
                   </button>
@@ -624,7 +617,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                           setFolderStack(newStack);
                           void loadFiles(folder.id);
                         }}
-                        className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                        className="min-h-11 px-4 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                       >
                         {folder.name}
                       </button>
@@ -636,14 +629,14 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                       type="button"
                       onClick={() => void handleGoBackOneLevel()}
                       disabled={loadingFiles}
-                      className="ml-2 px-3 py-1.5 rounded-full bg-white border-2 border-black text-black hover:bg-cielo-tenue disabled:text-slate-400"
+                      className="ml-2 min-h-11 px-4 rounded-full bg-white border-2 border-black text-black hover:bg-cielo-tenue disabled:text-slate-400"
                     >
                       Subir un nivel
                     </button>
                   )}
                 </div>
   
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm text-slate-600">
                     {loadingFiles
                       ? "Cargando elementos..."
@@ -666,7 +659,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     </button>
                     <label
                       htmlFor={fileInputId}
-                      className={`inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all ${
+                      className={`inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all has-[+input:focus-visible]:outline has-[+input:focus-visible]:outline-[3px] has-[+input:focus-visible]:outline-offset-2 ${
                         uploading || creatingFolder || syncingDrive || indexingDrive || !isOnline
                           ? "bg-slate-200 text-slate-500 cursor-not-allowed"
                           : "bg-indigo-600 text-white hover:bg-neutral-800 cursor-pointer"
@@ -679,7 +672,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                     <input
                       id={fileInputId}
                       type="file"
-                      className="hidden"
+                      className="sr-only"
                       disabled={uploading || creatingFolder || syncingDrive || indexingDrive || !isOnline}
                       onChange={(e) => {
                         const file = e.target.files?.[0] ?? null;
@@ -711,8 +704,9 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                         type="text"
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
+                        aria-label="Nombre de la nueva carpeta"
                         placeholder="Nombre de la nueva carpeta"
-                        className="flex-1 min-w-[240px] px-4 py-2 rounded-xl border-2 border-campo text-sm text-slate-800"
+                        className="campo min-w-[240px] flex-1"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             void handleCreateFolder();
@@ -760,7 +754,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
   
                 {!loadingFiles && !filesError && items.length === 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-600">
-                    La carpeta no tiene elementos visibles para esta cuenta, o los scopes actuales no permiten listarlos.
+                    No hay nada en esta carpeta, o tu cuenta de Google no tiene permiso para verlo.
                   </div>
                 )}
   
@@ -787,9 +781,10 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                 {icon}
                                 <div className="min-w-0">
                                   {editingItemId === item.id ? (
-                                    <div className="flex items-center gap-2 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2 min-w-0">
                                       <input
                                         type="text"
+                                        aria-label="Nombre nuevo"
                                         value={editingName}
                                         onChange={(e) => setEditingName(e.target.value)}
                                         className="w-full min-w-0 px-3 py-2 rounded-xl border-2 border-campo text-sm font-semibold text-slate-800"
@@ -806,15 +801,15 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                         type="button"
                                         onClick={() => void handleConfirmRename(item)}
                                         disabled={renaming}
-                                        className="px-3 py-2 rounded-full bg-indigo-600 text-white text-xs font-bold hover:bg-neutral-800 disabled:bg-slate-300"
+                                        className="min-h-11 shrink-0 px-4 rounded-full bg-indigo-600 text-white text-xs font-bold hover:bg-neutral-800 disabled:bg-slate-300"
                                       >
-                                        OK
+                                        Guardar
                                       </button>
                                       <button
                                         type="button"
                                         onClick={handleCancelRename}
                                         disabled={renaming}
-                                        className="px-3 py-2 rounded-full bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                                        className="min-h-11 shrink-0 px-4 rounded-full bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                                       >
                                         Cancelar
                                       </button>
@@ -823,7 +818,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                     <button
                                       type="button"
                                       onClick={() => void handleOpenFolder(item)}
-                                      className="text-sm font-semibold text-slate-800 truncate hover:underline text-left"
+                                      className="block min-h-11 max-w-full truncate text-left text-base font-bold text-black hover:underline"
                                     >
                                       {item.name || "(sin nombre)"}
                                     </button>
@@ -832,7 +827,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                       href={item.webViewLink}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="block text-sm font-semibold text-slate-800 truncate hover:underline"
+                                      className="block min-h-11 truncate text-base font-bold leading-[2.75rem] text-black hover:underline"
                                       title="Abrir en Google"
                                     >
                                       {item.name || "(sin nombre)"}
@@ -858,7 +853,8 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                   type="button"
                                   onClick={() => handleStartRename(item)}
                                   title="Renombrar"
-                                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200"
+                                  aria-label={`Renombrar ${item.name}`}
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-black hover:bg-slate-200"
                                 >
                                   <Pencil size={14} />
                                 </button>
@@ -916,7 +912,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                         setFolderStack([]);
                                         await loadFiles(item.file_id);
                                       }}
-                                      className="text-sm font-semibold text-slate-800 truncate hover:underline text-left"
+                                      className="block min-h-11 max-w-full truncate text-left text-base font-bold text-black hover:underline"
                                     >
                                       {item.name || "(sin nombre)"}
                                     </button>
@@ -925,7 +921,7 @@ const Drive: React.FC<DriveProps> = ({ isOnline }) => {
                                       href={item.web_view_link}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="block text-sm font-semibold text-slate-800 truncate hover:underline"
+                                      className="block min-h-11 truncate text-base font-bold leading-[2.75rem] text-black hover:underline"
                                       title="Abrir en Google"
                                     >
                                       {item.name || "(sin nombre)"}

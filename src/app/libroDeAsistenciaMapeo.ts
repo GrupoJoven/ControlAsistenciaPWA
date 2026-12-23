@@ -66,13 +66,7 @@ export interface Lista {
    * los eventos no les cuentan, que es lo que ya dice `_shared/asistencia.ts`.
    */
   ocasiones?: string;
-  /**
-   * Los dos avisos, que NO siguen un patrón: los tres manejadores viejos
-   * decían cosas distintas, y el de alumnos además distinguía la lectura del
-   * guardado porque tenía dos `alert` separados en vez de un `try/catch`. Se
-   * conservan uno a uno; la asimetría es la que había.
-   */
-  errorAlLeer: string;
+  /** Cómo empieza el aviso cuando no se puede guardar. */
   errorAlGuardar: string;
 }
 
@@ -80,7 +74,6 @@ export const LISTA_DE_ALUMNOS: Lista = {
   tabla: "student_attendance",
   persona: "student_id",
   casillas: ["catechism", "mass"],
-  errorAlLeer: "Error leyendo asistencia actual",
   errorAlGuardar: "Error guardando asistencia",
 };
 
@@ -89,7 +82,6 @@ export const LISTA_DE_CATEQUISTAS: Lista = {
   persona: "profile_id",
   casillas: ["catechism", "mass"],
   ocasiones: "catechist_attendance_events",
-  errorAlLeer: "Error guardando asistencia catequista",
   errorAlGuardar: "Error guardando asistencia catequista",
 };
 
@@ -98,7 +90,6 @@ export const LISTA_DE_MONITORES: Lista = {
   persona: "monitor_id",
   casillas: ["activity", "mass"],
   ocasiones: "monitor_attendance_events",
-  errorAlLeer: "Error guardando la asistencia del monitor",
   errorAlGuardar: "Error guardando la asistencia del monitor",
 };
 
@@ -144,8 +135,9 @@ export const soloElDia = (valor: unknown): string =>
 export type CasillasEscritas = Partial<Record<Casilla, AttendanceStatus | null>>;
 
 /**
- * Las casillas que se escriben al marcar una: la marcada con su estado nuevo,
+ * Las casillas de un día después de marcar una: la marcada con su estado nuevo,
  * las demás con lo que ya tenían, y las que esta persona no tiene a `null`.
+ * Con `actual` nulo es la fila de un día que todavía no existe.
  *
  * `config` es la configuración de casillas del público (`CASILLAS_CATEQUESIS`,
  * `CASILLAS_COMUNION`, `CASILLAS_POSTCOMUNION`), la misma que usa el cálculo

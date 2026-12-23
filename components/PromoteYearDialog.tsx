@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import Dialogo from "./ui/Dialogo";
 import { AlertTriangle, ArrowRight, Download, Loader2, Trash2, X } from "lucide-react";
 import { AttendanceRecord, Group, Student } from "../types";
 import { buildPromotionPreview } from "../src/utils/coursePromotion";
@@ -103,15 +104,18 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" onClick={onClose} />
-
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border-2 border-campo border-red-300 overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="px-6 py-5 bg-red-600 text-white flex items-start justify-between gap-4 shrink-0">
+    <Dialogo
+      etiqueta="Vas a promocionar el curso"
+      onCerrar={onClose}
+      ocupado={isRunning || isDownloading}
+      className="max-w-2xl"
+    >
+      <div>
+        <div className="px-6 py-5 bg-baja text-white flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
             <AlertTriangle size={28} className="shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-xl font-extrabold">Vas a promocionar el curso</h3>
+              <h2 className="text-xl font-extrabold">Vas a promocionar el curso</h2>
               <p className="text-red-50 text-sm mt-1">
                 Esta operación borra datos de forma permanente y no se puede deshacer.
               </p>
@@ -122,19 +126,20 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
             type="button"
             onClick={onClose}
             disabled={isRunning}
-            className="p-2 rounded-full hover:bg-white/20 shrink-0 disabled:opacity-50"
+            aria-label="Cerrar"
+            className="grid h-11 w-11 place-items-center rounded-full hover:bg-white/20 shrink-0 disabled:opacity-50"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="px-6 py-6 space-y-6 overflow-y-auto">
+        <div className="px-6 py-6 space-y-6">
           {/* --- Bajas permanentes --- */}
           <section className="rounded-2xl border-2 border-red-200 bg-red-50 p-5">
-            <h4 className="font-extrabold text-red-800 flex items-center gap-2">
+            <h3 className="font-extrabold text-red-800 flex items-center gap-2">
               <Trash2 size={18} />
               Se eliminarán de forma permanente
-            </h4>
+            </h3>
 
             {hasGraduating ? (
               <>
@@ -179,9 +184,9 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
 
           {/* --- Renombrados --- */}
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-            <h4 className="font-extrabold text-slate-800">
+            <h3 className="font-extrabold text-slate-800">
               Los demás grupos suben de nivel ({preview.renames.length})
-            </h4>
+            </h3>
 
             <div className="mt-3 space-y-1.5 max-h-48 overflow-y-auto">
               {preview.renames.map(({ group, nextName }) => (
@@ -200,9 +205,9 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
           {/* --- Copia de seguridad --- */}
           {hasGraduating && (
             <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5">
-              <h4 className="font-extrabold text-amber-900">
+              <h3 className="font-extrabold text-amber-900">
                 Antes de continuar, guarda el histórico
-              </h4>
+              </h3>
               <p className="text-sm text-amber-900 mt-2">
                 Una vez borrados, estos datos no se pueden recuperar. Descarga el histórico
                 completo de asistencia de los alumnos que se dan de baja.
@@ -286,7 +291,7 @@ const PromoteYearDialog: React.FC<PromoteYearDialogProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </Dialogo>
   );
 };
 

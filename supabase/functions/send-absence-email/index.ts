@@ -2,6 +2,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMTPClient } from "https://deno.land/x/denomailer/mod.ts";
 import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { etiquetaRecibida, textoDelAviso } from "../_shared/aviso-de-ausencia.ts";
+import { contactoDeLasFamilias } from "../_shared/family-mail-accounts.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -41,19 +43,6 @@ function getJwtSubFromAuthHeader(authHeader: string): string | null {
   } catch {
     return null;
   }
-}
-
-function buildBody(studentName: string, absenceLabel: string) {
-  return `Estimados padres de ${studentName},
-Queríamos informarles de que hoy su hijo/a no ha asistido a ${absenceLabel}.
-
-Muchas gracias de antemano por su atención,
-
-Un saludo.
-
-Sus catequistas.
-
-NOTA: NO RESPONDA ESTE CORREO ELECTRÓNICO. HA SIDO ENVIADO DE MANERA AUTOMÁTICA. PARA DUDAS O CONSULTAS, CONTACTE AL SIGUIENTE CORREO ELECTRÓNICO: preconfirmacion@sanpas.es`;
 }
 
 Deno.serve(async (req) => {
@@ -114,7 +103,7 @@ Deno.serve(async (req) => {
     // 2) Leer student + email padres
     const { data: st, error: sErr } = await admin
       .from("students")
-      .select("name,parent_email")
+      .select("name,parent_email,group_id")
       .eq("id", student_id)
       .single();
 
@@ -122,8 +111,20 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: false, error: "no_parent_email" }, 400);
     }
 
+    // El contacto del pie es el de la etapa de su grupo. Si no se puede leer se
+    // manda igual, con el de siempre: mejor un aviso que ninguno.
+    const { data: group, error: gErr } = st.group_id
+      ? await admin.from("groups").select("stage").eq("id", st.group_id).maybeSingle()
+      : { data: null, error: null };
+
+    if (gErr) console.log("group stage read error:", gErr.message);
+
     const subject = `Ausencia registrada - ${st.name} - ${date}`;
-    const text = buildBody(st.name, absence_label);
+    const text = textoDelAviso(
+      st.name,
+      etiquetaRecibida(String(absence_label)),
+      contactoDeLasFamilias(group?.stage)
+    );
 
     // 3) Enviar por SMTP (Gmail Workspace) - puerto 465 (TLS)
     const smtpHost = Deno.env.get("SMTP_HOST");

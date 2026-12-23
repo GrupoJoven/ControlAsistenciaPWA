@@ -62,7 +62,7 @@ const AttachmentPicker: React.FC<{ files: File[]; onChange: (files: File[]) => v
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="px-3 py-1.5 rounded-full text-xs font-bold border-2 border-black text-black hover:bg-cielo-tenue transition-all flex items-center gap-1.5 disabled:opacity-50"
+          className="boton"
         >
           <Paperclip size={14} /> Adjuntar archivos
         </button>
@@ -79,7 +79,7 @@ const AttachmentPicker: React.FC<{ files: File[]; onChange: (files: File[]) => v
           {files.map((f, i) => (
             <span
               key={`${f.name}-${f.size}-${i}`}
-              className="max-w-full pl-3 pr-1 py-1 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-1.5"
+              className="max-w-full pl-3 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 flex items-center gap-1.5"
             >
               <Paperclip size={12} className="shrink-0" />
               <span className="truncate">{f.name}</span>
@@ -88,10 +88,10 @@ const AttachmentPicker: React.FC<{ files: File[]; onChange: (files: File[]) => v
                 type="button"
                 onClick={() => remove(i)}
                 disabled={disabled}
-                className="p-1 rounded-lg hover:bg-slate-200 disabled:opacity-50"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-slate-200 disabled:opacity-50"
                 aria-label={`Quitar ${f.name}`}
               >
-                <X size={12} />
+                <X size={16} />
               </button>
             </span>
           ))}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import Dialogo, { CabeceraDeDialogo, DialogoDeConfirmacion } from "./ui/Dialogo";
 import HojaDeDia from "./ui/HojaDeDia";
 import { BellOff, Check, Lock, Pencil, Plus, Search, UserCheck, Users } from "lucide-react";
 import { ParishEvent, User } from "../types";
@@ -58,7 +59,8 @@ const TargetPicker: React.FC<{
 
   const gradeSelect = (stage: Stage) => (
     <select
-      className="w-full px-3 py-1.5 bg-white border-2 border-campo rounded-xl text-sm"
+      className="campo"
+      aria-label={`Curso de ${STAGE_LABELS[stage].toLowerCase()}`}
       value={targetOf(stage)?.grade ?? 0}
       onChange={(e) => setGrade(stage, Number(e.target.value) as EventGrade)}
       title={`¿A qué curso de ${STAGE_LABELS[stage].toLowerCase()} va?`}
@@ -120,10 +122,10 @@ const TargetPicker: React.FC<{
                 chosen ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 bg-slate-50"
               }`}
             >
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex min-h-11 items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 accent-indigo-600 shrink-0"
+                  className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                   checked={chosen}
                   onChange={() => toggle(stage)}
                 />
@@ -256,7 +258,7 @@ const InviteePicker: React.FC<{
           <button
             type="button"
             onClick={() => onChange([])}
-            className="text-xs font-bold text-slate-500 hover:text-red-600"
+            className="min-h-11 px-2 text-sm font-bold text-black underline underline-offset-4"
           >
             Quitar todos
           </button>
@@ -270,8 +272,9 @@ const InviteePicker: React.FC<{
         />
         <input
           type="text"
+          aria-label="Buscar invitados"
           placeholder="Buscar por nombre..."
-          className="w-full pl-9 pr-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
+          className="campo pl-9"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -285,10 +288,10 @@ const InviteePicker: React.FC<{
                 {u.group}
               </p>
             )}
-            <label className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50">
+            <label className="flex min-h-11 items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50">
               <input
                 type="checkbox"
-                className="w-4 h-4 accent-indigo-600 shrink-0"
+                className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                 checked={selectedIds.includes(u.key)}
                 onChange={() => toggle(u.key)}
               />
@@ -543,60 +546,56 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
   return (
     <>
       {eventToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-            <h3 className="text-lg font-semibold text-slate-800 mb-3">
-              {words.remove}
-            </h3>
-
-            <p className="text-slate-600 mb-6">
-              ¿Seguro que quieres eliminar {isMonitorAgenda ? "la reunión" : "el evento"}
-              <span className="font-semibold"> "{eventToDelete.title}"</span> del día
-              <span className="font-semibold"> {formatDateTime(eventToDelete.date)}</span>
-              ?
-            </p>
-
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setEventToDelete(null)}
-                className="min-h-11 px-4 py-2 rounded-full border-2 border-black text-black hover:bg-cielo-tenue"
-              >
-                Cancelar
-              </button>
-
-              <button
-                onClick={() => {
-                  onRemove(eventToDelete.id);
-                  setEventToDelete(null);
-                }}
-                className="min-h-11 px-4 py-2 rounded-full bg-red-600 text-white hover:bg-red-700"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo={words.remove}
+          accion="Eliminar"
+          peligro
+          onCerrar={() => setEventToDelete(null)}
+          onConfirmar={() => {
+            onRemove(eventToDelete.id);
+            setEventToDelete(null);
+          }}
+        >
+          <p>
+            ¿Seguro que quieres eliminar {isMonitorAgenda ? "la reunión" : "el evento"}
+            <span className="font-bold"> "{eventToDelete.title}"</span> del día
+            <span className="font-bold"> {formatDateTime(eventToDelete.date)}</span>?
+          </p>
+        </DialogoDeConfirmacion>
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/40 p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 my-auto">
-            <h3 className="text-lg font-semibold text-slate-800">{words.edit}</h3>
-
-            <input
-              type="text"
-              placeholder="Título"
-              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
+        <Dialogo
+          etiqueta={words.edit}
+          onCerrar={() => setEditing(null)}
+          ocupado={isSaving}
+          className="max-w-md p-6 space-y-4"
+        >
+            <CabeceraDeDialogo
+              titulo={words.edit}
+              onCerrar={() => setEditing(null)}
+              ocupado={isSaving}
             />
 
-            <input
-              type="datetime-local"
-              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
-              value={editDateTime}
-              onChange={(e) => setEditDateTime(e.target.value)}
-            />
+            <label className="block">
+              <span className="etiqueta">Título</span>
+              <input
+                type="text"
+                className="campo"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+              />
+            </label>
+
+            <label className="block">
+              <span className="etiqueta">Fecha y hora</span>
+              <input
+                type="datetime-local"
+                className="campo"
+                value={editDateTime}
+                onChange={(e) => setEditDateTime(e.target.value)}
+              />
+            </label>
 
             {/* La clase de evento no se cambia: de etapa a solo invitados (o al
                 revés) cambiaría a quién le cuenta la asistencia ya pasada. */}
@@ -613,10 +612,10 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                   onChange={setEditInviteeIds}
                 />
 
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex min-h-11 items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 accent-indigo-600 shrink-0"
+                    className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                     checked={editCounts}
                     onChange={(e) => setEditCounts(e.target.checked)}
                   />
@@ -637,7 +636,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                   <label className="flex items-center gap-3 cursor-pointer rounded-xl border border-violet-100 bg-violet-50/40 px-4 py-3">
                     <input
                       type="checkbox"
-                      className="w-4 h-4 accent-violet-600 shrink-0"
+                      className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                       checked={editCounts}
                       onChange={(e) => setEditCounts(e.target.checked)}
                     />
@@ -649,10 +648,12 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
               </div>
             )}
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
               <button
+                type="button"
                 onClick={() => setEditing(null)}
-                className="min-h-11 px-4 py-2 rounded-full border-2 border-black text-black hover:bg-cielo-tenue"
+                disabled={isSaving}
+                className="boton"
               >
                 Cancelar
               </button>
@@ -667,13 +668,12 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                       ? "Marca al menos una etapa"
                       : "Guardar los cambios"
                 }
-                className="min-h-11 px-4 py-2 rounded-full bg-indigo-600 text-white hover:bg-neutral-800 disabled:bg-slate-200 disabled:text-slate-400"
+                className="boton-principal"
               >
-                Guardar
+                {isSaving ? "Guardando..." : "Guardar"}
               </button>
             </div>
-          </div>
-        </div>
+        </Dialogo>
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
@@ -687,7 +687,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
         )}
 
         <div className="bg-white p-6 rounded-2xl">
-          <h3 className="text-xl font-extrabold mb-4">{words.add}</h3>
+          <h2 className="text-xl font-extrabold mb-4">{words.add}</h2>
 
           {/* Dos clases de evento: el de siempre, dirigido a una etapa y un
               curso, y el específico, que solo les llega a los invitados. Un
@@ -696,8 +696,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
           <div className="flex gap-2 mb-4">
             <button
               type="button"
+              aria-pressed={!inviteOnly}
               onClick={() => setInviteOnly(false)}
-              className={`flex-1 px-3 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 min-h-11 px-3 py-2 rounded-full text-sm font-bold transition-colors flex items-center justify-center gap-2 ${
                 !inviteOnly
                   ? "bg-indigo-600 text-white"
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100"
@@ -707,8 +708,9 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={inviteOnly}
               onClick={() => setInviteOnly(true)}
-              className={`flex-1 px-3 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 min-h-11 px-3 py-2 rounded-full text-sm font-bold transition-colors flex items-center justify-center gap-2 ${
                 inviteOnly
                   ? "bg-indigo-600 text-white"
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100"
@@ -721,13 +723,15 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
           {/* Varias filas: título; a quién va (las casillas de etapa, con su
               curso); y fecha + botón. */}
           <div className="flex flex-col gap-4">
-            <input
-              type="text"
-              placeholder="Título"
-              className="w-full px-4 py-2 bg-white border-2 border-campo rounded-xl"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-            />
+            <label className="block">
+              <span className="etiqueta">Título</span>
+              <input
+                type="text"
+                className="campo"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+              />
+            </label>
 
             {!inviteOnly && (
               <TargetPicker
@@ -738,12 +742,15 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
             )}
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
-              <input
-                type="datetime-local"
-                className="px-4 py-2 bg-white border-2 border-campo rounded-xl w-full sm:w-auto sm:flex-1 max-w-[300px] sm:max-w-full"
-                value={newDateTime}
-                onChange={(e) => setNewDateTime(e.target.value)}
-              />
+              <label className="block w-full sm:w-auto sm:flex-1">
+                <span className="etiqueta">Fecha y hora</span>
+                <input
+                  type="datetime-local"
+                  className="campo"
+                  value={newDateTime}
+                  onChange={(e) => setNewDateTime(e.target.value)}
+                />
+              </label>
 
               <button
                 onClick={() => void handleAdd()}
@@ -755,9 +762,10 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                       ? "Marca al menos una etapa"
                       : "Añadir evento"
                 }
-                className="w-full sm:w-12 h-12 bg-black text-white rounded-full flex items-center justify-center shrink-0 disabled:bg-slate-200 disabled:text-slate-400"
+                className="boton-principal w-full sm:w-auto sm:self-end"
               >
-                <Plus size={24} />
+                <Plus size={20} aria-hidden="true" />
+                {isSaving ? "Añadiendo..." : "Añadir"}
               </button>
             </div>
 
@@ -768,7 +776,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
               <label className="flex items-center gap-3 cursor-pointer rounded-xl border border-violet-100 bg-violet-50/40 px-4 py-3">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 accent-violet-600 shrink-0"
+                  className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                   checked={countsForAttendance}
                   onChange={(e) => setCountsForAttendance(e.target.checked)}
                 />
@@ -786,10 +794,10 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
                   onChange={setInviteeIds}
                 />
 
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex min-h-11 items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 accent-indigo-600 shrink-0"
+                    className="h-[22px] w-[22px] accent-cielo-tinta shrink-0"
                     checked={countsForAttendance}
                     onChange={(e) => setCountsForAttendance(e.target.checked)}
                   />
@@ -810,7 +818,7 @@ const AgendaManager: React.FC<AgendaManagerProps> = ({
 
         <div className="bg-white rounded-2xl overflow-hidden">
           <div className="px-5 pt-5 pb-2 lg:px-7">
-            <h3 className="text-xl font-extrabold">{words.list}</h3>
+            <h2 className="text-xl font-extrabold">{words.list}</h2>
           </div>
 
           <div className="puntos-entre">

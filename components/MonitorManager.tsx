@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { DialogoDeConfirmacion } from "./ui/Dialogo";
 import Retrato from "./ui/Retrato";
 import {
   AlertTriangle,
@@ -397,7 +398,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
         <button
           onClick={openAdd}
           disabled={!isOnline}
-          className="min-h-11 px-4 py-2.5 bg-violet-600 text-white rounded-full text-sm font-bold hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          className="boton-principal"
         >
           <UserPlus size={18} />
           Añadir monitor
@@ -434,7 +435,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       foto={monitor.photo}
                       tasa={rate}
                       color={rateColor(rate).anillo}
-                      className="h-[84px] w-[84px] text-[1.7rem]"
+                      className="h-[84px] w-[84px] text-3xl"
                     />
 
                     <div className="min-w-0 flex-1">
@@ -484,17 +485,17 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   foto={selected?.photo}
                   tasa={selected ? rateOf(selected) : undefined}
                   color={selected ? rateColor(rateOf(selected)).anillo : undefined}
-                  className="h-[84px] w-[84px] text-[1.7rem]"
+                  className="h-[84px] w-[84px] text-3xl"
                 />
 
                 {selected && (
                   <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={!isOnline}
-                    title="Cambiar foto"
-                    className="absolute -bottom-1 -right-1 p-1.5 bg-white border border-slate-200 rounded-full text-slate-500 hover:text-violet-600 disabled:opacity-50"
+                    aria-label={`Cambiar la foto de ${name}`}
+                    className="absolute -bottom-3 -right-3 grid h-11 w-11 place-items-center bg-black rounded-full text-white hover:bg-neutral-800 disabled:opacity-50"
                   >
-                    <Camera size={12} />
+                    <Camera size={20} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -512,7 +513,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
             <button
               onClick={closeDetail}
-              className="p-2 text-slate-400 hover:text-slate-600 shrink-0"
+              className="grid h-11 w-11 place-items-center rounded-full text-black hover:bg-cielo-tenue shrink-0"
               aria-label="Cerrar"
             >
               <X size={20} />
@@ -530,33 +531,33 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
           <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                <label htmlFor="monitor-nombre" className="etiqueta">
                   Nombre
                   {isAdding && <span className="text-violet-600 ml-1">*</span>}
                 </label>
                 {/* En mayúsculas mientras se escribe: es como se guarda (lo
                     impone un trigger de la BD), así que se ve desde el primer
                     momento lo que va a quedar en la ficha. */}
-                <input
+                <input id="monitor-nombre"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value.toUpperCase())}
-                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
+                  className="campo"
                   placeholder="NOMBRE Y APELLIDOS"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                <label htmlFor="monitor-correo" className="etiqueta">
                   <Mail size={12} className="inline mr-1" />
                   Correo
                   {isAdding && <span className="text-violet-600 ml-1">*</span>}
                 </label>
-                <input
+                <input id="monitor-correo"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
+                  className="campo"
                   placeholder={isAdding ? "nombre@correo.es" : "opcional"}
                 />
                 {isAdding && !!email.trim() && !isValidEmail(email) && (
@@ -568,43 +569,43 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                  <label htmlFor="monitor-telefono" className="etiqueta">
                     <Phone size={12} className="inline mr-1" />
                     Teléfono
                   </label>
-                  <input
+                  <input id="monitor-telefono"
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
+                    className="campo"
                     placeholder="opcional"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                  <label htmlFor="monitor-cumpleanos" className="etiqueta">
                     <Calendar size={12} className="inline mr-1" />
                     Cumpleaños
                     {isAdding && <span className="text-violet-600 ml-1">*</span>}
                   </label>
-                  <input
+                  <input id="monitor-cumpleanos"
                     type="date"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
+                    className="campo"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                <label htmlFor="monitor-etapa" className="etiqueta">
                   Etapa
                 </label>
                 {canMoveStage ? (
-                  <select
+                  <select id="monitor-etapa"
                     value={formStage}
                     onChange={(e) => setFormStage(e.target.value as MonitorStage)}
-                    className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500"
+                    className="campo"
                   >
                     {MONITOR_STAGES.map((s) => (
                       <option key={s} value={s}>
@@ -621,14 +622,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                <label htmlFor="monitor-notas" className="etiqueta">
                   Notas
                 </label>
-                <textarea
+                <textarea id="monitor-notas"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-4 py-2.5 bg-white border-2 border-campo rounded-xl text-sm focus:ring-2 focus:ring-violet-500 resize-none"
+                  className="campo resize-none"
                   placeholder="opcional"
                 />
               </div>
@@ -637,7 +638,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                 <label className="flex items-center gap-3 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 accent-violet-600"
+                    className="h-[22px] w-[22px] accent-cielo-tinta"
                     checked={active}
                     onChange={(e) => setActive(e.target.checked)}
                   />
@@ -659,7 +660,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       ? "El nombre, el correo y el cumpleaños son obligatorios"
                       : undefined
                   }
-                  className="flex-1 py-3 min-h-11 px-4 bg-violet-600 text-white font-bold rounded-full hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="boton-principal flex-1"
                 >
                   <Save size={18} />
                   {isAdding ? "Añadir" : "Guardar"}
@@ -669,7 +670,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                   <button
                     onClick={() => setMonitorToDelete(selected)}
                     disabled={!isOnline}
-                    className="py-3 min-h-11 px-4 bg-red-50 text-red-600 font-bold rounded-full hover:bg-red-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="boton text-baja"
                   >
                     <Trash2 size={18} />
                     Eliminar
@@ -702,7 +703,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-slate-500">
+                      <h3 className="text-lg font-extrabold text-black">
                         Acceso a la app
                       </h3>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -738,7 +739,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                         setIsAccessOpen(true);
                       }}
                       disabled={!isOnline}
-                      className="w-full px-3 py-2 rounded-full border border-dashed border-indigo-200 text-indigo-700 text-sm font-bold hover:bg-indigo-50 flex items-center justify-center gap-2 disabled:opacity-40"
+                      className="boton w-full"
                     >
                       <KeyRound size={16} />
                       {selected.profileId ? "Restablecer contraseña" : "Crear usuario de la app"}
@@ -748,9 +749,10 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                       {!selected.profileId && (
                         <input
                           type="email"
+                          aria-label="Correo de acceso"
                           placeholder="Correo de acceso"
                           autoComplete="off"
-                          className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
+                          className="campo"
                           value={accessEmail}
                           onChange={(e) => setAccessEmail(e.target.value)}
                         />
@@ -758,13 +760,14 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
                       <input
                         type="text"
+                        aria-label={selected.profileId ? "Contraseña nueva" : "Contraseña inicial"}
                         placeholder={
                           selected.profileId
                             ? "Contraseña nueva (mínimo 6)"
                             : "Contraseña inicial (mínimo 6)"
                         }
                         autoComplete="off"
-                        className="w-full px-3 py-2 bg-white border-2 border-campo rounded-xl text-sm"
+                        className="campo"
                         value={accessPassword}
                         onChange={(e) => setAccessPassword(e.target.value)}
                       />
@@ -774,7 +777,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                           type="button"
                           onClick={() => resetAccessForm(selected)}
                           disabled={isSaving}
-                          className="flex-1 px-3 py-2 rounded-full border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50"
+                          className="boton flex-1"
                         >
                           Cancelar
                         </button>
@@ -790,7 +793,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
                             !isOnline ||
                             (selected.profileId ? accessPassword.length < 6 : !canGrantAccess)
                           }
-                          className="flex-1 px-3 py-2 rounded-full bg-indigo-600 text-white text-sm font-bold hover:bg-neutral-800 disabled:bg-slate-200 disabled:text-slate-500"
+                          className="boton-principal flex-1"
                         >
                           {selected.profileId ? "Cambiar" : "Crear usuario"}
                         </button>
@@ -810,7 +813,7 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
 
                 <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-xs font-bold text-slate-500">
+                  <h3 className="text-lg font-extrabold text-black">
                     Histórico · {academicYear.label}
                   </h3>
                   <span className="text-xs text-slate-400">
@@ -885,40 +888,20 @@ const MonitorManager: React.FC<MonitorManagerProps> = ({
       )}
 
       {monitorToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 space-y-6">
-            <div className="flex items-center gap-4 text-red-600">
-              <div className="p-3 bg-red-50 rounded-2xl">
-                <AlertTriangle size={32} />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">Eliminar monitor</h3>
-                <p className="text-sm text-slate-500 font-medium">{monitorToDelete.name}</p>
-              </div>
-            </div>
-
-            <p className="text-slate-600 text-sm leading-relaxed">
-              Se borra su ficha y todo su historial de asistencia. No se puede deshacer. Si solo ha
-              dejado el equipo, es mejor desmarcar «Sigue en el equipo».
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={() => setMonitorToDelete(null)}
-                className="order-2 sm:order-1 flex-1 py-3 min-h-11 px-4 bg-slate-100 text-slate-600 font-bold rounded-full hover:bg-slate-200 transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={confirmDelete}
-                disabled={isSaving}
-                className="order-1 sm:order-2 flex-1 py-3 min-h-11 px-4 bg-red-600 text-white font-bold rounded-full hover:bg-red-700 transition-colors disabled:opacity-50"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo={`Eliminar a ${monitorToDelete.name}`}
+          accion="Eliminar definitivamente"
+          accionEnCurso="Eliminando..."
+          peligro
+          ocupado={isSaving}
+          onConfirmar={() => void confirmDelete()}
+          onCerrar={() => setMonitorToDelete(null)}
+        >
+          <p>
+            Se borra su ficha y todo su historial de asistencia. No se puede deshacer. Si solo ha
+            dejado el equipo, es mejor desmarcar «Sigue en el equipo».
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

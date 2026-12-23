@@ -10,6 +10,8 @@ interface Props {
   tipo: TipoDeMarca;
   /** De quién es la marca, para los lectores de pantalla. */
   nombre?: string;
+  /** De qué día es, donde hay varias seguidas de la misma persona. */
+  dia?: string;
   /** Textos de cada estado. Si faltan: Sí, T y No. */
   textos?: Record<AttendanceStatus, string>;
   title?: string;
@@ -61,6 +63,7 @@ const MarcaAsistencia: React.FC<Props> = ({
   estado,
   tipo,
   nombre,
+  dia,
   textos = TEXTOS,
   title,
   disabled,
@@ -76,14 +79,14 @@ const MarcaAsistencia: React.FC<Props> = ({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      aria-label={`${title ?? NOMBRES[tipo]}${nombre ? ` de ${nombre}` : ""}: ${DESCRIPCION[estado]}`}
+      aria-label={`${title ?? NOMBRES[tipo]}${nombre ? ` de ${nombre}` : ""}${dia ? ` del ${dia}` : ""}: ${DESCRIPCION[estado]}`}
       className={`group/marca inline-flex items-center gap-1 text-xs font-extrabold leading-none disabled:cursor-default ${
         compacta ? "" : "min-w-[56px] flex-col"
       } ${TEXTO[estado]}`}
     >
       <span
         className={`grid shrink-0 place-items-center rounded-full transition-transform duration-150 group-active/marca:scale-90 group-disabled/marca:scale-100 ${
-          compacta ? "h-10 w-10" : "h-[52px] w-[52px]"
+          compacta ? "h-11 w-11" : "h-[52px] w-[52px]"
         } ${CIRCULO[estado]}`}
       >
         <Icono size={compacta ? 17 : 20} aria-hidden="true" />

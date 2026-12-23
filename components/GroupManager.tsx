@@ -1,6 +1,7 @@
 
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Dialogo, { DialogoDeConfirmacion } from './ui/Dialogo';
 import {
   Users,
   ChevronRight,
@@ -178,10 +179,10 @@ const GroupManager: React.FC<GroupManagerProps> = ({
     <div className="space-y-6">
       <div className="bg-white rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex-1 min-w-0">
-          <h3 className="font-extrabold text-slate-900 flex items-center gap-2">
+          <h2 className="text-xl font-extrabold text-black flex items-center gap-2">
             <GraduationCap size={20} className="text-indigo-600 shrink-0" />
             Cambio de curso
-          </h3>
+          </h2>
           <p className="text-sm text-slate-500 mt-1">
             {canPromote
               ? 'Sube todos los grupos un nivel y da de baja a los que terminan la catequesis.'
@@ -229,10 +230,10 @@ const GroupManager: React.FC<GroupManagerProps> = ({
       )}
 
       <div className="flex items-center justify-between gap-4 pt-2">
-        <h3 className="font-extrabold text-slate-900">
+        <h2 className="text-xl font-extrabold text-black">
           Grupos
           <span className="ml-2 text-sm font-bold text-slate-400">{groups.length}</span>
-        </h3>
+        </h2>
 
         <button
           type="button"
@@ -248,10 +249,11 @@ const GroupManager: React.FC<GroupManagerProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {groups.map(group => (
-          <div 
+          <button
+            type="button"
             key={group.id}
             onClick={() => { setSelectedGroupId(group.id); setNewName(group.name); }}
-            className="bg-white p-6 rounded-2xl transition-all cursor-pointer group"
+            className="group bg-white p-6 rounded-2xl text-left transition-shadow hover:ring-2 hover:ring-black"
           >
             <div className="flex items-center justify-between mb-4">
               <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-colors">
@@ -261,18 +263,23 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                 {students.filter(s => s.groupId === group.id).length} Catecúmenos
               </span>
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">{group.name}</h3>
+            <h3 className="text-lg font-extrabold text-black mb-1">{group.name}</h3>
             <p className="text-xs text-slate-500">
               {group.catechistIds.length} Catequistas asignados
             </p>
-          </div>
+          </button>
         ))}
       </div>
 
       {selectedGroup && (
         <>
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-end">
-            <div className="bg-white w-full max-w-2xl h-full shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300 flex flex-col">
+          <Dialogo
+            forma="panel"
+            etiqueta={`Configuración de ${selectedGroup.name}`}
+            onCerrar={() => setSelectedGroupId(null)}
+            className="max-w-2xl"
+          >
+            <div className="flex flex-col">
               <div className="px-5 py-4 lg:px-8 flex items-center justify-between bg-cielo sticky top-0 z-10">
                 <button 
                   onClick={() => setSelectedGroupId(null)}  // This will close the group editor
@@ -289,9 +296,9 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                 {/* Group Name Section */}
                 <section>
                   <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-slate-800 text-xs">Nombre del Grupo</h4>
+                    <h3 className="text-lg font-extrabold text-black">Nombre del Grupo</h3>
                     {!isEditingName && (
-                      <button onClick={() => setIsEditingName(true)} className="text-indigo-600 p-1 hover:bg-indigo-50 rounded-lg">
+                      <button type="button" onClick={() => setIsEditingName(true)} aria-label="Cambiar el nombre del grupo" className="grid h-11 w-11 place-items-center rounded-full text-black hover:bg-cielo-tenue">
                         <Edit2 size={16} />
                       </button>
                     )}
@@ -299,12 +306,13 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                   {isEditingName ? (
                     <div className="flex gap-2">
                       <input 
-                        className="flex-1 px-4 py-2 border-2 rounded-xl" 
+                        aria-label="Nombre del grupo"
+                        className="campo min-w-0 flex-1"
                         value={newName} 
                         onChange={e => setNewName(e.target.value)}
                       />
-                      <button onClick={handleUpdateName} className="p-2 bg-green-600 text-white rounded-xl"><Check size={20} /></button>
-                      <button onClick={() => setIsEditingName(false)} className="p-2 bg-red-100 text-red-600 rounded-xl"><X size={20} /></button>
+                      <button type="button" onClick={handleUpdateName} aria-label="Guardar el nombre" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-black text-white hover:bg-neutral-800"><Check size={20} /></button>
+                      <button type="button" onClick={() => { setIsEditingName(false); setNewName(selectedGroup.name); }} aria-label="Cancelar" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full border-2 border-black bg-white text-black hover:bg-cielo-tenue"><X size={20} /></button>
                     </div>
                   ) : (
                     <p className="text-2xl font-bold text-slate-900">{selectedGroup.name}</p>
@@ -314,19 +322,19 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                 {/* Catechists Section */}
                 <section>
                   <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-slate-800 text-xs">
+                    <h3 className="text-lg font-extrabold text-black">
                       Catequistas Autorizados
-                    </h4>
+                    </h3>
                     <button
                       onClick={() => setIsEditingCatechists(v => !v)}
-                      className="text-indigo-600 px-3 py-1.5 rounded-full hover:bg-indigo-50 text-xs font-bold"
+                      className="boton"
                     >
                       {isEditingCatechists ? 'Cerrar' : 'Editar'}
                     </button>
                   </div>
 
                   {!isEditingCatechists ? (
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {assignedCatechists.map(cat => (
                         <div
                           key={cat.id}
@@ -341,18 +349,20 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                       ))}
 
                       {assignedCatechists.length === 0 && (
-                        <div className="col-span-2 p-6 bg-slate-50 rounded-2xl text-sm text-slate-500">
+                        <div className="col-span-full p-6 bg-slate-50 rounded-2xl text-sm text-slate-500">
                           Este grupo no tiene catequistas autorizados.
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {catechists.map(cat => {
                         const isAssigned = selectedGroup.catechistIds.includes(cat.id);
                         return (
                           <button
                             key={cat.id}
+                            type="button"
+                            aria-pressed={isAssigned}
                             onClick={() => toggleCatechist(cat.id)}
                             className={`flex items-center gap-3 p-4 rounded-xl border-2 transition-all text-left ${
                               isAssigned
@@ -363,7 +373,7 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                             <UserIcon size={18} />
                             <div className="flex-1 min-w-0">
                               <p className="font-bold text-sm truncate">{cat.name}</p>
-                              <p className="text-xs opacity-70 truncate">{cat.email}</p>
+                              <p className="text-xs truncate">{cat.email}</p>
                             </div>
                             {isAssigned && <Check size={16} />}
                           </button>
@@ -376,7 +386,7 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                 {/* Participants Section */}
                 <section>
                   <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-slate-800 text-xs">Niños Participantes</h4>
+                    <h3 className="text-lg font-extrabold text-black">Niños Participantes</h3>
                     <span className="bg-slate-100 px-3 py-1 rounded-full text-xs font-bold text-slate-500">{groupStudents.length} Niños</span>
                   </div>
                   <div className="bg-white rounded-2xl overflow-hidden puntos-entre">
@@ -397,8 +407,10 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                         </div>
                         <button
                           onClick={() => startMoveStudent(student)}
-                          className="text-slate-400 hover:text-indigo-600 transition-colors p-2"
+                          type="button"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-suave transition-colors hover:bg-cielo-tenue hover:text-black"
                           title="Cambiar de grupo"
+                          aria-label={`Cambiar de grupo a ${student.name}`}
                         >
                           <ArrowRightLeft size={16} />
                         </button>
@@ -411,28 +423,30 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                 </section>
               </div>
             </div>
-          </div>
+          </Dialogo>
           {movingStudent && (
-            <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-5">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">
-                    Cambiar de grupo
-                  </h3>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Selecciona el nuevo grupo para {movingStudent.name}.
-                  </p>
-                </div>
+            <DialogoDeConfirmacion
+              titulo="Cambiar de grupo"
+              accion="Cambiar"
+              onConfirmar={confirmMoveStudent}
+              onCerrar={cancelMoveStudent}
+              desactivado={!targetGroupId}
+            >
+                <p>
+                  Selecciona el nuevo grupo para{" "}
+                  <span className="font-bold">{movingStudent.name}</span>.
+                </p>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-2">
+                  <label htmlFor="grupo-nuevo" className="etiqueta">
                     Nuevo grupo
                   </label>
 
                   <select
+                    id="grupo-nuevo"
                     value={targetGroupId}
                     onChange={e => setTargetGroupId(e.target.value)}
-                    className="w-full px-4 py-3 border-2 border-campo rounded-xl bg-white text-slate-800"
+                    className="campo"
                   >
                     {groups
                       .filter(group => group.id !== movingStudent.groupId)
@@ -450,24 +464,7 @@ const GroupManager: React.FC<GroupManagerProps> = ({
                   )}
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <button
-                    onClick={cancelMoveStudent}
-                    className="flex-1 py-3 rounded-xl bg-slate-100 text-slate-600 font-bold"
-                  >
-                    Cancelar
-                  </button>
-
-                  <button
-                    onClick={confirmMoveStudent}
-                    disabled={!targetGroupId}
-                    className="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Cambiar
-                  </button>
-                </div>
-              </div>
-            </div>
+            </DialogoDeConfirmacion>
           )}
         </>
       )}

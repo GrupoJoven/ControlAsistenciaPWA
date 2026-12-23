@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Retrato from "./ui/Retrato";
+import { mensajeLegible } from "../src/app/mensajes";
 import { Student } from "../types";
 import {
   NOMBRES,
@@ -47,10 +48,10 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
 
   // Lo que tiene cada alumno; los tipos, en serviciosDeMisaMapeo.
   const [doneByStudent, setDoneByStudent] = useState<ServiciosPorAlumno>(new Map());
-  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
-  const [togglingKey, setTogglingKey] = useState<string | null>(null); // `${studentId}-${serviceType}`
+  // Las que se están guardando, como `${studentId}-${serviceType}`.
+  const [guardando, setGuardando] = useState<ReadonlySet<string>>(new Set());
 
   // Carga servicios (para HOY) de los students visibles
   useEffect(() => {
@@ -82,7 +83,7 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
     };
 
     void run();
-  }, [students]);
+  }, [students, isOnline]);
 
   const isOn = (studentId: string, serviceType: TipoDeServicio) =>
     serviciosDe(doneByStudent, studentId).has(serviceType);
@@ -95,37 +96,31 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
     if (!currentUser) return;
 
     const key = `${studentId}-${serviceType}`;
-    if (togglingKey) return; // evita dobles clicks
-    setTogglingKey(key);
+    if (guardando.has(key)) return; // evita dobles clicks
+    setGuardando((prev) => new Set(prev).add(key));
 
-    const prev: ServiciosPorAlumno = new Map(doneByStudent);
-    const prevSet = serviciosDe(prev, studentId);
-    const nextSet = conjuntoTrasAlternar(prevSet, serviceType);
+    const poner = !isOn(studentId, serviceType);
+    // Cambia solo esa casilla: puede haber otras guardándose a la vez.
+    const alternar = () =>
+      setDoneByStudent((prev) =>
+        new Map(prev).set(studentId, conjuntoTrasAlternar(serviciosDe(prev, studentId), serviceType))
+      );
 
     // Optimista: se pinta antes de guardar y se devuelve si falla.
-    const optimistic = new Map(prev);
-    optimistic.set(studentId, nextSet);
-    setDoneByStudent(optimistic);
+    alternar();
 
     try {
-      const guardado = await fijarServicio(
-        studentId,
-        serviceType,
-        nextSet.has(serviceType)
-      );
+      const guardado = await fijarServicio(studentId, serviceType, poner);
 
       if (!guardado.ok) throw new Error(guardado.error);
     } catch (e: any) {
       console.error(e);
-      // Rollback
-      setDoneByStudent(prev);
-      alert(e?.message ?? "Error guardando servicio");
+      alternar();
+      alert(mensajeLegible(e) || "Error guardando servicio");
     } finally {
-      setTogglingKey(null);
+      setGuardando((prev) => new Set([...prev].filter((k) => k !== key)));
     }
   };
-
-  const canInteract = (studentId: string) => expandedStudentId === studentId;
 
   const WarningBox = () => {
     if (!warningMessage) return null;
@@ -152,16 +147,10 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
           <span className="font-bold">Modo sin conexión:</span> puedes consultar los alumnos, pero no modificar los servicios de misa hasta que vuelva internet.
         </div>
       )}
-      <div className="bg-white p-6 rounded-3xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Servicios de misa</h2>
-            <p className="text-sm text-slate-500">
-              Marca lo que ha hecho cada niño/a en la misa: Bandejas (B), Lecturas (L) o Peticiones (P).
-            </p>
-          </div>
-        </div>
-      </div>
+      <p className="max-w-[68ch] text-base text-black">
+        Marca lo que ha hecho cada niño/a en la misa: Bandejas (B), Lecturas (L) o Peticiones (P).
+        Pulsa los círculos para marcar o desmarcar.
+      </p>
 
       <div className="space-y-3">
         {students.length === 0 && !warningMessage && (
@@ -170,75 +159,49 @@ const ServicesManagement: React.FC<Props> = ({ currentUser, students, warningMes
           </div>
         )}
 
-        {students.map((st) => {
-          const expanded = expandedStudentId === st.id;
+        {loading && (
+          <p role="status" className="text-sm font-bold text-black">
+            Cargando...
+          </p>
+        )}
 
-          return (
-            <div
-              key={st.id}
-              className={`bg-white rounded-3xl transition-all ${
-                expanded ? "p-6" : "p-4 hover:bg-slate-50 cursor-pointer"
-              }`}
-              onClick={() => setExpandedStudentId(prev => (prev === st.id ? null : st.id))}
-            >
-              <div className="flex items-center gap-4">
+        {students.length > 0 && (
+          <ul className="puntos-entre rounded-2xl bg-white px-4 sm:px-6">
+            {students.map((st) => (
+              <li key={st.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                 <Retrato nombre={(st.name ?? "").toUpperCase()} foto={st.photo} />
+                <p className="min-w-0 flex-1 basis-40 font-extrabold leading-tight text-black">
+                  {st.name}
+                </p>
 
-                <div className="flex-1 min-w-0">
-                  <p className="font-extrabold leading-tight text-black">{st.name}</p>
-                  <p className="text-xs text-slate-500">
-                    {expanded ? "Pulsa los círculos para marcar o desmarcar" : "Pulsa para gestionar"}
-                  </p>
+                <div className="flex gap-3">
+                  {SERVICES.map((svc) => {
+                    const on = isOn(st.id, svc.key);
+
+                    return (
+                      <button
+                        key={svc.key}
+                        type="button"
+                        onClick={() => void toggleService(st.id, svc.key)}
+                        disabled={!isOnline || loading}
+                        aria-pressed={on}
+                        aria-label={`${svc.nombre} de ${st.name}`}
+                        title={
+                          !isOnline ? "Sin conexión" : `${on ? "Quitar" : "Marcar"} ${svc.nombre}`
+                        }
+                        className={`grid h-[52px] w-[52px] select-none place-items-center rounded-full text-lg font-extrabold transition-transform enabled:active:scale-90 disabled:cursor-default disabled:opacity-60 ${
+                          on ? svc.onClasses : offClasses()
+                        }`}
+                      >
+                        {svc.label}
+                      </button>
+                    );
+                  })}
                 </div>
-
-                {loading && (
-                  <div className="text-xs text-slate-400 bg-slate-100 px-3 py-2 rounded-xl">
-                    Cargando...
-                  </div>
-                )}
-              </div>
-
-              <div className={`mt-4 flex gap-3 ${expanded ? "" : ""}`}>
-                {SERVICES.map((svc) => {
-                  const on = isOn(st.id, svc.key);
-                  const clickable = canInteract(st.id);
-                  const busy = togglingKey === `${st.id}-${svc.key}`;
-
-                  return (
-                    <button
-                      key={svc.key}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!clickable) return;
-                        void toggleService(st.id, svc.key);
-                      }}
-                      disabled={!isOnline || !clickable || !!togglingKey}
-                      className={[
-                        "w-[52px] h-[52px] rounded-full text-lg font-extrabold flex items-center justify-center transition-transform select-none",
-                        on ? svc.onClasses : offClasses(),
-                        isOnline && clickable ? "active:scale-90" : "cursor-default",
-                        !isOnline ? "opacity-60" : "",
-                        busy ? "opacity-60" : "",
-                      ].join(" ")}
-                      title={
-                        !isOnline
-                          ? "Sin conexión"
-                          : clickable
-                            ? on
-                              ? `Quitar ${svc.nombre}`
-                              : `Marcar ${svc.nombre}`
-                            : "Abre la tarjeta para editar"
-                      }
-                    >
-                      {svc.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

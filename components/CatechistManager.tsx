@@ -10,7 +10,6 @@ import {
   Edit3, 
   Mail, 
   Cake, 
-  Camera, 
   Save, 
   ChevronRight,
   Briefcase,
@@ -19,6 +18,10 @@ import {
   Key
 } from 'lucide-react';
 import { User, Group, CatechistAttendanceRecord, AttendanceStatus, ParishEvent } from '../types';
+import { fechaCorta } from '../src/utils/fechas';
+import { mensajeLegible } from '../src/app/mensajes';
+import BotonesDeFoto from './ui/BotonesDeFoto';
+import Dialogo, { DialogoDeConfirmacion } from './ui/Dialogo';
 import MarcaAsistencia from './ui/MarcaAsistencia';
 import Retrato, { textoDeTasa } from './ui/Retrato';
 import { tasaDeCatequista } from '../src/domain/tasas';
@@ -41,15 +44,15 @@ interface CatechistManagerProps {
   onResetPassword: (userId: string, newPassword: string) => Promise<void>;
 
   // Alta: permite 0..N grupos
-  onAddUser: (u: { name: string; email: string; password: string; birthDate?: string; groupIds: string[] }) => Promise<void>;
+  onAddUser: (u: { name: string; email: string; password: string; birthDate?: string; groupIds: string[] }) => Promise<boolean>;
 
   // Edición de perfil (solo profiles)
-  onUpdateUser: (u: User) => void;
+  onUpdateUser: (u: User) => Promise<boolean>;
 
   // Edición de grupos (solo tabla puente)
   onSetUserGroups: (userId: string, groupIds: string[]) => Promise<void>;
 
-  onRemoveUser: (id: string) => void;
+  onRemoveUser: (id: string) => Promise<void>;
 
   // Para pintar tarjetas y abrir detalle con grupos actuales:
   getUserGroupIds: (userId: string) => string[];  // lo construyes en App con groupCatechistLinks
@@ -78,6 +81,10 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<'foto' | 'catequista' | null>(null);
+  /** El historial como se cargó, para que "Cancelar" vuelva a él. */
+  const historialGuardado = useRef<CatechistAttendanceRecord[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form states
@@ -152,8 +159,8 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
     setIsEditing(false);
   };
 
-  const handleOpenDetail = async (user: User) => {
-    setSelectedUser(user);
+  /** Los campos de la ficha, como están guardados. También es lo que hace "Cancelar". */
+  const rellenarFicha = (user: User) => {
     setName(user.name);
     setEmail(user.email);
     setPassword("");
@@ -161,35 +168,59 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
     setPhoto(user.photo);
     setSelectedGroupIds(getUserGroupIds(user.id));
     setIsEditing(false);
+  };
+
+  const handleOpenDetail = async (user: User) => {
+    setSelectedUser(user);
+    rellenarFicha(user);
+
+    const ponerHistorial = (historial: CatechistAttendanceRecord[]) => {
+      historialGuardado.current = historial;
+      setTempHistory(historial);
+    };
 
     // Cargar histórico desde BD
     if (!isOnline) {
-      setTempHistory(user.attendanceHistory ?? []);
+      ponerHistorial(user.attendanceHistory ?? []);
       return;
     }
 
     setIsLoadingHistory(true);
     try {
       const full = await loadFullHistoryFromDB(user);
-      setTempHistory(full);
+      ponerHistorial(full);
     } catch (e: any) {
-      alert("Error cargando histórico: " + (e?.message ?? String(e)));
-      setTempHistory(user.attendanceHistory ?? []);
+      alert("No se ha podido cargar su historial. " + mensajeLegible(e));
+      ponerHistorial(user.attendanceHistory ?? []);
     } finally {
       setIsLoadingHistory(false);
     }
   };
 
   const handleSave = async () => {
-  if (!isOnline) {
-    alert("No hay conexión. No se pueden guardar cambios del catequista hasta que vuelva internet.");
-    return;
-  }
+    if (!isOnline) {
+      alert("No hay conexión. No se pueden guardar cambios del catequista hasta que vuelva internet.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await guardar();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Si algo no se guarda se sale antes de `resetForm`: la ficha sigue abierta
+  // con lo escrito.
+  const guardar = async () => {
+    if (!name.trim()) { alert("Nombre obligatorio."); return; }
+
     if (isAdding) {
       if (!email.trim()) { alert("Email obligatorio."); return; }
       if (!password || password.length < 8) { alert("La contraseña debe tener al menos 8 caracteres."); return; }
 
-      await onAddUser({
+      const creado = await onAddUser({
         name,
         email: email.trim(),
         password,
@@ -197,7 +228,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
         groupIds: selectedGroupIds,
       });
 
-      resetForm();
+      if (creado) resetForm();
       return;
     }
 
@@ -210,7 +241,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
         attendanceHistory: tempHistory,
       };
 
-      onUpdateUser(updated);
+      if (!(await onUpdateUser(updated))) return;
       await onSetUserGroups(selectedUser.id, selectedGroupIds);
       // 1) Persistir el histórico, que lo escribe el libro de asistencia.
       //    Ojo: `tempHistory` es el histórico RECONSTRUIDO, con las ausencias
@@ -277,10 +308,9 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
       // 4) Refrescar datos globales
       // Actualizamos la foto de perfil globalmente
-      onUpdateUser({
-        ...selectedUser,
-        photo: URL.createObjectURL(file), // Actualizamos el `photo` en el perfil global
-      });
+      const conFoto = { ...selectedUser, photo: URL.createObjectURL(file) };
+      setSelectedUser(conFoto);
+      void onUpdateUser(conFoto);
 
     } finally {
       // Permitir re-subir el mismo fichero
@@ -300,11 +330,6 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
       return;
     }
 
-    const ok = window.confirm(
-      "¿Eliminar la foto de perfil? Se borrará del Storage y se quitará del perfil."
-    );
-    if (!ok) return;
-
     // 1) Borrar la carpeta entera, que es lo que limpia también el fichero
     //    que dejó un cambio de extensión. Es de `fotos.ts`.
     const borradas = await borrarFotos("catequista", selectedUser.id);
@@ -321,7 +346,9 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
     // 3) Reflejo en UI y actualización global
     setPhoto(undefined);  // Actualiza el estado local para que la foto se elimine de la UI.
-    onUpdateUser({ ...selectedUser, photo: undefined, name, birthDate });  // Actualiza el estado global
+    const sinFoto = { ...selectedUser, photo: undefined };
+    setSelectedUser(sinFoto);
+    void onUpdateUser(sinFoto);  // Actualiza el estado global
   };
 
   const cycleStatus = (index: number, subType?: "catechism" | "mass") => {
@@ -391,7 +418,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
               disabled={!isEditing}
               onClick={() => toggleGroup(g.id)}
               className={[
-                "px-3 py-1 rounded-full text-xs font-bold border transition-all",
+                "min-h-11 px-4 rounded-full text-sm font-bold border-2 transition-colors",
                 active
                   ? "bg-indigo-600 text-white border-indigo-600"
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50",
@@ -452,7 +479,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                 nombre={cat.name}
                 foto={cat.photo}
                 tasa={isMonitorProfile ? undefined : rate}
-                className="h-[84px] w-[84px] text-[1.7rem]"
+                className="h-[84px] w-[84px] text-3xl"
               />
               <span className="min-w-0 flex-1">
                 <span className="block text-lg font-extrabold leading-tight text-black decoration-2 underline-offset-4 group-hover:underline">{cat.name}</span>
@@ -468,7 +495,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                   </span>
                 )}
                 <span className="mt-0.5 flex items-center gap-2 text-sm text-suave"><Mail size={16} className="shrink-0"/> <span className="truncate">{cat.email}</span></span>
-                <span className="flex items-center gap-2 text-sm text-suave"><Cake size={16} className="shrink-0"/> {cat.birthDate || 'No registrada'}</span>
+                <span className="flex items-center gap-2 text-sm text-suave"><Cake size={16} className="shrink-0"/> {fechaCorta(cat.birthDate) || 'No registrada'}</span>
               </span>
             </button>
           );
@@ -481,13 +508,29 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
       </div>
 
       {(isAdding || selectedUser) && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-end">
-          <div className="bg-white w-full max-w-lg h-full shadow-2xl overflow-y-auto flex flex-col px-5 pb-6 lg:px-8 lg:pb-8 space-y-8">
+        <Dialogo
+          forma="panel"
+          etiqueta={isAdding ? 'Nuevo Catequista' : `Ficha de ${selectedUser?.name}`}
+          onCerrar={resetForm}
+          ocupado={saving}
+          className="max-w-lg"
+        >
+          <div className="flex min-h-full flex-col px-5 pb-6 lg:px-8 lg:pb-8 space-y-8">
             <div className="-mx-5 flex items-center justify-between gap-3 bg-cielo px-5 py-4 lg:-mx-8 lg:px-8 sticky top-0 z-10">
               <button onClick={resetForm} aria-label="Volver" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-black hover:bg-white"><ChevronRight className="rotate-180" size={24} /></button>
               <h2 className="text-xl font-black truncate">{isAdding ? 'Nuevo Catequista' : 'Ficha'}</h2>
               {!isAdding && !readOnly && (
-                <button onClick={() => setIsEditing(!isEditing)} className={isEditing ? "boton-principal" : "boton"}>
+                <button
+                  disabled={saving}
+                  onClick={() => {
+                    if (!isEditing || !selectedUser) {
+                      setIsEditing(true);
+                      return;
+                    }
+                    rellenarFicha(selectedUser);
+                    setTempHistory(historialGuardado.current);
+                  }}
+                  className={isEditing ? "boton-principal" : "boton"}>
                   {isEditing ? 'Cancelar' : 'Editar'}
                 </button>
               )}
@@ -495,7 +538,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             </div>
 
             <div className="-mx-5 !mt-0 flex flex-col items-center gap-4 bg-cielo px-5 pb-6 lg:-mx-8">
-              <div className="relative group h-[148px] w-[148px] rounded-full bg-white p-2">
+              <div className="relative h-[148px] w-[148px] rounded-full bg-white p-2">
                 <Retrato
                   nombre={name}
                   foto={photo}
@@ -506,36 +549,28 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                   }
                   className="h-full w-full text-5xl"
                 />
-                {isEditing && (
-                  <>
-                    <div className="absolute bottom-[-4px] right-[-4px] flex items-center gap-2">
-                      <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-neutral-800 transition-colors"><Camera size={16} /></button>
-                      {photo && (
-                        <button
-                          type="button"
-                          onClick={() => void handlePhotoDelete()}
-                          className="p-2 bg-white text-red-600 rounded-xl hover:bg-slate-50 transition-colors"
-                          title="Eliminar foto"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                    <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handlePhotoUpload} />
-                  </>
+                {isEditing && !isAdding && (
+                  <BotonesDeFoto
+                    nombre={name}
+                    tieneFoto={!!photo}
+                    disabled={!isOnline || saving}
+                    inputRef={fileInputRef}
+                    onElegir={(e) => void handlePhotoUpload(e)}
+                    onEliminar={() => setConfirming('foto')}
+                  />
                 )}
               </div>
             </div>
 
             <div className="space-y-4">
-              <div><label className="text-xs font-bold text-slate-400 ml-1">Nombre Completo</label><input disabled={!isEditing} className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm" value={name} onChange={e => setName(e.target.value)} /></div>
+              <div><label htmlFor="catequista-nombre-completo" className="etiqueta">Nombre Completo</label><input id="catequista-nombre-completo" disabled={!isEditing} className="campo" value={name} onChange={e => setName(e.target.value)} /></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-400 ml-1">Email</label>
-                  <input
+                  <label htmlFor="catequista-email" className="etiqueta">Email</label>
+                  <input id="catequista-email"
                     type="email"
                     disabled={!isAdding}
-                    className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 text-sm"
+                    className="campo"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ej: catequista@parroquia.es"
@@ -549,13 +584,13 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
                 {!isAdding && !readOnly && (
                   <div>
-                    <label className="text-xs font-bold text-slate-400 ml-1">
+                    <label htmlFor="catequista-nueva-contrasena" className="etiqueta">
                       Nueva Contraseña
                     </label>
-                    <input
+                    <input id="catequista-nueva-contrasena"
                       type="password"
                       disabled={!isEditing}
-                      className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
+                      className="campo"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Escribe una nueva..."
@@ -573,11 +608,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                           await onResetPassword(selectedUser.id, password);
                           setPassword("");
                         }}
-                        className={`mt-2 w-full py-2 font-bold rounded-xl ${
-                          isOnline
-                            ? "bg-slate-900 text-white"
-                            : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                        }`}
+                        className="boton mt-2 w-full"
                       >
                         Resetear contraseña
                       </button>
@@ -588,13 +619,13 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
                 {isAdding && (
                   <div>
-                    <label className="text-xs font-bold text-slate-400 ml-1">
+                    <label htmlFor="catequista-contrasena-inicial" className="etiqueta">
                       Contraseña Inicial
                     </label>
-                    <input
+                    <input id="catequista-contrasena-inicial"
                       type="password"
                       disabled={!isEditing}
-                      className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
+                      className="campo"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="Contraseña..."
@@ -604,7 +635,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
 
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div><label className="text-xs font-bold text-slate-400 ml-1">Fecha Nacimiento</label><input type="date" disabled={!isEditing} className="w-full px-4 py-2 border-2 border-campo rounded-xl disabled:bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all text-sm" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></div>
+                <div><label htmlFor="catequista-fecha-nacimiento" className="etiqueta">Fecha Nacimiento</label><input id="catequista-fecha-nacimiento" type="date" disabled={!isEditing} className="campo" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></div>
                 <div>
                   <label className="text-xs font-bold text-slate-400 ml-1">
                     Grupos asignados
@@ -633,7 +664,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             {!isAdding && selectedUser && !isMonitorStage(selectedUser.stage) && (
               <div className="space-y-4 pt-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-lg font-bold text-slate-800">Historial</h4>
+                  <h3 className="text-lg font-extrabold text-black">Historial</h3>
                   {isEditing && <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded">Edición</span>}
                 </div>
                 <div className="puntos-entre">
@@ -643,7 +674,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                       <div key={i} className="flex items-center justify-between gap-3 py-2">
                         <div className="flex flex-col min-w-0">
                           <span className="font-extrabold text-black first-letter:uppercase">
-                            {new Date(record.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
+                            {new Date(`${record.date.slice(0, 10)}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
                           </span>
                           <span className="text-xs text-slate-400 flex items-center gap-1 truncate">
                             {record.type === 'event' ? <Calendar size={14} className="shrink-0"/> : <BookOpen size={14} className="shrink-0"/>}
@@ -657,6 +688,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                               <MarcaAsistencia
                                 compacta
                                 tipo="catequesis"
+                                dia={fechaCorta(record.date)}
                                 estado={record.catechism ?? "absent"}
                                 disabled={!isEditing}
                                 onClick={() => cycleStatus(i, 'catechism')}
@@ -664,6 +696,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                               <MarcaAsistencia
                                 compacta
                                 tipo="misa"
+                                dia={fechaCorta(record.date)}
                                 estado={record.mass ?? "absent"}
                                 disabled={!isEditing}
                                 onClick={() => cycleStatus(i, 'mass')}
@@ -673,6 +706,7 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                             <MarcaAsistencia
                               compacta
                               tipo="evento"
+                              dia={fechaCorta(record.date)}
                               estado={record.status ?? "absent"}
                               textos={{ present: "Sí", late: "Tarde", absent: "No" }}
                               disabled={!isEditing}
@@ -683,7 +717,11 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
                       </div>
                     );
                   })}
-                  {tempHistory.length === 0 && <p className="text-center py-8 text-slate-400 italic text-xs">Sin actividad registrada</p>}
+                  {tempHistory.length === 0 && (
+                    <p className="text-center py-8 text-suave text-sm">
+                      {isLoadingHistory ? 'Cargando...' : 'Sin actividad registrada'}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -691,35 +729,66 @@ const CatechistManager: React.FC<CatechistManagerProps> = ({
             <div className="pt-6 border-t flex flex-col gap-3 pb-8">
               {(isEditing || isAdding) && (
                 <button
-                  onClick={handleSave}
-                  disabled={!isOnline}
-                  className={`w-full py-3 font-bold rounded-2xl flex items-center justify-center gap-2 text-sm ${
-                    isOnline
-                      ? "bg-indigo-600 text-white hover:bg-neutral-800 transition-all"
-                      : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                  }`}
-                ><Save size={18} /> {isAdding ? 'Inscribir' : 'Guardar'}
+                  type="button"
+                  onClick={() => void handleSave()}
+                  disabled={!isOnline || saving}
+                  className="boton-principal w-full"
+                ><Save size={18} /> {saving ? 'Guardando...' : isAdding ? 'Inscribir' : 'Guardar'}
                 </button>
               )}
               {!isAdding && selectedUser && isEditing && (
                 <button
                   disabled={!isOnline}
-                  onClick={() => {
-                    if (confirm('¿Deseas eliminar a este catequista?')) {
-                      onRemoveUser(selectedUser.id);
-                      resetForm();
-                    }
-                  }}
-                  className={`w-full py-3 font-bold rounded-2xl border flex items-center justify-center gap-2 text-sm ${
-                    isOnline
-                      ? "bg-red-50 text-red-600 border-red-100 hover:bg-red-100 transition-all"
-                      : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
-                  }`}
+                  type="button"
+                  onClick={() => setConfirming('catequista')}
+                  className="boton w-full text-baja"
                 ><Trash2 size={18} /> Eliminar</button>
               )}
             </div>
           </div>
-        </div>
+        </Dialogo>
+      )}
+
+      {confirming === 'foto' && selectedUser && (
+        <DialogoDeConfirmacion
+          titulo="Eliminar la foto"
+          accion="Eliminar foto"
+          peligro
+          onConfirmar={() => { setConfirming(null); void handlePhotoDelete(); }}
+          onCerrar={() => setConfirming(null)}
+        >
+          <p>
+            Se borrará la foto de <span className="font-bold">{selectedUser.name}</span>. Podrás
+            subir otra cuando quieras.
+          </p>
+        </DialogoDeConfirmacion>
+      )}
+
+      {confirming === 'catequista' && selectedUser && (
+        <DialogoDeConfirmacion
+          titulo={`Eliminar a ${selectedUser.name}`}
+          accion="Eliminar definitivamente"
+          accionEnCurso="Eliminando..."
+          peligro
+          ocupado={saving}
+          desactivado={!isOnline}
+          onCerrar={() => setConfirming(null)}
+          onConfirmar={async () => {
+            setSaving(true);
+            try {
+              await onRemoveUser(selectedUser.id);
+              setConfirming(null);
+              resetForm();
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          <p>
+            ¿Deseas eliminar a este catequista? Se borran su usuario, sus grupos asignados y{" "}
+            <span className="font-bold">toda su asistencia</span>. No se puede deshacer.
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

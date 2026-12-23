@@ -62,6 +62,17 @@ export const FAMILY_MAIL_ACCOUNTS: Record<FamilyMailAccountKey, FamilyMailAccoun
   },
 };
 
+/**
+ * El correo al que una familia puede escribir, según la etapa del grupo de su
+ * hijo/a. Va al pie del aviso de ausencia, que sale de una cuenta que nadie
+ * lee. Sin etapa reconocida, el de preconfirmación.
+ */
+export const contactoDeLasFamilias = (stage: string | null | undefined): string =>
+  (stage === "confirmation"
+    ? FAMILY_MAIL_ACCOUNTS.confirmation
+    : FAMILY_MAIL_ACCOUNTS.preconfirmation
+  ).email;
+
 /** ¿Tiene este papel acceso al correo? Un catequista no. */
 export const canUseFamilyMail = (role: string | null | undefined): boolean =>
   role === "coordinator" || role === "camino";

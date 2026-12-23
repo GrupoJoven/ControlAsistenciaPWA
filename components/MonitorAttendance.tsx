@@ -5,7 +5,9 @@ import {
   ChevronRight,
   Filter,
   Users,
+  WifiOff,
 } from "lucide-react";
+import { fechaCorta } from "../src/utils/fechas";
 import MarcaAsistencia from "./ui/MarcaAsistencia";
 import Retrato from "./ui/Retrato";
 import { AttendanceStatus, ParishEvent, getTodayStr } from "../types";
@@ -34,6 +36,7 @@ interface MonitorAttendanceProps {
     slot?: MonitorSlot,
     date?: string
   ) => void;
+  isOnline: boolean;
 }
 
 /**
@@ -49,6 +52,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
   activityDays,
   meetings,
   onUpdate,
+  isOnline,
 }) => {
   const config = getMonitorStageConfig(stage);
 
@@ -192,12 +196,12 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
               disabled={!olderDate}
               title={`${config.dayLabel} anterior`}
               aria-label={`${config.dayLabel} anterior`}
-              className="p-2 rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              className="grid h-11 w-11 place-items-center rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               <ChevronLeft size={18} />
             </button>
             <select
-              className="flex-1 sm:flex-none min-w-0 px-4 py-2 border-2 rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 sm:flex-none min-h-11 min-w-0 px-4 py-2 border-2 border-campo rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500"
               value={activeDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               aria-label={config.dayLabel}
@@ -214,7 +218,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
               disabled={!newerDate}
               title={`${config.dayLabel} siguiente`}
               aria-label={`${config.dayLabel} siguiente`}
-              className="p-2 rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              className="grid h-11 w-11 place-items-center rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               <ChevronRight size={18} />
             </button>
@@ -224,18 +228,29 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
         {mode === "event" && (
           <select
             className="w-full sm:w-auto px-4 py-2 border-2 border-campo rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500"
+            aria-label="Reunión"
             value={selectedEventId}
             onChange={(e) => setSelectedEventId(e.target.value)}
           >
             <option value="">Selecciona {config.meetingLabel}...</option>
             {sortedMeetings.map((e) => (
               <option key={e.id} value={e.id}>
-                {e.title} ({String(e.date).slice(0, 10)}){e.inviteOnly ? " · solo invitados" : ""}
+                {e.title} ({fechaCorta(e.date)}){e.inviteOnly ? " · solo invitados" : ""}
               </option>
             ))}
           </select>
         )}
       </div>
+
+      {!isOnline && (
+        <div className="flex items-start gap-3 rounded-2xl bg-llama-tenue p-4 text-sm text-black">
+          <WifiOff size={20} className="shrink-0" aria-hidden="true" />
+          <p>
+            <span className="font-bold">Sin conexión no se puede pasar lista.</span> Las marcas
+            volverán a funcionar en cuanto vuelva internet.
+          </p>
+        </div>
+      )}
 
       {sortedMonitors.length === 0 && (
         <div className="py-20 text-center text-slate-400 bg-white rounded-2xl border-2 border-dashed border-slate-100">
@@ -342,6 +357,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
                               estado={status}
                               nombre={monitor.name}
                               title={config.slotLabels[slot].long}
+                              disabled={!isOnline}
                               onClick={() =>
                                 onUpdate(
                                   monitor.id,
@@ -371,6 +387,7 @@ const MonitorAttendance: React.FC<MonitorAttendanceProps> = ({
                         tipo="evento"
                         estado={status}
                         nombre={monitor.name}
+                        disabled={!isOnline}
                         textos={{ present: "Asistió", late: "Tarde", absent: "No asistió" }}
                         onClick={() =>
                           onUpdate(monitor.id, "event", cycleStatus(status), selectedEventId)

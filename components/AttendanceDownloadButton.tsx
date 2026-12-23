@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Download, Loader2, X } from "lucide-react";
+import Dialogo, { CabeceraDeDialogo } from "./ui/Dialogo";
+import { Download, Loader2 } from "lucide-react";
 import { AttendanceRecord, Group, Student } from "../types";
 import { AcademicYear } from "../src/utils/academicYear";
 import {
@@ -144,43 +145,28 @@ const AttendanceDownloadButton: React.FC<AttendanceDownloadButtonProps> = ({
       </button>
 
       {isOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          onClick={(event) => event.stopPropagation()}
+        <Dialogo
+          etiqueta="Descargar histórico"
+          onCerrar={() => setIsOpen(false)}
+          ocupado={isPreparing}
+          cerrarFuera
+          className="max-w-md p-6 space-y-5"
         >
-          <div
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-            onClick={() => setIsOpen(false)}
-          />
+            <CabeceraDeDialogo
+              titulo="Descargar histórico"
+              subtitulo={scopeLabel}
+              onCerrar={() => setIsOpen(false)}
+              ocupado={isPreparing}
+            />
 
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  Descargar histórico
-                </h3>
-                <p className="text-sm text-slate-500 mt-1 truncate">
-                  {scopeLabel}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-2 rounded-full hover:bg-slate-200 text-slate-500 shrink-0"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="px-6 py-6 space-y-4">
+            <div className="space-y-4">
               <label className="block">
-                <span className="text-xs font-bold text-slate-500">
+                <span className="etiqueta">
                   Periodo
                 </span>
 
                 <select
-                  className="mt-2 w-full px-4 py-3 border-2 border-campo rounded-xl bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500"
+                  className="campo"
                   value={choice}
                   onChange={(event) => setChoice(event.target.value)}
                 >
@@ -221,11 +207,12 @@ const AttendanceDownloadButton: React.FC<AttendanceDownloadButtonProps> = ({
               )}
             </div>
 
-            <div className="px-6 py-5 border-t border-slate-100 flex flex-col sm:flex-row gap-3 sm:justify-end">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="min-h-11 px-5 py-3 rounded-full border-2 border-black bg-white text-black font-bold hover:bg-cielo-tenue"
+                disabled={isPreparing}
+                className="boton"
               >
                 Cancelar
               </button>
@@ -234,11 +221,7 @@ const AttendanceDownloadButton: React.FC<AttendanceDownloadButtonProps> = ({
                 type="button"
                 disabled={!hasData || isPreparing}
                 onClick={() => void handleDownload()}
-                className={`min-h-11 px-5 py-3 rounded-full font-extrabold flex items-center justify-center gap-2 ${
-                  hasData
-                    ? "bg-indigo-600 text-white hover:bg-neutral-800 disabled:opacity-60"
-                    : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                }`}
+                className="boton-principal"
               >
                 {isPreparing ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -248,8 +231,7 @@ const AttendanceDownloadButton: React.FC<AttendanceDownloadButtonProps> = ({
                 {isPreparing ? "Reuniendo la asistencia..." : "Descargar CSV"}
               </button>
             </div>
-          </div>
-        </div>
+        </Dialogo>
       )}
     </>
   );

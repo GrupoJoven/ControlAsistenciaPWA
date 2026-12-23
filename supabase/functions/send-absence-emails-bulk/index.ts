@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMTPClient } from "https://deno.land/x/denomailer/mod.ts";
 import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { aQueHaFaltado, textoDelAviso } from "../_shared/aviso-de-ausencia.ts";
+import { contactoDeLasFamilias } from "../_shared/family-mail-accounts.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -41,27 +43,6 @@ function getJwtSubFromAuthHeader(authHeader: string): string | null {
   }
 }
 
-function getAbsenceLabel(cat: string, mass: string) {
-  const catAbsent = cat === "absent";
-  const massAbsent = mass === "absent";
-  if (catAbsent && massAbsent) return "ni a catequesis ni a misa";
-  if (catAbsent) return "catequesis";
-  return "misa";
-}
-
-function buildBody(studentName: string, absenceLabel: string) {
-  return `Estimados padres de ${studentName},
-Queríamos informarles de que hoy su hijo/a no ha asistido a ${absenceLabel}.
-
-Muchas gracias de antemano por su atención,
-
-Un saludo.
-
-Sus catequistas.
-
-NOTA: NO RESPONDA ESTE CORREO ELECTRÓNICO. HA SIDO ENVIADO DE MANERA AUTOMÁTICA. PARA DUDAS O CONSULTAS, CONTACTE AL SIGUIENTE CORREO ELECTRÓNICO: preconfirmacion@sanpas.es`;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
@@ -83,7 +64,7 @@ Deno.serve(async (req) => {
     // Salvaguarda: evitar envíos masivos accidentales por bug del frontend
     // Ajusta el límite si quieres (por ejemplo 60-120)
     if (student_ids.length > 30) {
-      return jsonResponse({ ok: false, error: "too_many_recipients", max: 80, got: student_ids.length }, 400);
+      return jsonResponse({ ok: false, error: "too_many_recipients", max: 30, got: student_ids.length }, 400);
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
@@ -115,7 +96,7 @@ Deno.serve(async (req) => {
     // 3) Leer SOLO esos alumnos (por seguridad)
     const { data: students, error: stErr } = await admin
       .from("students")
-      .select("id,name,parent_email")
+      .select("id,name,parent_email,group_id")
       .in("id", student_ids);
 
     if (stErr || !students) {
@@ -149,8 +130,23 @@ Deno.serve(async (req) => {
       }
     }
 
+    // La etapa de cada grupo, para el contacto del pie. Si no se puede leer se
+    // manda igual, con el de siempre: mejor un aviso que ninguno.
+    const stageByGroup = new Map<string, string | null>();
+    const groupIds = [...new Set(withEmail.map((s: any) => s.group_id).filter(Boolean))];
+
+    if (groupIds.length > 0) {
+      const { data: groups, error: gErr } = await admin
+        .from("groups")
+        .select("id,stage")
+        .in("id", groupIds);
+
+      if (gErr) console.log("group stage read error:", gErr.message);
+      for (const g of groups ?? []) stageByGroup.set(g.id, g.stage);
+    }
+
     // 5) Enviar 1 a 1 (solo si falta a algo)
-    let sent = 0;
+    const sent_ids: string[] = [];
     let skipped_present_both = 0;
     let errors = 0;
 
@@ -167,15 +163,18 @@ Deno.serve(async (req) => {
       for (const s of withEmail) {
         const rec = attendanceByStudent.get(s.id) ?? { catechism: "absent", mass: "absent" };
 
-        const shouldSend = (rec.catechism === "absent" || rec.mass === "absent");
-        if (!shouldSend) {
+        const faltas = aQueHaFaltado(rec.catechism, rec.mass);
+        if (!faltas) {
           skipped_present_both++;
           continue;
         }
 
-        const absenceLabel = getAbsenceLabel(rec.catechism, rec.mass);
         const subject = `Ausencia registrada - ${s.name} - ${date}`;
-        const text = buildBody(s.name, absenceLabel);
+        const text = textoDelAviso(
+          s.name,
+          faltas,
+          contactoDeLasFamilias(stageByGroup.get(s.group_id))
+        );
 
         try {
           await smtp.send({
@@ -184,7 +183,7 @@ Deno.serve(async (req) => {
             subject,
             content: text,
           });
-          sent++;
+          sent_ids.push(s.id);
         } catch (e) {
           console.log("SMTP send error for student", s.id, String(e));
           errors++;
@@ -196,7 +195,9 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       ok: true,
-      sent,
+      sent: sent_ids.length,
+      // Quiénes han salido, para que la app pueda decir a quién ya se avisó.
+      sent_ids,
       skipped_no_email,
       skipped_present_both,
       errors,

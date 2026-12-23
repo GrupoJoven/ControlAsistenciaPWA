@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import Dialogo, { CabeceraDeDialogo } from "./ui/Dialogo";
 import {
   AlertTriangle,
   Check,
@@ -131,33 +132,24 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+    <Dialogo
+      etiqueta="Crear grupo nuevo"
+      onCerrar={onClose}
+      ocupado={isCreating}
+      className="max-w-3xl p-5 sm:p-6 space-y-6"
+    >
+        <CabeceraDeDialogo titulo="Crear grupo nuevo" onCerrar={onClose} ocupado={isCreating} />
 
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-4 shrink-0">
-          <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-            <UserPlus size={22} className="text-indigo-600" />
-            Crear grupo nuevo
-          </h3>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isCreating}
-            className="p-2 rounded-full hover:bg-slate-200 text-slate-500 disabled:opacity-50"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="px-6 py-6 space-y-6 overflow-y-auto">
+        <div className="space-y-6">
           {/* --- Nombre --- */}
           <div>
-            <label className="text-xs font-bold text-slate-500">
+            <label htmlFor="grupo-nombre" className="etiqueta">
               Nombre del grupo
             </label>
             <input
+              id="grupo-nombre"
+              aria-describedby="grupo-nombre-ayuda"
+              aria-invalid={!!nameError}
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -169,9 +161,9 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
               }`}
             />
             {nameError ? (
-              <p className="text-xs text-red-600 mt-2 font-semibold">{nameError}</p>
+              <p id="grupo-nombre-ayuda" className="text-sm text-baja mt-2 font-bold">{nameError}</p>
             ) : (
-              <p className="text-xs text-slate-500 mt-2">
+              <p id="grupo-nombre-ayuda" className="text-xs text-slate-500 mt-2">
                 Los espacios sobrantes al principio y al final se quitan solos.
               </p>
             )}
@@ -179,9 +171,9 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
 
           {/* --- Catequistas --- */}
           <div>
-            <label className="text-xs font-bold text-slate-500">
+            <p className="etiqueta">
               Catequistas asignados ({selectedCatechistIds.length})
-            </label>
+            </p>
 
             <div className="mt-2 border border-slate-200 rounded-2xl max-h-44 overflow-y-auto puntos-entre">
               {catechists.length === 0 && (
@@ -195,6 +187,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
                   <button
                     key={catechist.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleCatechist(catechist.id)}
                     className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 text-left"
                   >
@@ -220,25 +213,25 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
           {/* --- Fichero --- */}
           <div>
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <label className="text-xs font-bold text-slate-500">
+              <p className="etiqueta">
                 Fichero de alumnos
-              </label>
+              </p>
 
               <button
                 type="button"
                 onClick={() => downloadCsv("plantilla_alumnos.csv", buildTemplateCsv())}
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+                className="flex min-h-11 items-center gap-1 text-sm font-bold text-black underline underline-offset-4"
               >
                 <Download size={14} />
                 Descargar plantilla
               </button>
             </div>
 
-            <label className="mt-2 flex flex-col items-center justify-center gap-2 px-4 py-8 border-2 border-dashed border-slate-300 rounded-2xl cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition-colors">
+            <label className="mt-2 flex flex-col items-center justify-center gap-2 px-4 py-8 border-2 border-dashed border-slate-300 rounded-2xl cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition-colors focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-black">
               <input
                 type="file"
                 accept=".csv,.xlsx"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => void handleFile(e.target.files?.[0])}
               />
 
@@ -311,12 +304,12 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-5 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row gap-3 sm:justify-end shrink-0">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={isCreating}
-            className="min-h-11 px-5 py-3 rounded-full border-2 border-black bg-white text-black font-bold hover:bg-cielo-tenue disabled:opacity-50"
+            className="boton"
           >
             Cancelar
           </button>
@@ -335,8 +328,7 @@ const ImportGroupDialog: React.FC<ImportGroupDialogProps> = ({
             {isCreating ? "Creando..." : "Crear"}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialogo>
   );
 };
 

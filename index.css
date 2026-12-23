@@ -45,6 +45,12 @@ textarea {
     text-wrap: balance;
   }
 
+  /* El color por defecto no llega al contraste mínimo sobre blanco. */
+  ::placeholder {
+    color: theme("colors.suave");
+    opacity: 1;
+  }
+
   :focus-visible {
     outline: 3px solid #000;
     outline-offset: 2px;
@@ -63,7 +69,8 @@ textarea {
 
   /* Botones de la app. */
   .boton,
-  .boton-principal {
+  .boton-principal,
+  .boton-peligro {
     @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-extrabold leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
 
@@ -74,6 +81,20 @@ textarea {
 
   .boton-principal {
     @apply bg-black text-white hover:bg-neutral-800;
+  }
+
+  /* Solo para lo que borra. */
+  .boton-peligro {
+    @apply bg-baja text-white hover:bg-red-900;
+  }
+
+  /* Un campo de formulario y su nombre, que va siempre a la vista. */
+  .etiqueta {
+    @apply mb-1 block text-sm font-bold text-black;
+  }
+
+  .campo {
+    @apply min-h-[46px] w-full rounded-xl border-2 border-campo bg-white px-4 py-2 text-black focus:border-black disabled:border-linea disabled:bg-slate-50;
   }
 }
 

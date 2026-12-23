@@ -151,7 +151,7 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
         <div className="bg-white p-5 lg:p-7 rounded-2xl">
           <div className="flex flex-wrap items-center justify-between mb-2 gap-3">
             <div>
-              <h3 className="text-xl font-extrabold">Participación Media</h3>
+              <h2 className="text-xl font-extrabold">Participación Media</h2>
               <p className="text-suave text-xs">Curso {new Date(academicYear.start).getFullYear()} - {new Date(academicYear.end).getFullYear()}</p>
             </div>
             <span className="text-xs font-bold text-black bg-cielo-tenue px-3 py-0.5 rounded-full">
@@ -164,13 +164,13 @@ const Dashboard: React.FC<DashboardProps> = ({ students, events, onManageAgenda,
         </div>
 
         <div className="bg-white p-5 lg:p-7 rounded-2xl flex flex-col">
-          <h3 className="text-xl font-extrabold mb-3">Próximos Eventos</h3>
+          <h2 className="text-xl font-extrabold mb-3">Próximos Eventos</h2>
           <div className="puntos-entre flex-1">
             {upcomingEvents.length > 0 ? upcomingEvents.map(event => (
               <div key={event.id} className="py-3 flex items-center gap-4">
                 <HojaDeDia fecha={new Date(event.date)} />
                 <div className="min-w-0">
-                  <h4 className="font-extrabold text-base leading-tight">{event.title}</h4>
+                  <h3 className="font-extrabold text-base leading-tight">{event.title}</h3>
                   <p className="text-sm mt-0.5">
                     {new Date(event.date).toLocaleString('es-ES', {
                       day: 'numeric',

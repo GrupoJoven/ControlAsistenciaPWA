@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { mensajeDeFallo } from "../src/app/mensajes";
 import { Key } from "lucide-react";
 import { supabase } from "../src/lib/supabaseClient";
 import { User } from "../types";
@@ -28,7 +29,14 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ isOnline }) => {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
 
     if (error) {
-      alert("No se pudo actualizar la contraseña: " + error.message);
+      console.error("Error cambiando la contraseña:", error);
+      alert(
+        error.code === "same_password"
+          ? "Esa ya es tu contraseña. Escribe una distinta."
+          : error.code === "weak_password"
+            ? "Esa contraseña es demasiado fácil de adivinar. Prueba con una más larga."
+            : mensajeDeFallo("No se ha podido cambiar la contraseña.", error)
+      );
       return;
     }
 
@@ -40,42 +48,34 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ isOnline }) => {
   return (
     <div className="max-w-xl space-y-8">
       <div className="bg-white p-6 lg:p-8 rounded-3xl">
-        <div className="flex items-center gap-4 mb-8">
-          <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
-            <Key size={24} />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Seguridad</h2>
-            <p className="text-slate-500 text-sm">Cambia tu contraseña de acceso.</p>
-          </div>
-        </div>
+        <p className="mb-6 text-base text-black">Cambia tu contraseña de acceso.</p>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <label htmlFor="cuenta-nueva-contrasena" className="etiqueta">
               Nueva Contraseña
             </label>
-            <input
+            <input id="cuenta-nueva-contrasena"
               type="password"
-              className="w-full px-4 py-3 bg-white border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all"
+              className="campo"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">
+            <label htmlFor="cuenta-confirmar-contrasena" className="etiqueta">
               Confirmar Contraseña
             </label>
-            <input
+            <input id="cuenta-confirmar-contrasena"
               type="password"
-              className="w-full px-4 py-3 bg-white border-2 border-campo rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all"
+              className="campo"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
           <button
             onClick={() => void handleUpdatePassword()}
-            className="w-full py-4 bg-indigo-600 hover:bg-neutral-800 text-white font-bold rounded-2xl transition-all mt-4"
+            className="boton-principal mt-4 w-full"
           >
             Actualizar Contraseña
           </button>

@@ -227,9 +227,9 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
       {sortedGroups.length === 0 ? (
         <div className="bg-white rounded-2xl overflow-hidden">
           <div className="py-16 px-6 text-center">
-            <h3 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900">
               No hay grupos para mostrar
-            </h3>
+            </h2>
             <p className="text-sm text-slate-500 mt-2">
               Todavía no hay grupos creados en la aplicación.
             </p>
@@ -259,6 +259,8 @@ const HistoricoGrupos: React.FC<HistoricoGruposProps> = ({
                 tabIndex={0}
                 onClick={() => setSelectedGroupId(group.id)}
                 onKeyDown={(event) => {
+                  // El botón de descargar, que va dentro, atiende sus teclas.
+                  if (event.target !== event.currentTarget) return;
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     setSelectedGroupId(group.id);

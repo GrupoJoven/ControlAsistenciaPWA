@@ -82,7 +82,10 @@ const leerCalendario = async (
     const guardado = await getOfflineData<FilaDeCalendario[] | string[]>(
       calendario.claveDeCache
     );
-    const datos = guardado?.data ?? [];
+    // Sin copia no se devuelve un calendario vacío, que daría porcentajes falsos.
+    if (!guardado) throw error;
+
+    const datos = guardado.data;
 
     return (
       diasDeCacheAntigua(calendario, datos) ??

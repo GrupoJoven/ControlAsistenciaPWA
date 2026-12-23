@@ -1,6 +1,7 @@
 
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, AlertTriangle, X, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { DialogoDeConfirmacion } from './ui/Dialogo';
 import { formatDateLocal, getTodayStr } from '../types';
 import { AcademicYear } from '../src/utils/academicYear';
 
@@ -151,6 +152,7 @@ const ClassDayManager: React.FC<ClassDayManagerProps> = ({ classDays, academicYe
                 onClick={() => handleDayClick(dateStr)}
                 aria-pressed={isSelected}
                 title={isSelected ? text.badge : undefined}
+                aria-label={date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
                 className={`mx-auto grid h-11 w-11 place-items-center rounded-full text-lg transition-colors sm:h-14 sm:w-14 ${
                   isSelected
                     ? "bg-olivo font-extrabold text-white hover:bg-olivo-tinta"
@@ -164,10 +166,10 @@ const ClassDayManager: React.FC<ClassDayManagerProps> = ({ classDays, academicYe
         </div>
 
         <div className="bg-cielo-tenue rounded-2xl p-4 sm:p-6">
-          <h4 className="text-sm font-bold text-indigo-900 mb-2 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-indigo-900 mb-2 flex items-center gap-2">
             <CalendarDays size={18} />
             Resumen del Curso Pastoral
-          </h4>
+          </h3>
           <p className="text-xs sm:text-sm text-indigo-700 leading-relaxed">
             Has marcado un total de <strong>{currentAcademicYearDaysCount} {text.days}</strong> para el {academicYear.label}.
           </p>
@@ -175,38 +177,20 @@ const ClassDayManager: React.FC<ClassDayManagerProps> = ({ classDays, academicYe
       </div>
 
       {dateToConfirm && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 space-y-6">
-            <div className="flex items-center gap-4 text-amber-600">
-              <div className="p-3 bg-amber-50 rounded-2xl">
-                <AlertTriangle size={32} />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">Quitar {text.day}</h3>
-                <p className="text-sm text-slate-500 font-medium">{new Date(dateToConfirm).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              </div>
-            </div>
-            <p className="text-slate-600 text-sm leading-relaxed">
-              ¿Estás seguro de que deseas desmarcar este {text.day}?
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button 
-                onClick={() => setDateToConfirm(null)}
-                className="order-2 sm:order-1 flex-1 py-3 min-h-11 px-4 bg-slate-100 text-slate-600 font-bold rounded-full hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
-              >
-                <X size={18} />
-                Cancelar
-              </button>
-              <button 
-                onClick={confirmRemoval}
-                className="order-1 sm:order-2 flex-1 py-3 min-h-11 px-4 bg-indigo-600 text-white font-bold rounded-full hover:bg-neutral-800 flex items-center justify-center gap-2 transition-all"
-              >
-                <Check size={18} />
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo={`Quitar ${text.day}`}
+          accion={`Quitar ${text.day}`}
+          onConfirmar={confirmRemoval}
+          onCerrar={() => setDateToConfirm(null)}
+        >
+          <p className="font-bold first-letter:uppercase">
+            {new Date(`${dateToConfirm}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+          <p>
+            ¿Estás seguro de que deseas desmarcar este {text.day}? La asistencia que se pasó ese día
+            dejará de contar en los porcentajes. No se borra: si lo vuelves a marcar, vuelve a contar.
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

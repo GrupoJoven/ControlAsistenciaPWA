@@ -1,44 +1,96 @@
 
 import React, { useState } from 'react';
-import { X, Mail, AlertTriangle } from 'lucide-react';
+import { BookOpen, Church, Mail, AlertTriangle, Undo2, WifiOff } from 'lucide-react';
+import { aQueHaFaltado, etiquetaParaEnviar } from '../src/domain/avisoDeAusencia';
+import { apuntarAvisos, horaDelAviso, leerAvisos } from '../src/app/avisosEnviados';
+import { esFalloDeRed } from '../src/app/mensajes';
+import { DialogoDeConfirmacion } from './ui/Dialogo';
 import Banda from './ui/Banda';
 import MarcaAsistencia from './ui/MarcaAsistencia';
 import Retrato from './ui/Retrato';
 import { Student, getTodayStr, AttendanceStatus } from '../types';
 import { supabase } from "../src/lib/supabaseClient";
 
+/** Cuántos niños admite cada llamada a send-absence-emails-bulk. */
+const NINOS_POR_TANDA = 30;
+
+const COLUMNAS = [
+  { casilla: 'catechism', nombre: 'Catequesis', Icono: BookOpen },
+  { casilla: 'mass', nombre: 'Misa', Icono: Church },
+] as const;
+
 interface AttendanceTrackerProps {
   students: Student[];
   onUpdate: (id: string, type: 'catechism' | 'mass', status: AttendanceStatus) => void;
+  /** La misma marca a varios niños de una vez. */
+  onUpdateMany: (ids: string[], type: 'catechism' | 'mass', status: AttendanceStatus) => Promise<void>;
   classDays: string[];
   warningMessage?: string;
   warningType?: "no-group" | "no-students";
   isOnline: boolean;
 }
 
-const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdate, classDays, warningMessage, warningType, isOnline }) => {
+/** Por qué no ha salido un correo, para quien pasa lista y no para quien programa. */
+const motivoDelFallo = (e: any): string =>
+  esFalloDeRed(String(e?.message ?? e))
+    ? "Comprueba la conexión a internet y vuelve a intentarlo."
+    : "Vuelve a intentarlo y, si sigue fallando, avisa a tu coordinador.";
+
+const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdate, onUpdateMany, classDays, warningMessage, warningType, isOnline }) => {
   const todayRaw = getTodayStr();
   const todayPretty = new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const isClassDay = classDays.includes(todayRaw);
 
-  const [confirmOne, setConfirmOne] = useState<{
-    student: Student;
-    absenceLabel: string;
-  } | null>(null);
-
-  const [confirmAll, setConfirmAll] = useState<{
-    totalTargets: number;
-  } | null>(null);
+  const [confirmOne, setConfirmOne] = useState<{ student: Student; faltas: string } | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
 
   const [isSendingOne, setIsSendingOne] = useState(false);
   const [isSendingAll, setIsSendingAll] = useState(false);
+  const [avisados, setAvisados] = useState(() => leerAvisos(todayRaw));
 
-  const getAbsenceLabel = (cat: AttendanceStatus, mass: AttendanceStatus) => {
-    const catAbsent = cat === "absent";
-    const massAbsent = mass === "absent";
-    if (catAbsent && massAbsent) return "ni a catequesis ni a misa";
-    if (catAbsent) return "catequesis";
-    return "misa";
+  // Los que ha marcado el último "Marcar a todos", para poder deshacerlo.
+  const [marcadosDeGolpe, setMarcadosDeGolpe] = useState<{
+    casilla: 'catechism' | 'mass';
+    ids: string[];
+  } | null>(null);
+  const [marcandoATodos, setMarcandoATodos] = useState(false);
+
+  /** Sin registrar es ausente, a todos los efectos. */
+  const marcasDeHoy = (student: Student) => {
+    const record = student.attendanceHistory.find(h => h.date === todayRaw);
+    return { catechism: record?.catechism || 'absent', mass: record?.mass || 'absent' };
+  };
+
+  const faltasDeHoy = (student: Student) => {
+    const { catechism, mass } = marcasDeHoy(student);
+    return aQueHaFaltado(catechism, mass);
+  };
+
+  const destinatarios = students.flatMap(student => {
+    const faltas = faltasDeHoy(student);
+    return faltas && student.parentEmail ? [{ student, faltas }] : [];
+  });
+
+  const marcarATodos = async (casilla: 'catechism' | 'mass') => {
+    const ids = students.filter(s => marcasDeHoy(s)[casilla] === 'absent').map(s => s.id);
+    setMarcadosDeGolpe({ casilla, ids });
+    setMarcandoATodos(true);
+    await onUpdateMany(ids, casilla, 'present');
+    setMarcandoATodos(false);
+  };
+
+  // Solo vuelve atrás a quien sigue como lo dejó "Marcar a todos": si después
+  // se le ha cambiado la marca a mano, esa es la buena.
+  const deshacerMarcarATodos = async () => {
+    if (!marcadosDeGolpe) return;
+    const { casilla, ids } = marcadosDeGolpe;
+    const siguen = students
+      .filter(s => ids.includes(s.id) && marcasDeHoy(s)[casilla] === 'present')
+      .map(s => s.id);
+    setMarcadosDeGolpe(null);
+    setMarcandoATodos(true);
+    await onUpdateMany(siguen, casilla, 'absent');
+    setMarcandoATodos(false);
   };
 
   const cycleStatus = (current: AttendanceStatus): AttendanceStatus => {
@@ -54,22 +106,17 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
     }
     if (!confirmOne) return;
 
-    const st: any = confirmOne.student;
-    const parentEmail = st.parent_email || st.parentEmail;
-    if (!parentEmail) {
-      alert("Este alumno no tiene email de padres (parent_email).");
+    if (!confirmOne.student.parentEmail) {
+      alert("Este niño no tiene apuntado el email de sus padres.");
       setConfirmOne(null);
       return;
     }
 
     setIsSendingOne(true);
-    console.log("SUPABASE URL", import.meta.env.VITE_SUPABASE_URL);
-    console.log("SUPABASE ANON KEY exists?", Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY));
     try {
       const { data: { session }, error: sErr } = await supabase.auth.getSession();
       if (sErr || !session?.access_token) {
-        alert("No hay sesión válida. Cierra sesión y vuelve a entrar.");
-        setIsSendingOne(false);
+        alert("Tu sesión ha caducado. Cierra sesión y vuelve a entrar.");
         return;
       }
 
@@ -77,23 +124,24 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
         body: {
           student_id: confirmOne.student.id,
           date: todayRaw,
-          absence_label: confirmOne.absenceLabel,
+          absence_label: etiquetaParaEnviar(confirmOne.faltas),
         },
         headers: {
           Authorization: `Bearer ${session.access_token}`,
         },
       });
 
-      if (error) {
-        console.log("invoke error", error);
-        // supabase-js suele meter details en error.context o error.message; si no, lo vemos por logs
-        throw error;
-      }
+      if (error) throw error;
 
+      setAvisados(apuntarAvisos(todayRaw, [confirmOne.student.id]));
       alert("Email enviado correctamente.");
       setConfirmOne(null);
     } catch (e: any) {
-      alert("Error enviando email: " + (e?.message ?? String(e)));
+      console.error("Error enviando el aviso de ausencia:", e);
+      alert(
+        "No se ha podido enviar el email. " +
+          motivoDelFallo(e)
+      );
     } finally {
       setIsSendingOne(false);
     }
@@ -105,18 +153,41 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
       return;
     }
     setIsSendingAll(true);
-    try {
-      const student_ids = students.map(s => s.id);
-      const { data, error } = await supabase.functions.invoke("send-absence-emails-bulk", {
-        body: { date: todayRaw, student_ids }
-      });
-      if (error) throw error;
 
-      // data puede traer resumen: sent, skipped_no_email, errors
-      alert(`Proceso terminado. Enviados: ${data?.sent ?? "?"}, sin email: ${data?.skipped_no_email ?? "?"}, errores: ${data?.errors ?? 0}`);
-      setConfirmAll(null);
+    const ids = destinatarios.map(d => d.student.id);
+    let enviados = 0;
+    let fallidos = 0;
+
+    try {
+      for (let i = 0; i < ids.length; i += NINOS_POR_TANDA) {
+        const tanda = ids.slice(i, i + NINOS_POR_TANDA);
+        const { data, error } = await supabase.functions.invoke("send-absence-emails-bulk", {
+          body: { date: todayRaw, student_ids: tanda }
+        });
+        if (error) throw error;
+
+        enviados += data?.sent ?? 0;
+        fallidos += data?.errors ?? 0;
+
+        // Si la función no dice quiénes han salido, solo se sabe si han salido todos.
+        const salidos: string[] = data?.sent_ids ?? (data?.sent === tanda.length ? tanda : []);
+        setAvisados(apuntarAvisos(todayRaw, salidos));
+      }
+
+      alert(
+        `Emails enviados: ${enviados}.` +
+          (fallidos > 0
+            ? ` No se han podido enviar ${fallidos}: vuelve a intentarlo con esas familias desde el sobre de cada niño.`
+            : "")
+      );
+      setConfirmAll(false);
     } catch (e: any) {
-      alert("Error en envío masivo: " + (e?.message ?? String(e)));
+      console.error("Error enviando los avisos de ausencia:", e);
+      alert(
+        (enviados > 0
+          ? `Se han enviado ${enviados} emails, pero el resto no. `
+          : "No se han podido enviar los emails. ") + motivoDelFallo(e)
+      );
     } finally {
       setIsSendingAll(false);
     }
@@ -138,38 +209,64 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
   return (
     <div className="space-y-6">
       <Banda titulo="Control Diario" subtitulo={todayPretty}>
-        {(() => {
-          const targets = students.filter(st => {
-            const r = st.attendanceHistory.find(h => h.date === todayRaw);
-            const cat = r?.catechism || "absent";
-            const ms  = r?.mass || "absent";
-            const faltadoAlgo = (cat === "absent" || ms === "absent");
-            const hasEmail = Boolean(
-              (st as any).parent_email || (st as any).parentEmail
-            );
-            return faltadoAlgo && hasEmail;
-          });
-
-          if (targets.length === 0) return null;
-
-          return (
-            <button
-              disabled={!isOnline}
-              onClick={() => {
-                setConfirmAll({ totalTargets: targets.length });
-              }}
-              className="boton"
-            >
-              <Mail size={20} className="shrink-0" />
-              Informar a todos los padres ({targets.length})
-            </button>
-          );
-        })()}
+        {destinatarios.length > 0 && (
+          <button
+            disabled={!isOnline}
+            onClick={() => setConfirmAll(true)}
+            className="boton"
+          >
+            <Mail size={20} className="shrink-0" />
+            Informar a todos los padres ({destinatarios.length})
+          </button>
+        )}
       </Banda>
 
       {warningMessage && (
         <div className="p-4 rounded-2xl bg-llama-tenue text-black text-sm">
           <span className="font-bold">Aviso:</span> {warningMessage}
+        </div>
+      )}
+
+      {!isOnline && (
+        <div className="flex items-start gap-3 rounded-2xl bg-llama-tenue p-4 text-sm text-black">
+          <WifiOff size={20} className="shrink-0" aria-hidden="true" />
+          <p>
+            <span className="font-bold">Sin conexión no se puede pasar lista.</span> Las marcas
+            volverán a funcionar en cuanto vuelva internet.
+          </p>
+        </div>
+      )}
+
+      {students.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-full text-sm font-bold text-black sm:w-auto">Marcar a todos:</span>
+          {COLUMNAS.map(({ casilla, nombre, Icono }) => {
+            const faltan = students.some(s => marcasDeHoy(s)[casilla] === 'absent');
+            return (
+              <button
+                key={casilla}
+                type="button"
+                disabled={!isOnline || !faltan || marcandoATodos}
+                onClick={() => void marcarATodos(casilla)}
+                aria-label={`Marcar a todos en ${nombre}`}
+                className="boton"
+              >
+                <Icono size={18} aria-hidden="true" />
+                {nombre}
+              </button>
+            );
+          })}
+          {marcadosDeGolpe && students.some(s => marcadosDeGolpe.ids.includes(s.id)) && (
+            <button
+              type="button"
+              disabled={!isOnline || marcandoATodos}
+              onClick={() => void deshacerMarcarATodos()}
+              className="boton-principal"
+            >
+              <Undo2 size={18} aria-hidden="true" />
+              Deshacer
+            </button>
+          )}
         </div>
       )}
 
@@ -186,12 +283,10 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
             </thead>
             <tbody className="puntos-entre">
               {students.map(student => {
-                const record = student.attendanceHistory.find(h => h.date === todayRaw);
-                const statusCat = record?.catechism || 'absent';
-                const statusMass = record?.mass || 'absent';
-                
-                const showAviso = statusCat === 'absent' || statusMass === 'absent';
-                
+                const { catechism: statusCat, mass: statusMass } = marcasDeHoy(student);
+                const faltas = faltasDeHoy(student);
+                const avisadoA = avisados[student.id];
+
                 return (
                   <tr key={student.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-3 lg:px-6 py-4">
@@ -212,6 +307,7 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                         tipo="catequesis"
                         estado={statusCat}
                         nombre={student.name}
+                        disabled={!isOnline}
                         onClick={() => onUpdate(student.id, 'catechism', cycleStatus(statusCat))}
                       />
                     </td>
@@ -220,23 +316,24 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
                         tipo="misa"
                         estado={statusMass}
                         nombre={student.name}
+                        disabled={!isOnline}
                         onClick={() => onUpdate(student.id, 'mass', cycleStatus(statusMass))}
                       />
                     </td>
                     <td className="pl-0 pr-1.5 lg:px-6 py-3 text-right">
-                      {showAviso && (
+                      {faltas && (
                         <button
                           disabled={!isOnline}
-                          onClick={() => {
-                            const record = student.attendanceHistory.find(h => h.date === todayRaw);
-                            const statusCat = record?.catechism || "absent";
-                            const statusMass = record?.mass || "absent";
-                            const absenceLabel = getAbsenceLabel(statusCat, statusMass);
-                            setConfirmOne({ student, absenceLabel });
-                          }}
+                          onClick={() => setConfirmOne({ student, faltas })}
                           className="inline-grid h-11 w-11 place-items-center rounded-full text-suave transition-colors hover:bg-cielo-suelo hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
                           aria-label={`Enviar aviso a los padres de ${student.name}`}
-                          title={isOnline ? "Enviar aviso a los padres" : "Sin conexión"}
+                          title={
+                            !isOnline
+                              ? "Sin conexión"
+                              : avisadoA
+                                ? `Avisados hoy a las ${horaDelAviso(avisadoA)}`
+                                : "Enviar aviso a los padres"
+                          }
                         >
                           <Mail size={20} />
                         </button>
@@ -251,66 +348,61 @@ const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ students, onUpdat
       </div>
 
       {confirmOne && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Confirmar envío</h3>
-              <button onClick={() => setConfirmOne(null)} className="text-slate-400 hover:text-slate-600 p-1"><X size={24} /></button>
-            </div>
-
-            <div className="p-6 text-sm text-slate-700 space-y-2">
-              <p>
-                ¿Seguro que quieres enviar un correo a los padres de <span className="font-bold">{confirmOne.student.name}</span>
-                {" "}informando de que hoy no ha asistido a <span className="font-bold">{confirmOne.absenceLabel}</span>?
-              </p>
-              <p className="text-xs text-slate-500">
-                Se enviará desde no-reply@sanpas.es (si la configuración del servidor está correcta).
-              </p>
-            </div>
-
-            <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-              <button onClick={() => setConfirmOne(null)} className="min-h-11 px-6 py-2 rounded-full text-slate-600 font-bold text-sm">Cancelar</button>
-              <button
-                onClick={() => void sendStandardEmailOne()}
-                disabled={isSendingOne || !isOnline}
-                className="min-h-11 px-6 py-2 bg-indigo-600 hover:bg-neutral-800 disabled:opacity-60 text-white font-bold rounded-full text-sm"
-              >
-                {isSendingOne ? "Enviando..." : "Enviar"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo="Confirmar envío"
+          accion="Enviar"
+          accionEnCurso="Enviando..."
+          onConfirmar={() => void sendStandardEmailOne()}
+          onCerrar={() => setConfirmOne(null)}
+          ocupado={isSendingOne}
+          desactivado={!isOnline}
+        >
+          <p>
+            ¿Seguro que quieres enviar un correo a los padres de{" "}
+            <span className="font-bold">{confirmOne.student.name}</span> informando de que hoy no ha
+            asistido <span className="font-bold">{confirmOne.faltas}</span>?
+          </p>
+          {avisados[confirmOne.student.id] && (
+            <p className="rounded-xl bg-llama-tenue p-3 text-sm text-black">
+              Ya se les ha avisado hoy a las {horaDelAviso(avisados[confirmOne.student.id])} desde
+              este dispositivo.
+            </p>
+          )}
+          <p className="text-sm text-suave">Se enviará desde no-reply@sanpas.es.</p>
+        </DialogoDeConfirmacion>
       )}
       {confirmAll && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Confirmar envío masivo</h3>
-              <button onClick={() => setConfirmAll(null)} className="text-slate-400 hover:text-slate-600 p-1"><X size={24} /></button>
-            </div>
-
-            <div className="p-6 text-sm text-slate-700 space-y-2">
-              <p>
-                ¿Seguro que quieres enviar correos personalizados a todos los padres de los niños que hoy han faltado a algo?
-              </p>
-              <p className="text-xs text-slate-500">
-                Se enviarán <span className="font-bold">{confirmAll.totalTargets}</span> correos personalizados
-                (solo a alumnos que hoy han faltado a algo y tienen email de padres registrado).
-              </p>
-            </div>
-
-            <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-              <button onClick={() => setConfirmAll(null)} className="min-h-11 px-6 py-2 rounded-full text-slate-600 font-bold text-sm">Cancelar</button>
-              <button
-                onClick={() => void sendStandardEmailAll()}
-                disabled={isSendingAll || confirmAll.totalTargets === 0 || !isOnline}
-                className="min-h-11 px-6 py-2 bg-indigo-600 hover:bg-neutral-800 disabled:opacity-60 text-white font-bold rounded-full text-sm"
-              >
-                {isSendingAll ? "Enviando..." : "Enviar a todos"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo="Confirmar envío masivo"
+          accion="Enviar a todos"
+          accionEnCurso="Enviando..."
+          onConfirmar={() => void sendStandardEmailAll()}
+          onCerrar={() => setConfirmAll(false)}
+          ocupado={isSendingAll}
+          desactivado={destinatarios.length === 0 || !isOnline}
+        >
+          <p>
+            ¿Seguro que quieres enviar correos personalizados a todos los padres de los niños que hoy
+            han faltado a algo? {destinatarios.length === 1 ? "Se enviará" : "Se enviarán"}{" "}
+            <span className="font-bold">{destinatarios.length}</span>:
+          </p>
+          <ul className="puntos-entre max-h-[40vh] overflow-y-auto rounded-xl bg-slate-50 px-4" tabIndex={0} aria-label="Familias que recibirán el correo">
+            {destinatarios.map(({ student, faltas }) => (
+              <li key={student.id} className="py-2 text-sm">
+                <span className="block font-extrabold leading-tight text-black">{student.name}</span>
+                <span className="block text-suave">No ha asistido {faltas}</span>
+                {avisados[student.id] && (
+                  <span className="block font-bold text-llama-tinta">
+                    Ya avisados hoy a las {horaDelAviso(avisados[student.id])} desde este dispositivo
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-suave">
+            Solo se escribe a las familias que tienen email registrado.
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

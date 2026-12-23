@@ -97,16 +97,22 @@ export type { CasillasEscritas, Lista } from "./libroDeAsistenciaMapeo";
 /**
  * Marcar una casilla de un día sin pisar las demás.
  *
- * Son dos viajes, un `select` y un `upsert`, como siempre han sido los tres
- * manejadores que esto sustituye. Entre los dos hay una carrera: dos personas
- * marcando casillas distintas del mismo día se pisan, porque la segunda
- * escribe lo que leyó antes de que la primera guardara. Arreglarlo es un
- * `ON CONFLICT DO UPDATE` de una sola columna, o sea SQL, y cambia el
- * comportamiento con concurrencia. Lo que cambia hoy es que está en un sitio
- * y no en tres.
+ * Se escribe **solo la casilla tocada**. Antes se leía el día, se rellenaba la
+ * otra casilla con lo leído y se guardaba el día entero, así que dos toques
+ * seguidos (catequesis y misa del mismo niño), o dos personas pasando lista a
+ * la vez, se pisaban: la segunda escribía lo que había leído antes de que la
+ * primera guardara.
  *
- * Devuelve las casillas escritas, que es lo que necesita quien llama para
- * poner al día su estado local sin volver a leer.
+ * 1. Se actualiza la casilla. Si el día ya existe, eso es todo.
+ * 2. Si no existe, se crea entero, con las demás casillas en ausente.
+ *    `ignoreDuplicates` hace que, si alguien lo acaba de crear, no se pise.
+ * 3. Y en ese caso el día ya existe, así que se vuelve a 1.
+ *
+ * Que los toques de una misma persona vayan en orden es cosa de
+ * `marcasEnCurso.ts`.
+ *
+ * Devuelve las casillas como han quedado en la base de datos, que es lo que
+ * necesita quien llama para poner al día su estado local.
  */
 export const marcarCasilla = async (
   lista: Lista,
@@ -116,34 +122,43 @@ export const marcarCasilla = async (
   casilla: Casilla,
   estado: AttendanceStatus
 ): Promise<Resultado<CasillasEscritas>> => {
-  const { data: actual, error: errorAlLeer } = await supabase
-    .from(lista.tabla)
-    .select(lista.casillas.join(", "))
-    .eq(lista.persona, personaId)
-    .eq("date", dia)
-    .maybeSingle();
+  const columnas = lista.casillas.join(", ");
 
-  if (errorAlLeer) {
-    return mal(`${lista.errorAlLeer}: ${errorAlLeer.message}`);
+  const actualizar = () =>
+    supabase
+      .from(lista.tabla)
+      .update({ [casilla]: estado })
+      .eq(lista.persona, personaId)
+      .eq("date", dia)
+      .select(columnas)
+      .maybeSingle();
+
+  const crear = () =>
+    supabase
+      .from(lista.tabla)
+      .upsert(
+        filaDeDia(
+          lista,
+          personaId,
+          dia,
+          casillasSiguientes(lista, config, null, casilla, estado)
+        ),
+        { onConflict: conflictoDeDia(lista), ignoreDuplicates: true }
+      )
+      .select(columnas)
+      .maybeSingle();
+
+  for (const intento of [actualizar, crear, actualizar]) {
+    const { data: fila, error } = await intento();
+
+    if (error) return mal(`${lista.errorAlGuardar}: ${error.message}`);
+
+    if (fila) {
+      return bien(casillasSiguientes(lista, config, fila as any, casilla, estado));
+    }
   }
 
-  const escritas = casillasSiguientes(
-    lista,
-    config,
-    actual as any,
-    casilla,
-    estado
-  );
-
-  const { error } = await supabase
-    .from(lista.tabla)
-    .upsert(filaDeDia(lista, personaId, dia, escritas), {
-      onConflict: conflictoDeDia(lista),
-    });
-
-  if (error) return mal(`${lista.errorAlGuardar}: ${error.message}`);
-
-  return bien(escritas);
+  return mal(`${lista.errorAlGuardar}: no se ha podido guardar. Vuelve a intentarlo.`);
 };
 
 /**
@@ -334,6 +349,9 @@ export const leerRangoDeFechas = async (): Promise<{
  *
  * La caché offline va por curso para que una carga acotada no pise el
  * histórico guardado de otro.
+ *
+ * Lanza si no hay ni conexión ni copia: sin registro cuenta como ausente, así
+ * que un histórico vacío pondría falta a todos los niños.
  */
 export const leerAsistenciaDeAlumnos = async (
   curso?: AcademicYear
@@ -369,7 +387,9 @@ export const leerAsistenciaDeAlumnos = async (
       claveCache
     );
 
-    return new Map(guardado?.data ?? []);
+    if (!guardado) throw error;
+
+    return new Map(guardado.data);
   }
 };
 

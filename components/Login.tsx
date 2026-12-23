@@ -1,8 +1,10 @@
 
 import React, { useEffect, useState } from 'react';
+import { mensajeDeAcceso } from '../src/app/mensajes';
 
 interface LoginProps {
-  onLogin: (email: string, password: string) => Promise<void>;
+  /** Devuelve por qué no se ha podido entrar, o `null` si se ha entrado. */
+  onLogin: (email: string, password: string) => Promise<string | null>;
 }
 
 const REMEMBER_EMAIL_KEY = 'remembered_login_email';
@@ -12,6 +14,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [rememberUser, setRememberUser] = useState(false);
   const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   // Cargar email recordado al montar
   useEffect(() => {
@@ -43,7 +46,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     e.preventDefault();
 
     if (!email || !password) {
-      alert("Por favor introduce tu correo y contraseña");
+      setError("Escribe tu email y tu contraseña para entrar.");
       return;
     }
 
@@ -51,8 +54,12 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     persistEmailIfNeeded(rememberUser, email);
 
     setIsLoading(true);
+    setError(null);
     try {
-      await onLogin(email, password);
+      setError(await onLogin(email.trim(), password));
+    } catch (e) {
+      console.error("Error al entrar:", e);
+      setError(mensajeDeAcceso(e as Error));
     } finally {
       setIsLoading(false);
     }
@@ -77,13 +84,14 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
       </div>
 
       <div className="flex items-center justify-center px-5 py-8">
-        <form onSubmit={handleSubmit} className="w-full max-w-[400px] space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="w-full max-w-[400px] space-y-5">
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block font-bold text-black">
+              <label htmlFor="acceso-email" className="mb-1 block font-bold text-black">
                 Email
               </label>
               <input
+                id="acceso-email"
                 type="email"
                 placeholder="ej: coordinador@parroquia.es"
                 value={email}
@@ -99,17 +107,21 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
             </div>
 
             <div>
-              <label className="mb-1 block font-bold text-black">
+              <label htmlFor="acceso-contrasena" className="mb-1 block font-bold text-black">
                 Contraseña
               </label>
               <input
+                id="acceso-contrasena"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
                 autoComplete="current-password"
+                aria-describedby="acceso-ayuda"
                 className="min-h-12 w-full rounded-xl border-2 border-campo bg-white px-4 py-2 focus:border-black"
               />
+              <p id="acceso-ayuda" className="mt-2 text-sm text-suave">
+                ¿Has olvidado la contraseña? Pide a tu coordinador que te ponga una nueva.
+              </p>
             </div>
 
             {/* Checkbox "Recordar email" */}
@@ -136,9 +148,14 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
             />
           </div>
 
+          <div role="alert">
+            {error && <p className="rounded-xl bg-baja-tenue p-4 font-bold text-baja">{error}</p>}
+          </div>
+
           <button
             type="submit"
             disabled={isLoading}
+            aria-label={isLoading ? "Entrando" : undefined}
             className="boton-principal min-h-[54px] w-full text-lg"
           >
             {isLoading ? (

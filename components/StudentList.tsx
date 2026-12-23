@@ -22,28 +22,30 @@ import {
   X,
   UserPlus,
   Edit3,
-  Camera,
-  Image as ImageIcon,
   Mail
 } from 'lucide-react';
 import { Student, AttendanceRecord, Group, AttendanceStatus } from '../types';
 import { tasaDeAlumno } from '../src/domain/tasas';
 import { AcademicYear, getAcademicYearCutoff, getAcademicYearState } from '../src/utils/academicYear';
 import AttendanceDownloadButton from './AttendanceDownloadButton';
+import { fechaCorta } from '../src/utils/fechas';
 import Banda from './ui/Banda';
+import BotonesDeFoto from './ui/BotonesDeFoto';
+import Dialogo, { CabeceraDeDialogo, DialogoDeConfirmacion } from './ui/Dialogo';
 import MarcaAsistencia from './ui/MarcaAsistencia';
 import Retrato, { textoDeTasa } from './ui/Retrato';
 
 interface StudentListProps {
   students: Student[];
-  onUpdateStudent: (updatedStudent: Student) => void;
+  /** Las tres devuelven si se ha guardado: si no, el formulario se queda abierto. */
+  onUpdateStudent: (updatedStudent: Student) => Promise<boolean>;
   canEditCenso?: boolean;
   /**
    * Solo consulta: las fichas se abren pero no se editan. Es como ve a todos
    * los niños el coordinador de camino.
    */
   readOnly?: boolean;
-  onAddStudent?: (s: Student) => void;
+  onAddStudent?: (s: Student) => Promise<boolean>;
   onRemoveStudent?: (id: string) => Promise<void>;
   groups?: Group[];
   /** Los días lectivos de un alumno: los de la etapa de su grupo. */
@@ -105,6 +107,8 @@ const StudentList: React.FC<StudentListProps> = ({
   const [tempHistory, setTempHistory] = useState<AttendanceRecord[]>([]);
 
   const [isAddingNew, setIsAddingNew] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmDeletePhoto, setConfirmDeletePhoto] = useState(false);
   const [filterGroupId, setFilterGroupId] = useState<string>('all');
 
   const [newName, setNewName] = useState('');
@@ -145,7 +149,7 @@ const StudentList: React.FC<StudentListProps> = ({
 
 
   const filteredStudents = useMemo(() => {
-    if (filterGroupId === 'all') return students.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+    if (filterGroupId === 'all') return [...students].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
     return students
       .filter(s => s.groupId === filterGroupId)
       .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
@@ -194,8 +198,8 @@ const StudentList: React.FC<StudentListProps> = ({
     setIsEditing(false);
   }, [academicYear.key]);
 
-  const handleOpenDetail = (student: Student) => {
-    setSelectedStudent(student);
+  /** Los campos de la ficha, como están guardados. También es lo que hace "Cancelar". */
+  const rellenarFicha = (student: Student) => {
     setTempName(student.name);
     setTempSchool(student.school ?? '');
     setTempEmail(student.email ?? '');
@@ -205,6 +209,11 @@ const StudentList: React.FC<StudentListProps> = ({
     setTempPhoto(student.photo);
     setTempHistory(getFullHistory(student));
     setIsEditing(false);
+  };
+
+  const handleOpenDetail = (student: Student) => {
+    setSelectedStudent(student);
+    rellenarFicha(student);
     if (enableMassServices && isOnline) {
       void cargarServiciosDelAlumno(student.id);
     } else {
@@ -238,11 +247,6 @@ const StudentList: React.FC<StudentListProps> = ({
       return;
     }
 
-    const ok = window.confirm(
-      "¿Eliminar la foto de perfil? Se borrará del Storage y se quitará del alumno."
-    );
-    if (!ok) return;
-
     // 1) borrar la carpeta entera del alumno. El Storage es de `fotos.ts`,
     //    que es el único que lo toca.
     const borradas = await borrarFotos("alumno", selectedStudent.id);
@@ -262,7 +266,7 @@ const StudentList: React.FC<StudentListProps> = ({
     // 3) reflejo en UI
     setTempPhoto(undefined);
     const updated: Student = { ...selectedStudent, photo: undefined };
-    onUpdateStudent(updated);
+    void onUpdateStudent(updated);
     setSelectedStudent(updated);
   };
 
@@ -310,7 +314,7 @@ const StudentList: React.FC<StudentListProps> = ({
           photo: signedUrl || selectedStudent.photo,
         };
         // esto actualiza la lista en App.tsx porque updateStudent ya hace setStudents
-        onUpdateStudent(updated);
+        void onUpdateStudent(updated);
         setSelectedStudent(updated);
       }
     } finally {
@@ -353,15 +357,15 @@ const StudentList: React.FC<StudentListProps> = ({
       setServicesToggling(null);
     }
   };
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!isOnline) {
       alert("No hay conexión. No se pueden guardar cambios hasta que vuelva internet.");
       return;
     }
     if (!selectedStudent) return;
 
-    if (!tempEmail.trim()) {
-      alert("El email del niño es obligatorio.");
+    if (!tempName.trim()) {
+      alert("Debes introducir el nombre completo.");
       return;
     }
     if (!tempGender.trim()) {
@@ -377,7 +381,7 @@ const StudentList: React.FC<StudentListProps> = ({
 
     const updated: Student = {
       ...selectedStudent,
-      name: tempName,
+      name: tempName.trim(),
       gender: tempGender.trim(),
       school: tempSchool.trim() ? tempSchool.trim() : null,
       birthDate: tempBirthDate,
@@ -387,7 +391,12 @@ const StudentList: React.FC<StudentListProps> = ({
       attendanceHistory: [...otherYearsHistory, ...tempHistory],
     };
 
-    onUpdateStudent(updated);
+    setSaving(true);
+    const guardado = await onUpdateStudent(updated).finally(() => setSaving(false));
+
+    // Si no se ha guardado, la ficha sigue abierta con lo escrito.
+    if (!guardado) return;
+
     setSelectedStudent(updated);
     setIsEditing(false);
   };
@@ -399,7 +408,12 @@ const StudentList: React.FC<StudentListProps> = ({
     return 'absent';
   };
 
-  const handleAddNew = () => {
+  const marcarDia = (i: number, casilla: 'catechism' | 'mass') =>
+    setTempHistory(prev =>
+      prev.map((dia, j) => (j === i ? { ...dia, [casilla]: cycleStatus(dia[casilla]) } : dia))
+    );
+
+  const handleAddNew = async () => {
     if (!isOnline) {
       alert("No hay conexión. No se puede crear el alumno hasta que vuelva internet.");
       return;
@@ -417,11 +431,6 @@ const StudentList: React.FC<StudentListProps> = ({
 
     if (!newGender.trim()) {
       alert("Debes seleccionar el género.");
-      return;
-    }
-
-    if (!newEmail.trim()) {
-      alert("Debes introducir el email del niño.");
       return;
     }
 
@@ -444,7 +453,12 @@ const StudentList: React.FC<StudentListProps> = ({
       attendanceHistory: [],
     };
 
-    onAddStudent(s);
+    setSaving(true);
+    const creado = await onAddStudent(s).finally(() => setSaving(false));
+
+    // Si no se ha creado, el formulario sigue abierto con lo escrito.
+    if (!creado) return;
+
     setIsAddingNew(false);
     setNewName('');
     setNewSchool('');
@@ -511,7 +525,7 @@ const StudentList: React.FC<StudentListProps> = ({
                 className="group flex min-w-0 flex-1 items-center gap-4 py-3.5 text-left"
                 onClick={() => handleOpenDetail(student)}
               >
-                <Retrato nombre={student.name} foto={student.photo} tasa={rate} className="h-[84px] w-[84px] text-[1.7rem]" />
+                <Retrato nombre={student.name} foto={student.photo} tasa={rate} className="h-[84px] w-[84px] text-3xl" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-extrabold leading-tight text-black decoration-2 underline-offset-4 group-hover:underline">{student.name}</span>
                   <span className="mt-0.5 block text-xs text-suave">{groupName}</span>
@@ -535,98 +549,108 @@ const StudentList: React.FC<StudentListProps> = ({
       )}
 
       {isAddingNew && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-8 space-y-6">
-            <h3 className="text-xl font-bold text-slate-900">Nuevo Catecúmeno</h3>
+        <Dialogo
+          etiqueta="Nuevo Catecúmeno"
+          onCerrar={() => setIsAddingNew(false)}
+          ocupado={saving}
+          className="max-w-md p-6 sm:p-8"
+        >
+          <form
+            className="space-y-6"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); void handleAddNew(); }}
+          >
+            <CabeceraDeDialogo
+              titulo="Nuevo Catecúmeno"
+              onCerrar={() => setIsAddingNew(false)}
+              ocupado={saving}
+            />
             <div className="space-y-4">
-              <input
-                type="text"
-                placeholder="Nombre completo"
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newName}
-                onChange={e => setNewName(e.target.value)}
-              />
+              <label className="block">
+                <span className="etiqueta">Nombre completo</span>
+                <input type="text" className="campo" value={newName} onChange={e => setNewName(e.target.value)} />
+              </label>
 
-              <input
-                type="text"
-                placeholder="DNI"
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newDni}
-                onChange={e => setNewDni(e.target.value)}
-              />
+              <label className="block">
+                <span className="etiqueta">DNI</span>
+                <input type="text" className="campo" value={newDni} onChange={e => setNewDni(e.target.value)} />
+              </label>
 
-              <select
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newGender}
-                onChange={e => setNewGender(e.target.value)}
-              >
-                <option value="">Selecciona género</option>
-                <option value="male">Masculino</option>
-                <option value="female">Femenino</option>
-              </select>
+              <label className="block">
+                <span className="etiqueta">Género</span>
+                <select className="campo" value={newGender} onChange={e => setNewGender(e.target.value)}>
+                  <option value="">Selecciona género</option>
+                  <option value="male">Masculino</option>
+                  <option value="female">Femenino</option>
+                </select>
+              </label>
 
-              <select
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newSchool ?? ""}
-                onChange={(e) => setNewSchool(e.target.value)}
-              >
-                <option value="">(Sin colegio)</option>
-                {schoolNames.map((s) => (
-                  <option key={s.id} value={s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <label className="block">
+                <span className="etiqueta">Colegio</span>
+                <select className="campo" value={newSchool ?? ""} onChange={(e) => setNewSchool(e.target.value)}>
+                  <option value="">(Sin colegio)</option>
+                  {schoolNames.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-              <input
-                type="date"
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newBirthDate}
-                onChange={e => setNewBirthDate(e.target.value)}
-              />
+              <label className="block">
+                <span className="etiqueta">Fecha de nacimiento</span>
+                <input type="date" className="campo" value={newBirthDate} onChange={e => setNewBirthDate(e.target.value)} />
+              </label>
 
-              <input
-                type="email"
-                placeholder="Email del niño (si tiene)"
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newEmail}
-                onChange={e => setNewEmail(e.target.value)}
-              />
+              <label className="block">
+                <span className="etiqueta">Email del niño (si tiene)</span>
+                <input type="email" className="campo" value={newEmail} onChange={e => setNewEmail(e.target.value)} />
+              </label>
 
-              <input
-                type="email"
-                placeholder="Email de los padres"
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newParentEmail}
-                onChange={e => setNewParentEmail(e.target.value)}
-              />
+              <label className="block">
+                <span className="etiqueta">Email de los padres</span>
+                <input type="email" className="campo" value={newParentEmail} onChange={e => setNewParentEmail(e.target.value)} />
+              </label>
 
-              <select
-                className="w-full px-4 py-2 border-2 border-campo rounded-xl"
-                value={newGroup}
-                onChange={e => setNewGroup(e.target.value)}
-              >
-                {groups.map(g => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
+              <label className="block">
+                <span className="etiqueta">Grupo</span>
+                <select className="campo" value={newGroup} onChange={e => setNewGroup(e.target.value)}>
+                  {groups.map(g => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="flex gap-4"><button onClick={() => setIsAddingNew(false)} className="flex-1 py-2 text-slate-500 font-bold">Cancelar</button><button onClick={handleAddNew} className="flex-1 py-2 bg-indigo-600 text-white font-bold rounded-xl">Inscribir</button></div>
-          </div>
-        </div>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setIsAddingNew(false)} disabled={saving} className="boton">
+                Cancelar
+              </button>
+              <button type="submit" disabled={saving || !isOnline} className="boton-principal">
+                {saving ? "Inscribiendo..." : "Inscribir"}
+              </button>
+            </div>
+          </form>
+        </Dialogo>
       )}
 
       {selectedStudent && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-end">
-          <div className="bg-white w-full max-w-xl h-full shadow-2xl overflow-y-auto flex flex-col">
+        <Dialogo
+          forma="panel"
+          etiqueta={`Ficha de ${selectedStudent.name}`}
+          onCerrar={() => setSelectedStudent(null)}
+          ocupado={saving}
+          className="max-w-xl"
+        >
+          <div className="flex flex-col">
             <div className="px-5 py-4 lg:px-8 flex items-center justify-between gap-3 bg-cielo sticky top-0 z-10">
               <button onClick={() => setSelectedStudent(null)} aria-label="Volver" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-black hover:bg-white"><ChevronRight className="rotate-180" size={24} /></button>
               <div className="flex gap-2">
                 {!readOnly && (
                   <button 
-                    onClick={() => setIsEditing(!isEditing)} 
+                    onClick={() => (isEditing ? rellenarFicha(selectedStudent) : setIsEditing(true))}
+                    disabled={saving}
                     className={isEditing ? "boton-principal" : "boton"}
                   >
                     {isEditing ? <X size={16} className="inline mr-1" /> : <Edit3 size={16} className="inline mr-1" />}
@@ -646,41 +670,31 @@ const StudentList: React.FC<StudentListProps> = ({
             </div>
             <div className="px-5 pb-10 lg:px-8 space-y-8 flex-1">
               <div className="-mx-5 lg:-mx-8 bg-cielo px-5 pb-6 pt-1 lg:px-8 flex flex-col items-start gap-5 sm:flex-row">
-                <div className="relative group/photo shrink-0 h-[124px] w-[124px] rounded-full bg-white p-[7px]">
+                <div className="relative shrink-0 h-[124px] w-[124px] rounded-full bg-white p-[7px]">
                   <Retrato
                     nombre={selectedStudent.name}
                     foto={tempPhoto}
                     tasa={tasaDeAlumno(selectedStudent, classDaysOf(selectedStudent), academicYear).media}
-                    className="h-full w-full text-[2.4rem]"
+                    className="h-full w-full text-4xl"
                   />
                   {isEditing && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover/photo:opacity-100 transition-opacity">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-white text-indigo-600 rounded-full"><Camera size={20} /></button>
-                        {tempPhoto && (
-                          <button
-                            type="button"
-                            onClick={() => void handlePhotoDelete()}
-                            className="p-2 bg-white text-red-600 rounded-full"
-                            title="Eliminar foto"
-                          >
-                            <Trash2 size={20} />
-                          </button>
-                        )}
-                      </div>
-                      <input type="file" ref={fileInputRef} onChange={handlePhotoUpload} accept="image/*" className="hidden" />
-                    </div>
+                    <BotonesDeFoto
+                      nombre={selectedStudent.name}
+                      tieneFoto={!!tempPhoto}
+                      disabled={!isOnline || saving}
+                      inputRef={fileInputRef}
+                      onElegir={(e) => void handlePhotoUpload(e)}
+                      onEliminar={() => setConfirmDeletePhoto(true)}
+                    />
                   )}
                 </div>
                 <div className="flex-1 min-w-0 w-full">
                   {isEditing ? (
-                    <div className="space-y-2">
-                      <input
-                        type="text"
-                        className="w-full px-3 py-2 border-2 border-campo rounded-xl text-lg font-bold"
-                        value={tempName}
-                        onChange={e => setTempName(e.target.value)}
-                      />
+                    <div className="space-y-4">
+                      <label className="block">
+                        <span className="etiqueta">Nombre completo</span>
+                        <input type="text" className="campo text-lg font-bold" value={tempName} onChange={e => setTempName(e.target.value)} />
+                      </label>
 
                       <p className="text-sm text-slate-500">
                         ID público: <span className="font-semibold text-slate-700">{selectedStudent.publicId || "No asignado"}</span>
@@ -690,44 +704,36 @@ const StudentList: React.FC<StudentListProps> = ({
                         DNI: <span className="font-semibold text-slate-700">{selectedStudent.dni || "No consta"}</span>
                       </p>
 
-                      <select
-                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
-                        value={tempGender}
-                        onChange={e => setTempGender(e.target.value)}
-                      >
-                        <option value="">Selecciona género</option>
-                        <option value="male">Masculino</option>
-                        <option value="female">Femenino</option>
-                      </select>
+                      <label className="block">
+                        <span className="etiqueta">Género</span>
+                        <select className="campo" value={tempGender} onChange={e => setTempGender(e.target.value)}>
+                          <option value="">Selecciona género</option>
+                          <option value="male">Masculino</option>
+                          <option value="female">Femenino</option>
+                        </select>
+                      </label>
 
-                      <select
-                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
-                        value={tempSchool ?? ""}
-                        onChange={(e) => setTempSchool(e.target.value)}
-                      >
-                        <option value="">(Sin colegio)</option>
-                        {schoolNames.map((s) => (
-                          <option key={s.id} value={s.name}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="email"
-                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
-                        value={tempEmail}
-                        onChange={e => setTempEmail(e.target.value)}
-                        placeholder="Email del niño"
-                      />
+                      <label className="block">
+                        <span className="etiqueta">Colegio</span>
+                        <select className="campo" value={tempSchool ?? ""} onChange={(e) => setTempSchool(e.target.value)}>
+                          <option value="">(Sin colegio)</option>
+                          {schoolNames.map((s) => (
+                            <option key={s.id} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
 
-                      <input
-                        type="email"
-                        className="w-full px-3 py-2 border-2 border-campo rounded-xl"
-                        value={tempParentEmail}
-                        onChange={e => setTempParentEmail(e.target.value)}
-                        placeholder="Email de padres"
-                      />
+                      <label className="block">
+                        <span className="etiqueta">Email del niño (si tiene)</span>
+                        <input type="email" className="campo" value={tempEmail} onChange={e => setTempEmail(e.target.value)} />
+                      </label>
 
+                      <label className="block">
+                        <span className="etiqueta">Email de los padres</span>
+                        <input type="email" className="campo" value={tempParentEmail} onChange={e => setTempParentEmail(e.target.value)} />
+                      </label>
                     </div>
                   ) : (
                     <>
@@ -766,9 +772,9 @@ const StudentList: React.FC<StudentListProps> = ({
               {enableMassServices && (
                 <div className="bg-white mb-8">
                   <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-lg font-extrabold">
+                    <h3 className="text-lg font-extrabold">
                       Servicios
-                    </h4>
+                    </h3>
                     {servicesLoading && (
                       <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">
                         Cargando...
@@ -791,6 +797,8 @@ const StudentList: React.FC<StudentListProps> = ({
                               disabled ? "cursor-default" : "active:scale-90",
                               servicesToggling === svc.key ? "opacity-60" : "",
                             ].join(" ")}
+                            aria-pressed={on}
+                            aria-label={svc.nombre}
                             title={
                               isEditing
                                 ? on ? `Quitar ${svc.nombre}` : `Marcar ${svc.nombre}`
@@ -811,7 +819,7 @@ const StudentList: React.FC<StudentListProps> = ({
               )}
                 <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <h4 className="text-lg font-bold">Asistencia {academicYear.label}</h4>
+                    <h3 className="text-lg font-extrabold">Asistencia {academicYear.label}</h3>
                     {!canEditAttendance && !readOnly && (
                       <p className="text-xs text-amber-700 mt-0.5">
                         {getAcademicYearState(academicYear) === 'future'
@@ -835,30 +843,32 @@ const StudentList: React.FC<StudentListProps> = ({
                     />
 
                   {isEditing && <button
-                    onClick={handleSave}
-                    disabled={!isOnline}
+                    onClick={() => void handleSave()}
+                    disabled={!isOnline || saving}
                     className="boton-principal"
-                  ><Save size={14} />Guardar</button>}
+                  ><Save size={14} />{saving ? 'Guardando...' : 'Guardar'}</button>}
                   </div>
                 </div>
                 <div className="puntos-entre">
                   {tempHistory.map((record, i) => (
-                    <div key={i} className="flex items-center justify-between gap-3 py-2">
-                      <span className="font-bold text-black">{new Date(record.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                    <div key={record.date} className="flex items-center justify-between gap-3 py-2">
+                      <span className="font-bold text-black">{new Date(`${record.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                       <div className="flex items-center gap-4">
                         <MarcaAsistencia
                           compacta
                           tipo="catequesis"
+                          dia={fechaCorta(record.date)}
                           estado={record.catechism}
                           disabled={!isEditing || !canEditAttendance}
-                          onClick={() => { const h = [...tempHistory]; h[i].catechism = cycleStatus(h[i].catechism); setTempHistory(h); }}
+                          onClick={() => marcarDia(i, 'catechism')}
                         />
                         <MarcaAsistencia
                           compacta
                           tipo="misa"
+                          dia={fechaCorta(record.date)}
                           estado={record.mass}
                           disabled={!isEditing || !canEditAttendance}
-                          onClick={() => { const h = [...tempHistory]; h[i].mass = cycleStatus(h[i].mass); setTempHistory(h); }}
+                          onClick={() => marcarDia(i, 'mass')}
                         />
                       </div>
                     </div>
@@ -867,60 +877,51 @@ const StudentList: React.FC<StudentListProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </Dialogo>
+      )}
+
+      {confirmDeletePhoto && selectedStudent && (
+        <DialogoDeConfirmacion
+          titulo="Eliminar la foto"
+          accion="Eliminar foto"
+          peligro
+          onConfirmar={() => { setConfirmDeletePhoto(false); void handlePhotoDelete(); }}
+          onCerrar={() => setConfirmDeletePhoto(false)}
+        >
+          <p>
+            Se borrará la foto de <span className="font-bold">{selectedStudent.name}</span>. Podrás
+            subir otra cuando quieras.
+          </p>
+        </DialogoDeConfirmacion>
       )}
 
       {confirmDeleteStudent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-slate-900/60"
-            onClick={() => setConfirmDeleteStudent(null)}
-          />
-
-          <div className="relative w-full max-w-xl mx-4 bg-white rounded-3xl shadow-2xl overflow-hidden">
-            <div className="p-6 sm:p-8 border-b border-slate-100 bg-red-50">
-              <h3 className="text-lg sm:text-xl font-extrabold text-red-700">
-                Acción irreversible
-              </h3>
-              <p className="mt-2 text-sm sm:text-base text-red-900">
-                Vas a eliminar a{" "}
-                <span className="font-bold">{confirmDeleteStudent.name}</span>.
-                Esto borrará también{" "}
-                <span className="font-bold">todos sus registros de asistencia</span> y no se puede deshacer.
-              </p>
-            </div>
-
-            <div className="p-6 sm:p-8 flex flex-col sm:flex-row gap-3 sm:justify-end">
-              <button
-                onClick={() => setConfirmDeleteStudent(null)}
-                className="min-h-11 px-5 py-3 rounded-full border-2 border-black bg-white text-black font-bold hover:bg-cielo-tenue"
-              >
-                Cancelar
-              </button>
-
-              <button
-                disabled={!isOnline}
-                onClick={async () => {
-                  const id = confirmDeleteStudent.id;
-                  setConfirmDeleteStudent(null);
-
-                  try {
-                    await onRemoveStudent?.(id);
-                  } catch (e: any) {
-                    alert(e?.message ?? "Error eliminando alumno.");
-                  }
-                }}
-                className={`min-h-11 px-5 py-3 rounded-full font-extrabold ${
-                  isOnline
-                    ? "bg-red-600 text-white hover:bg-red-700"
-                    : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                }`}
-              >
-                Eliminar definitivamente
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogoDeConfirmacion
+          titulo={`Eliminar a ${confirmDeleteStudent.name}`}
+          accion="Eliminar definitivamente"
+          accionEnCurso="Eliminando..."
+          peligro
+          ocupado={saving}
+          desactivado={!isOnline}
+          onCerrar={() => setConfirmDeleteStudent(null)}
+          onConfirmar={async () => {
+            setSaving(true);
+            try {
+              await onRemoveStudent?.(confirmDeleteStudent.id);
+              setConfirmDeleteStudent(null);
+            } catch (e: any) {
+              alert(e?.message ?? "Error eliminando alumno.");
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          <p>
+            Esto borrará también{" "}
+            <span className="font-bold">todos sus registros de asistencia</span> y no se puede
+            deshacer.
+          </p>
+        </DialogoDeConfirmacion>
       )}
     </div>
   );

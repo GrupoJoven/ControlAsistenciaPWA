@@ -45,7 +45,8 @@ export type { FilaDeAlumno } from "./censoMapeo";
 
 /**
  * El censo entero. Si Supabase no contesta se devuelve la última copia
- * guardada, que es lo que permite abrir la app sin conexión.
+ * guardada, que es lo que permite abrir la app sin conexión. Si tampoco hay
+ * copia, lanza: una lista vacía se leería como «no hay ningún niño».
  *
  * Era `loaders.loadStudents`. Se ha traído aquí para que la tabla tenga un
  * solo módulo, lecturas y escrituras juntas.
@@ -72,7 +73,9 @@ export const leerCenso = async (): Promise<Student[]> => {
     );
 
     const guardado = await getOfflineData<Student[]>("students");
-    return guardado?.data ?? [];
+    if (!guardado) throw error;
+
+    return guardado.data;
   }
 };
 
@@ -170,9 +173,9 @@ export const guardarFotoDeAlumno = async (
   if (error) {
     return mal(
       ruta === null
-        ? "Foto borrada del Storage, pero no se pudo actualizar el alumno: " +
+        ? "La foto se ha borrado, pero no se ha podido quitar de la ficha: " +
             error.message
-        : "Imagen subida, pero no se pudo guardar en alumno: " + error.message
+        : "La foto se ha subido, pero no se ha podido guardar en la ficha: " + error.message
     );
   }
 

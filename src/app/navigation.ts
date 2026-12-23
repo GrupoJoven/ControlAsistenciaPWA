@@ -217,31 +217,56 @@ export const getNavigationSections = (user: User): NavigationSection[] => {
 /**
  * Los accesos de la barra inferior del móvil: hasta cuatro pantallas de las que
  * el usuario ya tiene en su menú, con un nombre que quepa. Las de "Mi Grupo"
- * van primero; quien no las tiene (comunión y postcomunión) ve las de su
- * equipo.
+ * van primero; quien no lleva ningún grupo ve en su lugar las de coordinación,
+ * porque las otras le saldrían vacías.
  */
-const QUICK_ACCESS: { view: View; label: string; monitorsOnly?: boolean }[] = [
+type AccesoRapido = { view: View; label: string };
+
+const ACCESOS_CON_GRUPO: AccesoRapido[] = [
   { view: "dashboard", label: "Resumen" },
   { view: "attendance", label: "Pasar Lista" },
   { view: "students", label: "Catecúmenos" },
   { view: "incidents", label: "Incidencias" },
-  { view: "catechist-attendance", label: "Asistencia", monitorsOnly: true },
-  { view: "catechists", label: "Monitores", monitorsOnly: true },
-  { view: "agenda", label: "Reuniones", monitorsOnly: true },
+];
+
+const ACCESOS_DE_COORDINACION: AccesoRapido[] = [
+  { view: "dashboard", label: "Resumen" },
+  { view: "coordinator-groups", label: "Niños" },
+  { view: "catechist-attendance", label: "Equipo" },
+  { view: "incidents", label: "Incidencias" },
+];
+
+const ACCESOS_DE_MONITORES: AccesoRapido[] = [
+  { view: "dashboard", label: "Resumen" },
+  { view: "catechist-attendance", label: "Asistencia" },
+  { view: "catechists", label: "Monitores" },
+  { view: "agenda", label: "Reuniones" },
 ];
 
 export const getQuickAccess = (
-  user: User
+  user: User,
+  tieneGrupo: boolean
 ): { view: View; label: string; icon: LucideIcon }[] => {
   const items = getNavigationSections(user).flatMap((section) => section.items);
-  const isMonitorUser = isMonitorStageUser(user);
 
-  return QUICK_ACCESS.flatMap(({ view, label, monitorsOnly }) => {
-    if (monitorsOnly && !isMonitorUser) return [];
+  const accesos = isMonitorStageUser(user)
+    ? ACCESOS_DE_MONITORES
+    : !tieneGrupo && COORDINACION.includes(user.role)
+      ? ACCESOS_DE_COORDINACION
+      : ACCESOS_CON_GRUPO;
+
+  return accesos.flatMap(({ view, label }) => {
     const item = items.find((i) => i.view === view);
     return item ? [{ view, label, icon: item.icon }] : [];
   });
 };
+
+/** Las pantallas que miran el grupo activo: solo en ellas tiene sentido elegirlo. */
+export const usaGrupoActivo = (view: View): boolean =>
+  view === "reports" ||
+  NAVIGATION_SECTIONS.some(
+    (section) => section.id === "my-group" && section.items.some((item) => item.view === view)
+  );
 
 /** ¿Puede este usuario abrir esta pantalla? Se usa al volver del menú. */
 export const canSeeView = (user: User, view: View): boolean =>

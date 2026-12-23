@@ -1,5 +1,6 @@
 // components/StudentBirthdayPopup.tsx
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
+import Dialogo from "./ui/Dialogo";
 import { Cake, PartyPopper, X } from "lucide-react";
 import { User } from "../types";
 
@@ -58,28 +59,11 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
       .sort((a, b) => (a.student_name || "").localeCompare(b.student_name || "", "es", { sensitivity: "base" }));
   }, [birthdays]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   // Si por lo que sea se renderiza con lista vacía, no pintamos nada (seguridad)
   if (!birthdays || birthdays.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-[100]">
-      {/* overlay */}
-      <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-
-      {/* modal */}
-      <div className="absolute inset-0 flex items-center justify-center p-4">
-        <div className="w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <Dialogo etiqueta={title} onCerrar={onClose} cerrarFuera className="max-w-lg">
           {/* header */}
           <div className="p-6 sm:p-7 border-b border-slate-100 flex items-start justify-between gap-4">
             <div className="flex items-start gap-4">
@@ -88,9 +72,9 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
                 {birthdays.length > 1 ? <PartyPopper size={26} /> : <Cake size={26} />}
               </div>
               <div className="min-w-0">
-                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
                   {title}
-                </h3>
+                </h2>
                 <p className="mt-1 text-sm text-slate-600 leading-snug">
                   {subtitle}
                 </p>
@@ -102,7 +86,7 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-black hover:bg-cielo-tenue"
               aria-label="Cerrar"
               title="Cerrar"
             >
@@ -144,15 +128,13 @@ const StudentBirthdayPopup: React.FC<Props> = ({ currentUser, birthdays, onClose
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={onClose}
-                className="min-h-11 px-5 py-3 rounded-full bg-indigo-600 hover:bg-neutral-800 text-white font-bold transition-colors"
+                className="boton-principal"
               >
                 Cerrar
               </button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </Dialogo>
   );
 };
 

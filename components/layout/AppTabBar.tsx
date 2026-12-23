@@ -7,6 +7,8 @@ import { View } from "../../src/types/app";
 interface AppTabBarProps {
   currentUser: User;
   currentView: View;
+  /** Si no lleva ningún grupo, los accesos son los de coordinación. */
+  hasGroup: boolean;
   onNavigate: (view: View) => void;
   onOpenSidebar: () => void;
 }
@@ -15,6 +17,7 @@ interface AppTabBarProps {
 const AppTabBar: React.FC<AppTabBarProps> = ({
   currentUser,
   currentView,
+  hasGroup,
   onNavigate,
   onOpenSidebar,
 }) => {
@@ -25,7 +28,7 @@ const AppTabBar: React.FC<AppTabBarProps> = ({
       aria-label="Accesos rápidos"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linea bg-white px-1 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] lg:hidden"
     >
-      {getQuickAccess(currentUser).map(({ view, label, icon: Icon }) => {
+      {getQuickAccess(currentUser, hasGroup).map(({ view, label, icon: Icon }) => {
         const activa = view === currentView;
 
         return (

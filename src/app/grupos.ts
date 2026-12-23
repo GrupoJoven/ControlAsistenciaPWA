@@ -100,11 +100,14 @@ export const leerGruposYVinculos = async (): Promise<{
     const vinculosGuardados =
       await getOfflineData<GroupCatechistLink[]>("groupCatechistLinks");
 
+    // Sin copia no se devuelve «ningún grupo», que no es lo que ha pasado.
+    if (!guardados || !vinculosGuardados) throw error;
+
     return {
       // Por la caché antigua pasa el mismo mapeo, que es lo que aplica la
       // reserva de la etapa a partir del nombre.
-      groups: (guardados?.data ?? []).map((g) => filaAGrupo(g as FilaDeGrupo)),
-      links: vinculosGuardados?.data ?? [],
+      groups: guardados.data.map((g) => filaAGrupo(g as FilaDeGrupo)),
+      links: vinculosGuardados.data,
     };
   }
 };
